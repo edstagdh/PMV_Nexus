@@ -4,6 +4,40 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.14.0] - 2026-11-29
+
+### Added
+- **The Wall: Tags.** A switch at the top (**Performers / Tags**) shows the library's tags instead of performers: each
+  tag is a label sized by its number of videos, lines join tags on the same videos, a click puts a tag in the middle
+  with its videos (**Also their other tags**, **Most often together with**, **In the library**, Random). Tags on more
+  than half of the videos (they'd join everything) and on fewer than 3 videos are left out and the first are listed
+  in the panel; both are set in **My Settings → The Wall → Tags**. The address keeps the mode and the tag
+  (`/wall?by=tags&tag=…`). **My Settings → The Wall → Starts with**: the one used last, performers or tags.
+- **Pages on the Performers page** instead of **Show more**: page numbers above and below the cards, **Per page**
+  (60 / 120 / 240 / 480, default 120, remembered for you), and the page and the search in the address, so Back from a
+  performer returns to the same page.
+- **Performer photos from ThePornDB, FansDB and StashDB together**, up to 10: ThePornDB's first (now looked for among
+  its main image and up to 30 posters, not only the first 10), then FansDB's, then StashDB's. A small badge on each
+  photo shows the site it came from (the site's own icon, fetched once; its name when there's none).
+- **Photo rules:** only portrait photos are kept; a photo that looks like one already shown (from any site, or one of
+  your own; about 90 % alike or more) is left out; with the face models, a photo with two or more faces is left out
+  too (a performer's faces for Faces must be theirs). Decisions are remembered (no downloading again); a failed
+  download is tried again after a week.
+- **Checking performer photos** (Tasks, once at the first start, can be stopped): every performer's site photos by
+  these rules -- landscape / square photos, duplicates and photos with two faces are removed, and the gaps filled from
+  the sites' other photos. Photos you added yourself are never removed.
+
+### Changed
+- **Performer details: what most sites say.** With FansDB / StashDB linked, each detail shows the value most of the
+  sites give (e.g. "34H-27-42" from two sites over "34H-42-27" from one; "H" over "34H"; "Other" doesn't count; a tie
+  goes to ThePornDB). The Performers page's filters use the same values. The side-by-side **The sites compared** table
+  (3.12.0) is removed.
+- **The photo slideshow:** while dragging, the next (or previous) photo comes in beside the current one (it used to
+  show black until you let go), and a swipe slides it in; bigger dots (always one row) and arrows.
+- A performer not on ThePornDB gets up to 10 photos from its FansDB / StashDB links (was 5 per link), by the same rules.
+- **The Wall's 2D view is off by default**: the 3D / 2D switch shows only with **My Settings → The Wall → 2D view**
+  on. A browser that can't draw 3D still gets the flat view, with a note saying why.
+
 ## [3.13.0] - 2026-11-28
 
 ### Added

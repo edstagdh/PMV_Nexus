@@ -45,6 +45,8 @@ from .library_mixins.discover import DiscoverMixin
 from .library_mixins.untracked_files import UntrackedFilesMixin
 from .library_mixins.playlists import PlaylistsMixin
 from .library_mixins.local_upload import LocalUploadMixin
+from .library_mixins.wall import WallMixin
+from .library_mixins.performer_photos import PerformerPhotosMixin
 
 
 class LibraryManager(
@@ -79,6 +81,8 @@ class LibraryManager(
     AudioFixMixin,
     PreviewFixMixin,
     WatchPositionsMixin,
+    WallMixin,
+    PerformerPhotosMixin,
 ):
     """Composes every mixin above into the one class the rest of the app
     uses. Method resolution order (MRO) only matters if two mixins define

@@ -1,14 +1,17 @@
 <script setup>
 // Performers (2.17.0): everyone in the library's videos. Performers matched to
 // a ThePornDB profile always come first, then the others (grey placeholder
-// unless someone added a photo of them). Search, sort and a filter; the list
-// grows as you scroll ("Show more").
+// unless someone added a photo of them). Search, sort and a filter. 3.14.0: in pages
+// (was "Show more"), the page and the search in the address (?page=, ?q=) so Back from a
+// performer comes back to the same page; "Per page" is remembered (My Settings).
 import { t, formatNumber } from "../lib/i18n.js";
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import Icon from "../components/Icon.vue";
 import PerformerPlaceholder from "../components/PerformerPlaceholder.vue";
 import MultiSelect from "../components/MultiSelect.vue";
+import PageNav from "../components/PageNav.vue";
+import { session, savePref, PREF_OPTIONS } from "../stores/session.js";
 import { api } from "../lib/api.js";
 import { onLibraryChange } from "../stores/live.js";
 import { isFavorite, loadBadges } from "../stores/performerBadges.js";
@@ -30,21 +33,33 @@ const PREF = "pmv-performers-view";
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(PREF) || "{}"); } catch { /* private mode */ }
 
+const route = useRoute();
+const router = useRouter();
 const all = ref(null);
 const error = ref("");
-const q = ref("");
+const q = ref(String(route.query.q || ""));
 const sortOf = (key) => SORTS.find((s) => s.key === key);
 // "fewest" was its own choice before 2.31.0: it's Videos, ascending.
 const sort = ref(saved.sort === "fewest" ? "videos" : sortOf(saved.sort) ? saved.sort : "videos");
 const dir = ref(saved.sort === "fewest" ? "asc" : saved.dir === "asc" || saved.dir === "desc" ? saved.dir : sortOf(sort.value).dir);
 const show = ref(SHOWS.some((s) => s.key === saved.show) ? saved.show : "all");
-const shown = ref(120);
+// ---- pages (3.14.0)
+const perPage = computed(() => session.prefs.performersPageSize || 120);
+const page = computed(() => Math.max(1, parseInt(route.query.page, 10) || 1));
+function setQuery(changes, push = false) {   // page / q in the address; anything else changing = page 1
+  const query = { ...route.query, ...changes };
+  for (const k of Object.keys(query)) if (query[k] === "" || query[k] == null || (k === "page" && Number(query[k]) <= 1)) delete query[k];
+  router[push ? "push" : "replace"]({ query });
+}
+function goPage(n) { setQuery({ page: n }, true); window.scrollTo({ top: 0 }); }
+const firstPage = () => { if (route.query.page) setQuery({ page: null }); };
 function setSort(key) { sort.value = key; dir.value = sortOf(key).dir; }
 watch([sort, dir, show], () => {
-  shown.value = 120;
+  firstPage();
   try { localStorage.setItem(PREF, JSON.stringify({ sort: sort.value, dir: dir.value, show: show.value })); } catch { /* private mode */ }
 });
-watch(q, () => { shown.value = 120; });
+watch(q, (v) => setQuery({ q: v.trim() ? v : null, page: null }));
+watch(() => route.query.q, (v) => { if ((v || "") !== q.value) q.value = String(v || ""); });
 
 async function load() {
   try { all.value = (await api("/api/performers/browse")).performers; error.value = ""; }
@@ -74,7 +89,7 @@ let savedF = {};
 try { savedF = JSON.parse(sessionStorage.getItem(FKEY) || "{}"); } catch { /* private mode */ }
 const f = ref({ ...EMPTY, ...savedF });
 const showFilters = ref(false);
-watch(f, (v) => { shown.value = 120; try { sessionStorage.setItem(FKEY, JSON.stringify(v)); } catch { /* private mode */ } }, { deep: true });
+watch(f, (v) => { firstPage(); try { sessionStorage.setItem(FKEY, JSON.stringify(v)); } catch { /* private mode */ } }, { deep: true });
 const CHOICES = [
   { key: "gender", label: t("Gender"), field: "gender_label" },
   { key: "nationality", label: t("Nationality"), field: "nationality" },
@@ -146,6 +161,10 @@ const counts = computed(() => ({
   unlinked: (all.value || []).filter((p) => !p.linked).length,
   favorites: (all.value || []).filter(fav).length,
 }));
+const totalPages = computed(() => Math.max(1, Math.ceil(list.value.length / perPage.value)));
+const pageNow = computed(() => Math.min(page.value, totalPages.value));   // fewer pages now (a filter, a reload): the last one
+const start = computed(() => (pageNow.value - 1) * perPage.value);
+const onPage = computed(() => list.value.slice(start.value, start.value + perPage.value));
 // Where the "not on ThePornDB" part starts, for a divider line.
 const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "favorites" ? list.value.findIndex((p) => !p.linked) : -1));
 </script>
@@ -210,12 +229,16 @@ const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "fa
       <div v-for="n in 12" :key="n" class="skeleton" style="aspect-ratio: 2 / 3; border-radius: var(--radius)" />
     </div>
     <template v-else>
-      <p class="muted small">{{ $tn("{n} performer", "{n} performers", list.length) }}
-        <template v-if="show === 'all' && sort !== 'favorites'"> {{ $t("· matched to ThePornDB first") }}</template></p>
+      <div class="count-row">
+        <p class="muted small">{{ $tn("{n} performer", "{n} performers", list.length) }}
+          <template v-if="show === 'all' && sort !== 'favorites'"> {{ $t("· matched to ThePornDB first") }}</template>
+          <template v-if="totalPages > 1"> · {{ $t("{from}–{to} shown", { from: formatNumber(start + 1), to: formatNumber(start + onPage.length) }) }}</template></p>
+        <PageNav :page="pageNow" :total-pages="totalPages" @go="goPage" />
+      </div>
       <p v-if="!list.length" class="muted">{{ $t("Nobody matches.") }}</p>
       <div class="grid">
-        <template v-for="(p, n) in list.slice(0, shown)" :key="p.name + p.linked">
-          <div v-if="n === firstUnlinked && n > 0" class="divider"><span>{{ $t("Not on ThePornDB") }}</span></div>
+        <template v-for="(p, n) in onPage" :key="p.name + p.linked">
+          <div v-if="start + n === firstUnlinked && start + n > 0" class="divider"><span>{{ $t("Not on ThePornDB") }}</span></div>
           <RouterLink :to="{ name: 'performer', params: { name: p.link } }" class="card-p" :title="p.name">
             <span class="pic">
               <img v-if="p.photo" :src="p.photo" alt="" loading="lazy" decoding="async" @error="p.photo = null">
@@ -226,7 +249,15 @@ const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "fa
           </RouterLink>
         </template>
       </div>
-      <button v-if="list.length > shown" class="btn btn-sm more" @click="shown += 240">{{ $t("Show more ({n} left)", { n: formatNumber(list.length - shown) }) }}</button>
+      <footer v-if="list.length" class="foot">
+        <PageNav :page="pageNow" :total-pages="totalPages" @go="goPage" />
+        <label class="page-size muted">
+          {{ $t("Per page") }}
+          <select class="select" :value="perPage" @change="savePref('performersPageSize', Number($event.target.value)); firstPage()">
+            <option v-for="n in PREF_OPTIONS.PERFORMER_PAGE_SIZES" :key="n" :value="n">{{ n }}</option>
+          </select>
+        </label>
+      </footer>
     </template>
   </div>
 </template>
@@ -259,6 +290,9 @@ const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "fa
 .card-p:hover .pic, .card-p:focus-visible .pic { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
 .name { font-weight: 650; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { font-size: 0.76rem; }
-.more { align-self: flex-start; margin-top: 0.5rem; }
+.count-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; margin-top: 0.75rem; }
+.foot { display: flex; align-items: center; justify-content: center; gap: 0.75rem 1.5rem; flex-wrap: wrap; margin-top: 1.25rem; }
+.page-size { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; }
+.page-size .select { width: auto; }
 @media (max-width: 560px) { .grid { grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 0.75rem 0.6rem; } }
 </style>

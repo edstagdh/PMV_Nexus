@@ -535,12 +535,17 @@ How it works:
   for people with the Performers permission). Find by name, sort by number of videos, name or **Favourites** (yours
   first, then most videos; the arrow button puts them last), either way (the arrow button), or show only one group —
   **♥ Favourites** shows only your favourite performers (♥ before their names). The choice is remembered in this browser.
+  The list comes in **pages** (3.14.0; it used to grow with **Show more**): page numbers above and below the cards,
+  **Per page** (60, 120, 240 or 480; default 120, remembered for you) at the bottom. The page and the search are in the
+  address (`/performers?page=3&q=aurora`), so **Back** from a performer's page returns to the same page.
   **Filters** narrows it by what ThePornDB says about them: gender, nationality, ethnicity, hair, eyes, cup size
   (several values each), age, height (cm) and weight (kg) ranges, and still active / enhanced breasts / tattoos /
   piercings (yes or no). Only details someone has are offered; while a detail is filtered on, performers without it are
   hidden. The number on the button counts the filters in use; **Clear filters** removes them.
-- **Photos per performer:** up to 10 from ThePornDB, plus one of your own (11 at most). A performer not on ThePornDB
-  (3.9.0) can have up to 30 of your own.
+- **Photos per performer:** up to 10 from the sites (3.14.0: ThePornDB, FansDB and StashDB together), plus one of
+  your own. A performer not on ThePornDB (3.9.0) can have up to 30 of your own (up to 10 of them from FansDB /
+  StashDB). Each photo shows where it came from in its top corner: the site's own icon (fetched from the site once and
+  kept in `data/site_icons`; its name when the site has none). Photos you added have no badge.
 - **Waiting for ThePornDB** (3.9.0, Server Settings → Performers): how long to wait for an answer (**Wait for
   ThePornDB**, 60 s by default, 10–600) and how many more tries after no answer (**Tries after no answer**, 2 by
   default, 0–5). Raise them if ThePornDB is slow for you; each try that gets no answer is logged.
@@ -556,19 +561,28 @@ How it works:
 - **FansDB / StashDB** (3.9.0): the **FansDB / StashDB** button on a performer's page searches either site by hand
   (ThePornDB stays the automatic match) — each needs its own API key, and has its own address, under **Server Settings
   → Credentials**. **This is the one** links the name: for a performer not on ThePornDB the profile's details fill
-  what nobody typed in (what was typed in is kept), its links are added, its gender sets the placeholder, and up to 5
-  of its photos are saved (untick **Also save up to 5 of their photos** to skip them); for a ThePornDB profile its
+  what nobody typed in (what was typed in is kept), its links are added, its gender sets the placeholder, and its
+  photos are saved (3.14.0: by the photo rules below, up to 10 from the sites; untick **Also save their photos** to
+  skip them); for a ThePornDB profile its
   page and links are added, and what ThePornDB leaves empty. The site's button then opens their page there;
   **Refresh** fetches it again (fills only what's still empty), **Unlink** forgets the link (what was copied stays).
 - **The Wall** (3.9.0; in the sidebar since 3.9.2, also Performers page → **The Wall**, or **On The Wall** on a
-  performer's page): who appears with whom, as a graph you can turn (3D) or a flat one (2D, also used when the browser
-  can't draw 3D). Each dot is a performer (coloured by gender); a line joins two who share videos — thicker for more;
+  performer's page): who appears with whom, as a graph you can turn in 3D. The flat 2D view is off unless you turn on
+  **My Settings → The Wall → 2D view** (3.14.0); a browser that can't draw 3D still shows it flat. Each dot is a performer (coloured by gender); a line joins two who share videos — thicker for more;
   **Shared videos at least** hides the weaker lines. Click a performer to put them in the middle with every video
   they're in (their thumbnails); the panel lists who they're **Most often with**. Tick **Also who they're with** to add
   the other performers of those videos. With a mouse, pointing at a video plays its preview (muted, like the library);
   click it to see it in the panel and open it. Only performers someone matched or filled in are on it: linked to
   ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page. The **?** button shows how to
   use it (it opens by itself the first time).
+  - **Performers / Tags** (3.14.0, at the top): what the dots are. In **Tags**, each tag is its name on a yellow label
+    (bigger for more videos), a line joins two tags that are on the same videos, and clicking a tag puts it in the
+    middle with its videos; **Also their other tags** adds the other tags of those videos, the panel lists the tags
+    it's **Most often together with**, and **In the library** opens the library with that tag. Random works the same
+    way. Tags on most videos (like "PMV") would join everything, so tags on more than half of the videos are left out
+    and listed in the panel under **Left out**; tags on fewer than 3 videos are left out too (**My Settings → The Wall
+    → Tags**). To keep the lines readable, **Shared videos at least** starts high enough for about 2,500 lines in a
+    big library. The address remembers the mode and the tag (`/wall?by=tags&tag=Cosplay`).
   - Moving around: dragging always moves the view, never a dot. In 3D, drag turns it in any direction, all the way
     round; right-drag, middle-drag, Shift + drag or two fingers moves it (two fingers also pinch-zoom). Since 3.9.3 the
     movement flows smoothly however slowly you drag and glides on after you let go (**Glide**, 0 stops at once). In 2D,
@@ -596,8 +610,10 @@ How it works:
   - The hover preview (3.9.3) plays right on the picture, at its size, when the picture is shown bigger than the
     preview size (**As big as the picture**); smaller pictures get a card next to the pointer. The title and creator
     are written on the video (3.9.4; **Title: Under the video** puts them below it instead).
-  - **My Settings → The Wall** (3.9.2) sets nearly all of it, per person: what it opens in (last view / 3D / 2D), the
-    starting zoom, the side panel, the starting **Shared videos at least** (Auto: 1, or 2 in a very large library) and
+  - **My Settings → The Wall** (3.9.2) sets nearly all of it, per person: what it starts with (3.14.0: the one used
+    last / performers / tags), the 2D view (off by default since 3.14.0) and what it opens in (last view / 3D / 2D), the
+    starting zoom, the side panel, the tags left out (on more than N % of the videos, default 50 %; on fewer than N
+    videos, default 3), the starting **Shared videos at least** (Auto: 1, or 2 in a very large library) and
     **Also who they're with**, how many videos come around a performer (50–1000, default 300); zoom per wheel step
     (1–20 %), turning and moving speed (100 % = the pictures follow the pointer), glide (0 stops at once), what the
     arrow keys do and their speed; double-click; details in the side panel; size of dots and pictures, picture
@@ -606,16 +622,27 @@ How it works:
     Random picks, its animation on/off and length (2–12 s). **Reset this tab** puts them back.
   The graph library (three.js) loads only on this page; pictures are drawn from small copies, so hundreds of
   thumbnails stay smooth.
-- **ThePornDB, FansDB and StashDB together** (3.12.0): a performer on ThePornDB can also be linked to FansDB and
-  StashDB (**FansDB / StashDB** on the profile). Their photos are shown after ThePornDB's until there are 10 site
-  photos (FansDB's first; a photo that's the same as one already shown is skipped); links made before 3.12.0 get them
-  at the next **Match & refresh performers** run. **Unlink** removes the photos that link saved, nothing else.
-  **The sites compared** (on the profile, when two or more sites are linked) shows what each site says — name,
-  gender, birthday, died, nationality, ethnicity, hair, eyes, height, measurements, cup size, enhanced, tattoos,
-  piercings, career start and end — with the details they disagree on marked **≠**; **Every detail** shows the ones
-  they agree on too. Heights are compared in cm (5'5" = 165 cm, within 2 cm counts as the same), tattoos and
-  piercings by whether there are any (the sites word them differently), and a country code next to a country name
-  is shown but not compared.
+- **ThePornDB, FansDB and StashDB together** (3.12.0; 3.14.0): a performer on ThePornDB can also be linked to FansDB
+  and StashDB (**FansDB / StashDB** on the profile).
+  - **Photos:** ThePornDB's first, then FansDB's, then StashDB's, until there are 10 (ThePornDB's are looked for
+    among its main image and up to 30 posters). Only **portrait** photos are kept (the frame is 2:3: a landscape or
+    square one would sit in it with bands). A photo that looks like one already shown — from any site, or one of your
+    own — is left out (a picture hash: about 90 % alike or more; the same photo at another size or quality counts as
+    the same; a different crop of it may not). When the face models are there (Management → Faces), a photo with
+    two or more faces of about the same size is left out too, so a performer's faces for Faces are theirs; a photo
+    where no face is found is kept. What was decided about each photo is remembered, so it isn't downloaded again (a
+    download that failed is tried again after a week). **Unlink** removes the photos that link saved, nothing else.
+  - **The first start of 3.14.0** checks every performer's site photos once (**Checking performer photos** on
+    Tasks, can be stopped; it carries on at the next start): landscape and square photos, duplicates and photos with
+    two faces are removed, and the gaps are filled from the sites' other photos. Photos you added yourself are never
+    removed by this. Later, **Match & refresh performers** fills gaps (e.g. after a site link).
+  - **Details:** when two or three sites are linked, each detail shows what most of them say — birthday, died,
+    ethnicity, hair, eyes, height, measurements, cup size, enhanced, tattoos, piercings, career start and end — e.g.
+    "34H-27-42" from two sites wins over "34H-42-27" from one, "H" over "34H". A tie goes to ThePornDB, then FansDB.
+    "Other" / "Unknown" doesn't count as an answer. Heights within 2 cm count as the same (5'5" = 165 cm); tattoos and
+    piercings by whether there are any. Gender and nationality aren't voted on (ThePornDB's, else the first site's).
+    What only one site gives fills the gaps. The Performers page's filters use the same values. (3.12.0's side-by-side
+    **The sites compared** table is gone.)
 - **Recognised by face** (3.12.0): videos where the performer's face was found and approved (Management → Faces),
   which don't list them in their details.
 - **Your own photo:** on a performer's profile, **Add your photo** (people with the Performers permission) adds a picture

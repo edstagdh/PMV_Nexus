@@ -124,8 +124,8 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   video); every decision can be undone. Sortable, in pages, with where in the video each face is.
 - **Not on ThePornDB?** Search **FansDB** or **StashDB** by hand, or type their details, links and up to 30 photos in
   yourself — from your computer or from a link the server fetches safely.
-- **The Wall:** a 3D (or 2D) graph of who appears with whom; click a performer to see them with all their videos,
-  or let **Random** choose one. Nearly every part of it can be set to your liking.
+- **The Wall:** a 3D graph of who appears with whom, or which tags go together (2D view optional); click a performer
+  or tag to see all its videos, or let **Random** choose one. Nearly every part of it can be set to your liking.
 
 ### Songs
 - **Find songs:** listens to a video and suggests the songs in it, using **Shazam** (free, no key) and optionally
@@ -659,7 +659,7 @@ page with their SHA-256 checksums.
   python.org (its signature and checksum are checked when the installer is built) and FFmpeg (gyan.dev, optional).
 - **Privacy:** PMV Nexus sends nothing to this project. It talks to the sites you add videos from (with your API
   key), and only when you use them: Shazam (sound samples), Google Gemini (sound clips, with your key), ThePornDB,
-  VirusTotal, the proxy test (ipify, Cloudflare's speed test), and GitHub to check for a newer version.
+  FansDB / StashDB (and each of these three sites once for its icon, shown on performer photos), VirusTotal, the proxy test (ipify, Cloudflare's speed test), and GitHub to check for a newer version.
 
 ## License
 

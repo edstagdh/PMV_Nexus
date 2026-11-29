@@ -104,6 +104,9 @@
  "28–35 is typical": [
   "ui/src/lib/reencodeOptions.js"
  ],
+ "2D view": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "30 days": [
   "ui/src/views/admin/StatsView.vue"
  ],
@@ -576,6 +579,7 @@
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "All tags": [
+  "ui/src/views/WallView.vue",
   "ui/src/views/admin/NamesView.vue"
  ],
  "All {n} in the library": [
@@ -617,7 +621,7 @@
  "Also known as {names}": [
   "ui/src/views/PerformerView.vue"
  ],
- "Also save up to 5 of their photos": [
+ "Also save their photos (portrait ones, up to 10 from the sites)": [
   "ui/src/components/StashBoxPanel.vue"
  ],
  "Also the app's other folders: performer photos (from the sites and your own), playlist covers, and the Generated files folder when it has its own — files there that no performer, playlist or video uses.": [
@@ -628,6 +632,9 @@
  ],
  "Also the player's shortcut:": [
   "ui/src/components/PanicKeysSetting.vue"
+ ],
+ "Also their other tags": [
+  "ui/src/views/WallView.vue"
  ],
  "Also upload to Filester (a private folder)": [
   "ui/src/views/admin/BackupsView.vue"
@@ -1030,9 +1037,6 @@
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue"
  ],
- "Birthday": [
-  "backend/library_mixins/performers.py"
- ],
  "Birthplace": [
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue"
@@ -1230,12 +1234,6 @@
  "Capture stats snapshot": [
   "backend/library_mixins/scheduler_worker.py"
  ],
- "Career end": [
-  "backend/library_mixins/performers.py"
- ],
- "Career start": [
-  "backend/library_mixins/performers.py"
- ],
  "Category": [
   "ui/src/views/admin/LogsView.vue"
  ],
@@ -1336,6 +1334,12 @@
  "Checking for app updates": [
   "backend/library_mixins/system_worker.py"
  ],
+ "Checking performer photos": [
+  "backend/library_mixins/performer_photos.py"
+ ],
+ "Checking photos": [
+  "backend/library_mixins/performer_photos.py"
+ ],
  "Checking the database": [
   "backend/backup.py"
  ],
@@ -1424,6 +1428,9 @@
   "ui/src/components/upload/ThumbnailStep.vue"
  ],
  "Click a performer to put them in the middle with all their videos. “Also who they’re with” adds the other performers in those videos; “Everyone” goes back.": [
+  "ui/src/views/WallView.vue"
+ ],
+ "Click a tag to put it in the middle with all its videos. “Also their other tags” adds the other tags of those videos; “All tags” goes back.": [
   "ui/src/views/WallView.vue"
  ],
  "Click or drop to pick another file": [
@@ -2080,7 +2087,6 @@
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "Cup size": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/FilterPanel.vue",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
@@ -2320,7 +2326,6 @@
   "backend/library_mixins/core.py"
  ],
  "Died": [
-  "backend/library_mixins/performers.py",
   "ui/src/views/PerformerView.vue"
  ],
  "Differences found": [
@@ -2375,10 +2380,10 @@
  "Double-click": [
   "ui/src/views/SettingsView.vue"
  ],
- "Double-click a video to open it (a performer: their profile).": [
+ "Double-click a video to open it (a performer: their profile; a tag: the library with it).": [
   "ui/src/views/WallView.vue"
  ],
- "Double-click a video to open it in a new tab (a performer: their profile).": [
+ "Double-click a video to open it in a new tab (a performer: their profile; a tag: the library with it).": [
   "ui/src/views/WallView.vue"
  ],
  "Double-tap: skip 10 s": [
@@ -2607,6 +2612,9 @@
  "Each dot is a performer; a line means they share videos — the thicker, the more. “Shared videos at least” hides the weaker lines.": [
   "ui/src/views/WallView.vue"
  ],
+ "Each label is a tag; a line means they're on the same videos — the thicker, the more. “Shared videos at least” hides the weaker lines.": [
+  "ui/src/views/WallView.vue"
+ ],
  "Each one waits a little longer first. 0: give up after the first.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -2694,7 +2702,6 @@
   "backend/i18n.py"
  ],
  "Enhanced": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/FilterPanel.vue",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/LibraryView.vue",
@@ -2728,7 +2735,6 @@
   "ui/src/views/TasksView.vue"
  ],
  "Ethnicity": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
@@ -2747,9 +2753,6 @@
  ],
  "Every day": [
   "ui/src/views/admin/SchedulerView.vue"
- ],
- "Every detail": [
-  "ui/src/components/SiteDifferences.vue"
  ],
  "Every few hours": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -2850,7 +2853,6 @@
   "ui/src/lib/metadata.js"
  ],
  "Eyes": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/FilterPanel.vue",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
@@ -2992,9 +2994,6 @@
  "Fetching from the sites… {done} / {total}": [
   "ui/src/components/admin/SiteSyncPanel.vue"
  ],
- "Fetching photos": [
-  "backend/library_mixins/performers.py"
- ],
  "Fetching video details from the sites": [
   "backend/library_mixins/site_sync_worker.py"
  ],
@@ -3121,6 +3120,7 @@
   "ui/src/components/dialogs/PlaylistDialog.vue"
  ],
  "Find a tag": [
+  "ui/src/views/WallView.vue",
   "ui/src/views/admin/NamesView.vue"
  ],
  "Find faces now": [
@@ -3202,6 +3202,9 @@
  ],
  "fixed": [
   "backend/activity.py"
+ ],
+ "Flat: this browser can’t draw 3D": [
+  "ui/src/views/WallView.vue"
  ],
  "Fly: ↑ ↓ forward and back, ← → sideways": [
   "ui/src/views/SettingsView.vue"
@@ -3304,6 +3307,9 @@
  "From the button to the video page.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "From {site}": [
+  "ui/src/components/PhotoSlideshow.vue"
+ ],
  "from {time}": [
   "ui/src/views/admin/LogsView.vue"
  ],
@@ -3344,7 +3350,6 @@
   "ui/src/views/admin/SongsView.vue"
  ],
  "Gender": [
-  "backend/library_mixins/performers.py",
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
  ],
@@ -3455,7 +3460,6 @@
   "ui/src/views/HelpView.vue"
  ],
  "Hair": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/FilterPanel.vue",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
@@ -3492,7 +3496,6 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Height": [
-  "backend/library_mixins/performers.py",
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
  ],
@@ -3622,6 +3625,9 @@
  ],
  "In its Music now": [
   "ui/src/components/dialogs/SongsDialog.vue"
+ ],
+ "In the library": [
+  "ui/src/views/WallView.vue"
  ],
  "in the library, but its file was missing — downloading it again": [
   "ui/src/components/AddVideoDialog.vue"
@@ -3828,6 +3834,9 @@
  "Keep a detailed log of each run": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "Keep all": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "Keep and remove the others": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -3975,6 +3984,12 @@
  "Leave empty to keep the current password": [
   "ui/src/views/admin/UsersView.vue"
  ],
+ "Leave out tags on fewer videos than": [
+  "ui/src/views/SettingsView.vue"
+ ],
+ "Leave out tags on more than": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "Leave out… e.g. tag:avc title:downbad music:remix pov": [
   "ui/src/components/FilterPanel.vue"
  ],
@@ -3983,6 +3998,9 @@
  ],
  "left": [
   "backend/activity.py"
+ ],
+ "Left out": [
+  "ui/src/views/WallView.vue"
  ],
  "Left without a ThePornDB profile.": [
   "ui/src/views/PerformerView.vue"
@@ -4384,7 +4402,6 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Measurements": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue"
  ],
@@ -4499,6 +4516,9 @@
  ],
  "Most liked on the site": [
   "ui/src/lib/wallPick.js"
+ ],
+ "Most often together with": [
+  "ui/src/views/WallView.vue"
  ],
  "Most often with": [
   "ui/src/views/WallView.vue"
@@ -4626,7 +4646,6 @@
   "ui/src/views/WallView.vue"
  ],
  "Name": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/admin/AccessPanel.vue",
   "ui/src/components/dialogs/PlaylistEditDialog.vue",
   "ui/src/views/PerformersView.vue",
@@ -4662,7 +4681,6 @@
   "ui/src/views/admin/NamesView.vue"
  ],
  "Nationality": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
@@ -4969,6 +4987,9 @@
  "No such segment": [
   "backend/transcode.py"
  ],
+ "No tags to show: no finished video has tags, or every tag is left out by My Settings → The Wall → Tags.": [
+  "ui/src/views/WallView.vue"
+ ],
  "No ThePornDB API key (Server Settings → Credentials → ThePornDB)": [
   "backend/tpdb.py"
  ],
@@ -5106,6 +5127,7 @@
   "backend/library_mixins/repair_worker.py",
   "backend/routers/faces.py",
   "backend/routers/library.py",
+  "backend/routers/performers.py",
   "backend/routers/system.py"
  ],
  "not found": [
@@ -5281,6 +5303,9 @@
  "Number of related videos": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Of the videos. A tag on most videos (like PMV) would join almost everything; The Wall lists the ones left out. 100 % keeps them all.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "Off": [
   "ui/src/components/PanicKeysSetting.vue",
   "ui/src/components/VideoPlayer.vue",
@@ -5316,6 +5341,9 @@
  ],
  "on its way already — see Tasks": [
   "ui/src/components/AddVideoDialog.vue"
+ ],
+ "On more than {pct} % of the videos, so they'd join almost everything:": [
+  "ui/src/views/WallView.vue"
  ],
  "On PMVHaven": [
   "ui/src/components/FilterPanel.vue"
@@ -5419,6 +5447,9 @@
  "Only lines between performers who share at least this many videos": [
   "ui/src/views/WallView.vue"
  ],
+ "Only lines between tags that are on at least this many of the same videos": [
+  "ui/src/views/WallView.vue"
+ ],
  "Only one admin account is allowed at a time": [
   "backend/routers/users.py"
  ],
@@ -5436,9 +5467,6 @@
  ],
  "Only the creator's name": [
   "ui/src/components/SearchHelp.vue"
- ],
- "Only the differences": [
-  "ui/src/components/SiteDifferences.vue"
  ],
  "Only the first {n} entries are listed": [
   "ui/src/components/admin/SiteSyncPanel.vue"
@@ -5711,7 +5739,8 @@
   "ui/src/views/admin/StatsView.vue"
  ],
  "Per page": [
-  "ui/src/views/LibraryView.vue"
+  "ui/src/views/LibraryView.vue",
+  "ui/src/views/PerformersView.vue"
  ],
  "Per person": [
   "ui/src/views/admin/StatsView.vue"
@@ -5774,6 +5803,7 @@
   "ui/src/components/dialogs/BulkEditDialog.vue",
   "ui/src/components/dialogs/EditDetailsDialog.vue",
   "ui/src/router.js",
+  "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
   "ui/src/views/VideoView.vue",
   "ui/src/views/WallView.vue",
@@ -5789,6 +5819,9 @@
  ],
  "Performers (ThePornDB)": [
   "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "Performers or Tags at the top: what the dots are.": [
+  "ui/src/views/WallView.vue"
  ],
  "Performers recognised in videos by their face: the faces in each video's seekbar previews, thumbnail and frames are compared with the photos of the performers in your library. Everything happens on this computer; nothing is sent anywhere. Approving a match adds the performer to the video's performers; Undo or Not them takes them off again.": [
   "ui/src/views/admin/FacesView.vue"
@@ -5881,7 +5914,6 @@
   "ui/src/lib/panic.js"
  ],
  "Piercings": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
@@ -6222,6 +6254,9 @@
  ],
  "Random from all related": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Random opens one of the tag's videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.": [
+  "ui/src/views/WallView.vue"
  ],
  "Random opens one of their videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.": [
   "ui/src/views/WallView.vue"
@@ -7386,7 +7421,6 @@
   "ui/src/views/VideoView.vue"
  ],
  "Show more ({n} left)": [
-  "ui/src/views/PerformersView.vue",
   "ui/src/views/admin/NamesView.vue"
  ],
  "Show older entries": [
@@ -7436,6 +7470,9 @@
  ],
  "Shown first": [
   "ui/src/components/PerformerPhotos.vue"
+ ],
+ "Shows the 3D / 2D switch on The Wall. Off: it's always 3D (flat only on a browser that can't draw 3D).": [
+  "ui/src/views/SettingsView.vue"
  ],
  "Shuffle": [
   "ui/src/components/PlayQueue.vue",
@@ -7710,6 +7747,9 @@
  "starts shortly, after the latest downloads": [
   "ui/src/components/JobList.vue"
  ],
+ "Starts with": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "StashDB": [
   "backend/secrets_store.py"
  ],
@@ -7908,6 +7948,9 @@
  "Tags containing \"avc\" anywhere": [
   "ui/src/components/SearchHelp.vue"
  ],
+ "Tags used once or twice make lots of small dots.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "tags: {values}": [
   "ui/src/lib/libraryQuery.js"
  ],
@@ -7920,7 +7963,6 @@
   "ui/src/views/TasksView.vue"
  ],
  "Tattoos": [
-  "backend/library_mixins/performers.py",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
@@ -8274,6 +8316,9 @@
  "The one I watch most": [
   "ui/src/lib/wallPick.js"
  ],
+ "The one used last": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "the other one": [
   "ui/src/components/admin/DuplicateHistory.vue"
  ],
@@ -8369,15 +8414,6 @@
  ],
  "The site's frames have no times": [
   "backend/video_frames.py"
- ],
- "The sites agree on every detail they share.": [
-  "ui/src/components/SiteDifferences.vue"
- ],
- "The sites compared": [
-  "ui/src/components/SiteDifferences.vue"
- ],
- "The sites differ": [
-  "ui/src/components/SiteDifferences.vue"
  ],
  "The small pictures above the player's seek bar when you point at it (or drag it on a phone): a frame every 2 seconds (less often in videos over ~13 minutes, at most 400 per video), kept in the cache folder. New videos get them by themselves; a video without them gets them the first time it's played. This makes them for the whole library at once, one video after the other at low priority — it can be stopped on Tasks.": [
   "ui/src/components/admin/StoryboardsPanel.vue"
@@ -8477,6 +8513,9 @@
   "ui/src/router.js",
   "ui/src/views/PerformersView.vue",
   "ui/src/views/SettingsView.vue"
+ ],
+ "The Wall shows {n} of the tag's {total} videos (My Settings → The Wall).": [
+  "ui/src/views/WallView.vue"
  ],
  "The Wall shows {n} of their {total} videos (My Settings → The Wall).": [
   "ui/src/views/WallView.vue"
@@ -9525,6 +9564,12 @@
  "What the app records and where. Changes apply right away, no restart. Log files are in {folder}.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "What the dots are": [
+  "ui/src/views/WallView.vue"
+ ],
+ "What the dots are when it opens: performers or tags. Switch at the top of The Wall.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "What the {link1} page does with a file browsers can't play. MP4 files with a codec browsers play are kept as they are. Others are first re-packed into MP4 without touching the picture (fast, no quality loss). Only when that isn't possible is the video re-encoded — the uploader picks the codec, starting from the choice here.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -9623,9 +9668,6 @@
  ],
  "Written as about {n} parts of at most {gb} GB each.": [
   "ui/src/views/admin/BackupsView.vue"
- ],
- "Written differently by the sites (a country code and a name): not compared": [
-  "ui/src/components/SiteDifferences.vue"
  ],
  "Wrong password — try again.": [
   "ui/src/views/admin/BackupsView.vue"
@@ -9870,6 +9912,9 @@
  "{from}–{to} min": [
   "ui/src/lib/libraryQuery.js"
  ],
+ "{from}–{to} shown": [
+  "ui/src/views/PerformersView.vue"
+ ],
  "{hashed} of {videos} videos read · {pairs} pairs share scenes · {size}": [
   "ui/src/components/admin/SharedScenesPanel.vue"
  ],
@@ -9987,9 +10032,6 @@
  "{n} couldn't be read": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
- "{n} details differ between the sites.": [
-  "ui/src/components/SiteDifferences.vue"
- ],
  "{n} downloads at the same time — more than 2 will most likely cause problems (refused or slowed downloads).": [
   "ui/src/components/admin/ProxyPanel.vue"
  ],
@@ -10053,6 +10095,9 @@
  "{n} min left": [
   "ui/src/views/UploadView.vue"
  ],
+ "{n} more tags aren't on The Wall (My Settings → The Wall → Tags).": [
+  "ui/src/views/WallView.vue"
+ ],
  "{n} names": [
   "ui/src/views/PerformersView.vue"
  ],
@@ -10073,6 +10118,9 @@
  ],
  "{n} performers": [
   "ui/src/views/PerformersView.vue"
+ ],
+ "{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added": [
+  "backend/library_mixins/performer_photos.py"
  ],
  "{n} photos at most -- remove one first": [
   "backend/library_mixins/performers.py",
@@ -10209,6 +10257,9 @@
   "ui/src/components/VideoPlayer.vue"
  ],
  "{p} performers · {v} videos": [
+  "ui/src/views/WallView.vue"
+ ],
+ "{p} tags · {v} videos": [
   "ui/src/views/WallView.vue"
  ],
  "{p}% watched": [

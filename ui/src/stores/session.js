@@ -10,6 +10,7 @@ const THEMES = ["midnight", "slate", "daylight"];
 const VIEWS = ["grid", "list", "table"];
 // Multiples of 30, so full rows fit both 5 per row (sidebar open) and 6 (collapsed).
 const PAGE_SIZES = [30, 60, 90, 120];
+const PERFORMER_PAGE_SIZES = [60, 120, 240, 480];   // 3.14.0 the Performers page (smaller cards)
 const SORT_KEYS = ["download_datetime", "upload_date", "title", "creator", "ratings", "views", "tech_duration", "tech_filesize", "tech_resolution", "fav_performers", "random"];
 export const WALL_DETAILS = ["length", "quality", "size", "codec", "rating", "views", "likes", "uploaded", "added", "plays", "tags", "music", "description"]; // 3.9.3 the wall panel's video facts
 const WALL_PICKS = ["random", "unwatched", "favorites", "most_watched", "highest_rated", "most_viewed", "most_liked", "newest"]; // lib/wallPick.js
@@ -27,6 +28,7 @@ const CUSTOM_BASES = ["midnight", "daylight"];
 export const DEFAULT_UI = Object.freeze({
   view: "grid",
   pageSize: 60,
+  performersPageSize: 120,  // 3.14.0 the Performers page, per page
   textScale: 110,
   badges: { codec: true, filesize: true, orientation: true, rating: true, gone: true, favorite: true, status: true },
   goneColor: "#dc2626",
@@ -68,7 +70,11 @@ export const DEFAULT_UI = Object.freeze({
   wallPickSeconds: 4,     // ... how long the animation takes (2-12 s)
   wallZoomStep: 1,        // 3.9.2: % per mouse-wheel step on the wall (1-20; Shift x5)
   wallZoomStart: 100,     // 3.9.2: % the wall opens at (100 = everything fits; 25-400)
-  wallStartView: "last",   // 3.9.2 The Wall opens in: last used / 3d / 2d
+  wallStartView: "last",   // 3.9.2 The Wall opens in: last used / 3d / 2d (only with wallAllow2d)
+  wallAllow2d: false,      // 3.14.0: the 3D / 2D switch shown (off: always 3D, unless the browser can't)
+  wallStartWith: "last",   // 3.14.0 what the dots are when it opens: last used / performers / tags
+  wallTagCommon: 50,       // 3.14.0 tags mode: tags on more than this % of the videos are left out (100 = none)
+  wallTagMin: 3,           // 3.14.0 tags mode: tags on fewer videos than this are left out
   wallPanel: true,         // side panel open when it opens (wide screens)
   wallMinShared: 0,        // "Shared videos at least" to start with; 0 = auto
   wallWithCo: false,       // "Also who they're with" ticked to start with
@@ -100,7 +106,7 @@ export const DEFAULT_UI = Object.freeze({
   customTheme: { enabled: false, base: "midnight", bg: "#0b0b0d", panel: "#17171b", text: "#f2f2f3", accent: "#f97316" },
 });
 
-export const PREF_OPTIONS = { THEMES, VIEWS, PAGE_SIZES, SORT_KEYS, CUSTOM_BASES };
+export const PREF_OPTIONS = { THEMES, VIEWS, PAGE_SIZES, PERFORMER_PAGE_SIZES, SORT_KEYS, CUSTOM_BASES };
 
 const clampNum = (v, min, max, fallback) => (Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : fallback);
 const pick = (v, allowed, fallback) => (allowed.includes(v) ? v : allowed.includes(Number(v)) ? Number(v) : fallback); // 3.9.2
@@ -113,6 +119,7 @@ export function normalizeUi(raw) {
   return {
     view: VIEWS.includes(r.view) ? r.view : DEFAULT_UI.view,
     pageSize: nearestPageSize(r.pageSize),
+    performersPageSize: pick(Number(r.performersPageSize), PERFORMER_PAGE_SIZES, DEFAULT_UI.performersPageSize),
     textScale: clampNum(r.textScale, 80, 150, DEFAULT_UI.textScale),
     badges,
     goneColor: HEX.test(r.goneColor || "") ? r.goneColor : DEFAULT_UI.goneColor,
@@ -161,6 +168,10 @@ export function normalizeUi(raw) {
     wallZoomStep: clampNum(r.wallZoomStep, 1, 20, DEFAULT_UI.wallZoomStep),
     wallZoomStart: Math.round(clampNum(r.wallZoomStart, 25, 400, DEFAULT_UI.wallZoomStart)),
     wallStartView: pick(r.wallStartView, ["last", "3d", "2d"], DEFAULT_UI.wallStartView),
+    wallAllow2d: typeof r.wallAllow2d === "boolean" ? r.wallAllow2d : DEFAULT_UI.wallAllow2d,
+    wallStartWith: pick(r.wallStartWith, ["last", "performers", "tags"], DEFAULT_UI.wallStartWith),
+    wallTagCommon: Math.round(clampNum(r.wallTagCommon, 10, 100, DEFAULT_UI.wallTagCommon)),
+    wallTagMin: Math.round(clampNum(r.wallTagMin, 1, 50, DEFAULT_UI.wallTagMin)),
     wallPanel: typeof r.wallPanel === "boolean" ? r.wallPanel : DEFAULT_UI.wallPanel,
     wallMinShared: Math.round(clampNum(r.wallMinShared, 0, 10, DEFAULT_UI.wallMinShared)),
     wallWithCo: typeof r.wallWithCo === "boolean" ? r.wallWithCo : DEFAULT_UI.wallWithCo,
@@ -280,11 +291,11 @@ applyPrefs();
 function uiSnapshot() {
   const p = session.prefs;
   return normalizeUi({
-    view: p.view, pageSize: p.pageSize, textScale: p.textScale, badges: p.badges, goneColor: p.goneColor,
+    view: p.view, pageSize: p.pageSize, performersPageSize: p.performersPageSize, textScale: p.textScale, badges: p.badges, goneColor: p.goneColor,
     backMode: p.backMode, suggestKeepOpen: p.suggestKeepOpen, groupCodecs: p.groupCodecs, miniPlayer: p.miniPlayer, abRepeat: p.abRepeat, touchSides: p.touchSides, resumePlayback: p.resumePlayback, videoFrames: p.videoFrames, tabOrder: p.tabOrder, savedSearches: p.savedSearches, frameSearch: p.frameSearch, rememberVolume: p.rememberVolume, startVolume: p.startVolume, watchedBar: p.watchedBar, panicKeys: p.panicKeys, language: p.language, toasts: p.toasts, defaultSort: p.defaultSort, defaultDir: p.defaultDir, tablePreviewScale: p.tablePreviewScale,
     relatedCount: p.relatedCount, relatedOrder: p.relatedOrder,
     videoFaces: p.videoFaces, videoFacesPageSize: p.videoFacesPageSize, sharedScenes: p.sharedScenes, facesPageSize: p.facesPageSize,
-    facesPictureSize: p.facesPictureSize, facesMinScore: p.facesMinScore, facesSort: p.facesSort, facesDesc: p.facesDesc, wallPick: p.wallPick, wallPickAnimate: p.wallPickAnimate, wallPickSeconds: p.wallPickSeconds, wallZoomStep: p.wallZoomStep, wallZoomStart: p.wallZoomStart, wallStartView: p.wallStartView, wallPanel: p.wallPanel, wallMinShared: p.wallMinShared, wallWithCo: p.wallWithCo, wallMaxVideos: p.wallMaxVideos, wallTurnSpeed: p.wallTurnSpeed, wallMovePct: p.wallMovePct, wallArrows: p.wallArrows, wallDblClick: p.wallDblClick, wallHoverGrow: p.wallHoverGrow, wallHoverTitle: p.wallHoverTitle, wallDetails: p.wallDetails, wallGlide: p.wallGlide, wallKeySpeed: p.wallKeySpeed, wallPictureSize: p.wallPictureSize, wallDetail: p.wallDetail, wallLines: p.wallLines, wallTitles: p.wallTitles, wallBackground: p.wallBackground, wallHover: p.wallHover, wallHoverDelay: p.wallHoverDelay, wallHoverSize: p.wallHoverSize, relatedBadges: p.relatedBadges, chipColorsOn: p.chipColorsOn, chipColors: p.chipColors,
+    facesPictureSize: p.facesPictureSize, facesMinScore: p.facesMinScore, facesSort: p.facesSort, facesDesc: p.facesDesc, wallPick: p.wallPick, wallPickAnimate: p.wallPickAnimate, wallPickSeconds: p.wallPickSeconds, wallZoomStep: p.wallZoomStep, wallZoomStart: p.wallZoomStart, wallStartView: p.wallStartView, wallAllow2d: p.wallAllow2d, wallStartWith: p.wallStartWith, wallTagCommon: p.wallTagCommon, wallTagMin: p.wallTagMin, wallPanel: p.wallPanel, wallMinShared: p.wallMinShared, wallWithCo: p.wallWithCo, wallMaxVideos: p.wallMaxVideos, wallTurnSpeed: p.wallTurnSpeed, wallMovePct: p.wallMovePct, wallArrows: p.wallArrows, wallDblClick: p.wallDblClick, wallHoverGrow: p.wallHoverGrow, wallHoverTitle: p.wallHoverTitle, wallDetails: p.wallDetails, wallGlide: p.wallGlide, wallKeySpeed: p.wallKeySpeed, wallPictureSize: p.wallPictureSize, wallDetail: p.wallDetail, wallLines: p.wallLines, wallTitles: p.wallTitles, wallBackground: p.wallBackground, wallHover: p.wallHover, wallHoverDelay: p.wallHoverDelay, wallHoverSize: p.wallHoverSize, relatedBadges: p.relatedBadges, chipColorsOn: p.chipColorsOn, chipColors: p.chipColors,
     customTheme: p.customTheme,
   });
 }

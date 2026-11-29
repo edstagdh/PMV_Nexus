@@ -15,7 +15,6 @@ import PerformerPhotos from "../components/PerformerPhotos.vue";
 import PerformerDetailsForm from "../components/PerformerDetailsForm.vue";
 import StashBoxPanel from "../components/StashBoxPanel.vue";
 import FaceVideos from "../components/faces/FaceVideos.vue";
-import SiteDifferences from "../components/SiteDifferences.vue";
 import PerformerPlaceholder from "../components/PerformerPlaceholder.vue";
 import { api, qs } from "../lib/api.js";
 import { hasPermission } from "../stores/session.js";
@@ -119,7 +118,7 @@ const STATUS_TEXT = {
     <div v-else-if="!prof" class="skeleton" style="height: 18rem; border-radius: var(--radius-lg)" />
     <template v-else>
       <header class="head card">
-        <PhotoSlideshow :photos="owner?.photos?.length ? owner.photos : owner?.photo ? [owner.photo] : []" :alt="prof.name"
+        <PhotoSlideshow :photos="owner?.photos?.length ? owner.photos : owner?.photo ? [owner.photo] : []" :alt="prof.name" :sources="owner?.photo_sources || []"
                         :gender="owner?.gender || 'unknown'" />
         <div class="head-text">
           <h1>{{ prof.name }}<span v-if="p?.disambiguation" class="muted dis"> ({{ p.disambiguation }})</span></h1>
@@ -164,8 +163,6 @@ const STATUS_TEXT = {
         <h3 class="sub">{{ p ? $t("Pick the right profile for “{name}”", { name: props.name }) : $t("Which profile is it?") }}</h3>
         <PerformerPicker :name="props.name" :candidates="prof.candidates" @done="changing = false; load()" />
       </section>
-
-      <SiteDifferences v-if="prof.differences" :diff="prof.differences" />
 
       <section v-if="shownBio" class="card panel">
         <h3 class="sub">{{ $t("Bio") }}</h3>

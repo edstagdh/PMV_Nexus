@@ -132,13 +132,21 @@ const FACES_GROUPS = [
 const GROUPS = computed(() => (tab.value === "faces" ? FACES_GROUPS : WALL_GROUPS));
 const WALL_GROUPS = [
   { title: t("Opening it"), items: [
-    { key: "wallStartView", kind: "select", label: t("Opens in"), options: [["last", t("The view used last")], ["3d", "3D"], ["2d", "2D"]] },
+    { key: "wallStartWith", kind: "select", label: t("Starts with"), help: t("What the dots are when it opens: performers or tags. Switch at the top of The Wall."),
+      options: [["last", t("The one used last")], ["performers", t("Performers")], ["tags", t("Tags")]] },
+    { key: "wallAllow2d", kind: "switch", label: t("2D view"), help: t("Shows the 3D / 2D switch on The Wall. Off: it's always 3D (flat only on a browser that can't draw 3D).") },
+    { key: "wallStartView", kind: "select", label: t("Opens in"), off: () => !session.prefs.wallAllow2d, options: [["last", t("The view used last")], ["3d", "3D"], ["2d", "2D"]] },
     { key: "wallZoomStart", kind: "range", min: 25, max: 400, step: 5, show: pct, label: t("Starting zoom"), help: t("How close it starts. 100 % shows everything; more starts closer.") },
     { key: "wallPanel", kind: "switch", label: t("Side panel open"), help: t("On wide screens. On a phone it opens when you pick something.") },
     { key: "wallMinShared", kind: "select", number: true, label: t("Shared videos at least"), help: t("Lines shown to start with. Auto: 1, or 2 in a very large library."),
       options: [[0, t("Auto")], ...Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)])] },
     { key: "wallWithCo", kind: "switch", label: t("Also who they’re with"), help: t("Ticked to start with: a performer comes with the other performers of their videos.") },
     { key: "wallMaxVideos", kind: "range", min: 50, max: 1000, step: 50, label: t("Videos around a performer"), help: t("At most. More shows everything but is heavier to turn.") },
+  ] },
+  { title: t("Tags"), items: [
+    { key: "wallTagCommon", kind: "range", min: 10, max: 100, step: 5, show: (v) => (v >= 100 ? t("Keep all") : pct(v)), label: t("Leave out tags on more than"),
+      help: t("Of the videos. A tag on most videos (like PMV) would join almost everything; The Wall lists the ones left out. 100 % keeps them all.") },
+    { key: "wallTagMin", kind: "range", min: 1, max: 50, step: 1, label: t("Leave out tags on fewer videos than"), help: t("Tags used once or twice make lots of small dots.") },
   ] },
   { title: t("Moving around"), items: [
     { key: "wallZoomStep", kind: "range", min: 1, max: 20, step: 1, show: pct, label: t("Zoom per wheel step"), help: t("How much one mouse-wheel step zooms in or out. Hold Shift for five times as much; + and − on the keyboard zoom five steps.") },
@@ -154,7 +162,7 @@ const WALL_GROUPS = [
     { key: "wallDetail", kind: "select", number: true, label: t("Picture detail"), help: t("Sharper pictures use more memory and can make turning less smooth."),
       options: [[128, t("Low (128 px)")], [256, t("Normal (256 px)")], [512, t("High (512 px)")]] },
     { key: "wallLines", kind: "range", min: 10, max: 100, step: 5, show: pct, label: t("Line strength") },
-    { key: "wallTitles", kind: "select", label: t("Video titles (2D)"), options: [["zoomed", t("When zoomed in")], ["always", t("Always")], ["never", t("Never")]] },
+    { key: "wallTitles", kind: "select", label: t("Video titles (2D)"), off: () => !session.prefs.wallAllow2d, options: [["zoomed", t("When zoomed in")], ["always", t("Always")], ["never", t("Never")]] },
     { key: "wallBackground", kind: "select", label: t("Background"), options: [["theme", t("The theme's")], ["black", t("Black")]] },
   ] },
   { title: t("Previews"), items: [
@@ -535,7 +543,7 @@ function commitVolume() { if (volumeDraft.value !== null) { savePref("startVolum
             </label>
           </div>
           <select v-else-if="it.kind === 'select'" class="select" :value="session.prefs[it.key]" :aria-label="it.label"
-                  @change="savePref(it.key, it.number ? Number($event.target.value) : $event.target.value)">
+                  :disabled="it.off && it.off()" @change="savePref(it.key, it.number ? Number($event.target.value) : $event.target.value)">
             <option v-for="[v, l] in it.options" :key="v" :value="v">{{ l }}</option>
           </select>
           <div v-else class="range">

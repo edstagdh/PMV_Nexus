@@ -9,7 +9,7 @@ import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from ..i18n import L
@@ -100,6 +100,22 @@ def performers_browse(user: AuthContext = Depends(_viewer)):
 def performers_wall(user: AuthContext = Depends(_viewer)):
     """3.9.0 The wall: matched / filled-in performers and the videos they share."""
     return library_manager.performer_wall(user.id)
+
+
+@router.get("/api/performers/site-icon/{site}")
+async def performer_site_icon(site: str, user: AuthContext = Depends(_viewer)):
+    """3.14.0: the icon of ThePornDB / FansDB / StashDB shown on a performer's photos (where it
+    came from), fetched from the site once and kept (library_mixins/performer_photos.py)."""
+    data = await library_manager.site_icon(site)
+    if not data:
+        raise HTTPException(status_code=404, detail=L("Not found"))
+    return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/api/tags/wall")
+def tags_wall(user: AuthContext = Depends(_viewer)):
+    """3.14.0 The Wall's tags mode: the library's tags and the videos with them."""
+    return library_manager.tag_wall(user.id)
 
 
 class GenderBody(BaseModel):

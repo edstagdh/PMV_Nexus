@@ -19,7 +19,11 @@
 // panel shows the picked video's details (GET /api/library/{id}/item).
 // 3.9.4: the hover preview's title sits on the video (setting), and Random no longer hops between
 // videos: the picked one glows, the view flies to it and zooms in, then the video page opens.
-// Data: GET /api/performers/wall. This page is its own chunk: the libraries load only here.
+// 3.14.0: two modes -- performers (GET /api/performers/wall) or tags (GET /api/tags/wall): the same
+// graph with tags as the dots (drawn as labels; tags on most videos and tags on only a few left
+// out, My Settings -> The Wall -> Tags). The 2D view is off unless My Settings -> The Wall turns it
+// on (a browser that can't draw 3D still gets 2D).
+// Data: GET /api/performers/wall or /api/tags/wall. This page is its own chunk: the libraries load only here.
 import { t } from "../lib/i18n.js";
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -42,7 +46,6 @@ const route = useRoute();
 const router = useRouter();
 const stage = ref(null);
 const wrap = ref(null);
-const data = ref(null);
 const error = ref("");
 const focus = ref(null);      // person id in the middle, or null: everyone
 const picked = ref(null);     // a video shown in the side panel
@@ -54,12 +57,45 @@ const narrow = () => window.matchMedia("(max-width: 40rem)").matches;
 const panelOpen = ref(!narrow() && P.wallPanel !== false);   // a phone: the panel opens when something is picked
 const MAX_FOCUS_VIDEOS = computed(() => P.wallMaxVideos || 300);
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { /* not kept */ } return null; };
-const mode = ref(P.wallStartView === "2d" || P.wallStartView === "3d" ? P.wallStartView : store("pmv.wall.mode") === "2d" ? "2d" : "3d");
+const allow2d = computed(() => !!session.prefs.wallAllow2d);   // 3.14.0: the 2D view only when turned on
+const mode = ref(!P.wallAllow2d ? "3d" : P.wallStartView === "2d" || P.wallStartView === "3d" ? P.wallStartView : store("pmv.wall.mode") === "2d" ? "2d" : "3d");
+watch(allow2d, (on) => { if (!on && mode.value === "2d") mode.value = "3d"; });
+// 3.14.0 what the dots are: "performers" or "tags" (?by=tags, else My Settings -> Starts with)
+const OF = ["performers", "tags"];
+const of = ref(OF.includes(route.query.by) ? route.query.by
+  : OF.includes(P.wallStartWith) ? P.wallStartWith : store("pmv.wall.of") === "tags" ? "tags" : "performers");
+const tagsMode = computed(() => of.value === "tags");
+const raw = ref(null);        // the answer as it came: {performers | tags, videos, total}
 const no3d = ref(false);
 const helpOpen = ref(!store("pmv.wall.help"));   // shown once by itself, then from the ? button
 const is3d = () => mode.value === "3d" && !no3d.value;
 
-const byId = computed(() => Object.fromEntries((data.value?.performers || []).map((p) => [p.id, p])));
+// data = what's drawn: {dots, videos (cast = dot ids), left: tags left out, total}. Tags on more
+// than "Common tags" % of the videos (they'd join everything) and on fewer than "Fewest videos"
+// are left out; videos keep only the tags shown.
+const data = computed(() => {
+  const r = raw.value;
+  if (!r) return null;
+  if (r.of !== "tags") return { dots: r.performers || [], videos: r.videos || [], left: [], total: r.videos?.length || 0 };
+  const total = r.total || 0;
+  const common = session.prefs.wallTagCommon ?? 50, fewest = session.prefs.wallTagMin ?? 3;
+  const left = [], keep = new Set();
+  const dots = [];
+  for (const tg of r.tags || []) {
+    if (common < 100 && total >= 20 && tg.videos > (total * common) / 100) { left.push(tg); continue; }
+    if (tg.videos < fewest) continue;
+    keep.add(tg.id);
+    dots.push({ ...tg, link: tg.name, gender: "tag", photo: null });
+  }
+  const videos = [];
+  for (const v of r.videos || []) {
+    const cast = v.cast.filter((id) => keep.has(id));
+    if (cast.length) videos.push(cast.length === v.cast.length ? v : { ...v, cast });
+  }
+  left.sort((a, b) => b.videos - a.videos);
+  return { dots, videos, left, total };
+});
+const byId = computed(() => Object.fromEntries((data.value?.dots || []).map((p) => [p.id, p])));
 const videoById = computed(() => Object.fromEntries((data.value?.videos || []).map((v) => [v.id, v])));
 const videosOf = computed(() => {
   const m = {};
@@ -86,21 +122,22 @@ const coStars = computed(() => {
   for (const v of myVideos.value) for (const c of v.cast) if (c !== focus.value) m.set(c, (m.get(c) || 0) + 1);
   return [...m].sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ p: byId.value[id], n }));
 });
-const top = computed(() => [...(data.value?.performers || [])].sort((a, b) => b.videos - a.videos).slice(0, 12));
+const top = computed(() => [...(data.value?.dots || [])].sort((a, b) => b.videos - a.videos).slice(0, 12));
+const dotKind = () => (tagsMode.value ? "tag" : "performer");
 
 function everyone() {
   const links = [];
   for (const [k, n] of pairs.value) if (n >= minShared.value) { const [s, tt] = k.split("|"); links.push({ source: s, target: tt, n }); }
   const used = new Set(links.flatMap((l) => [l.source, l.target]));
-  const nodes = (data.value?.performers || []).filter((p) => used.has(p.id))
-    .map((p) => ({ id: p.id, kind: "performer", label: p.name, gender: p.gender, val: 2 + Math.min(p.videos, 120) / 4 }));
+  const nodes = (data.value?.dots || []).filter((p) => used.has(p.id))
+    .map((p) => ({ id: p.id, kind: dotKind(), label: p.name, gender: p.gender, val: 2 + Math.min(p.videos, 120) / 4 }));
   return { nodes, links };
 }
 function around(pid) {
   const nodes = new Map(), links = [];
   const add = (n) => { if (!nodes.has(n.id)) nodes.set(n.id, n); };
   const p = byId.value[pid];
-  add({ id: p.id, kind: "performer", label: p.name, gender: p.gender, img: p.photo, val: 16, center: true });
+  add({ id: p.id, kind: dotKind(), label: p.name, gender: p.gender, img: p.photo, val: 16, center: true });
   for (const v of myVideos.value.slice(0, MAX_FOCUS_VIDEOS.value)) {
     add({ id: "v:" + v.id, vid: v.id, kind: "video", label: v.title, img: v.thumb, val: 5 });
     links.push({ source: p.id, target: "v:" + v.id, n: 1 });
@@ -110,7 +147,7 @@ function around(pid) {
       const k = c < pid ? `${c}|${pid}` : `${pid}|${c}`;
       if ((pairs.value.get(k) || 0) < minShared.value) continue;
       const o = byId.value[c];
-      add({ id: o.id, kind: "performer", label: o.name, gender: o.gender, img: o.photo, val: 4 + Math.min(pairs.value.get(k), 20) });
+      add({ id: o.id, kind: dotKind(), label: o.name, gender: o.gender, img: o.photo, val: 4 + Math.min(pairs.value.get(k), 20) });
       links.push({ source: "v:" + v.id, target: o.id, n: 1 });
     }
   }
@@ -154,7 +191,7 @@ let colors = {};
 function readColors() {
   const s = getComputedStyle(document.documentElement);
   const v = (name, fallback) => s.getPropertyValue(name).trim() || fallback;
-  colors = { female: v("--chip-female", "#ec4899"), male: v("--chip-male", "#38bdf8"), trans: v("--chip-trans", "#c084fc"),
+  colors = { female: v("--chip-female", "#ec4899"), male: v("--chip-male", "#38bdf8"), trans: v("--chip-trans", "#c084fc"), tag: v("--chip-tag", "#eab308"),
     unknown: "#9ca3af", video: "#14b8a6", accent: v("--accent", "#f97316"), bg: P.wallBackground === "black" ? "#000000" : v("--bg", "#0b0b0d"), text: v("--text", "#e8eaf0") };
 }
 const lineAlpha = () => (P.wallLines ?? 30) / 100;
@@ -167,7 +204,7 @@ let hotScale = 1;
 let glowAt = 0;             // when the glow started (performance.now()), 0 = none
 
 const sizeK = () => (P.wallPictureSize || 100) / 100;
-const nodeHeight3d = (n) => (n.kind === "video" ? 9 : n.center ? 22 : 12) * sizeK();
+const nodeHeight3d = (n) => (n.kind === "video" ? 9 : n.kind === "tag" ? (n.center ? 12 : 3 + Math.sqrt(n.val) * 0.9) : n.center ? 22 : 12) * sizeK();
 function sprite(n) {
   const h = nodeHeight3d(n);
   const mat = new THREE.SpriteMaterial({ color: n.kind === "video" ? 0x14b8a6 : 0x6b7280 });
@@ -194,6 +231,34 @@ function scaleSprite(id) {
   if (!e) return;
   const k = id === hot ? hotScale : 1;
   e.s.scale.set(e.h * e.ratio * k, e.h * k, 1);
+}
+// 3.14.0 tags have no pictures: in 3D each one is its name on a pill in the tag colour (sized by
+// how many videos have it); the middle one is bigger with an accent edge
+function labelSprite(n) {
+  const font = 44, padX = 26, padY = 14;
+  const text = pillText(n);
+  const c = document.createElement("canvas");
+  const g = c.getContext("2d");
+  g.font = `600 ${font}px sans-serif`;
+  c.width = Math.ceil(g.measureText(text).width + 2 * padX);
+  c.height = font + 2 * padY;
+  const h = c.height, w = c.width, rr = h / 2;
+  g.beginPath();
+  g.moveTo(rr, 0); g.lineTo(w - rr, 0); g.arc(w - rr, rr, rr, -Math.PI / 2, Math.PI / 2); g.lineTo(rr, h); g.arc(rr, rr, rr, Math.PI / 2, Math.PI * 1.5);
+  g.fillStyle = colors.tag; g.fill();
+  if (n.center) { g.lineWidth = 8; g.strokeStyle = colors.accent; g.stroke(); }
+  g.font = `600 ${font}px sans-serif`;
+  g.fillStyle = "#1a1405"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(text, w / 2, h / 2 + 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
+  const s = new THREE.Sprite(mat);
+  const entry = { s, h: nodeHeight3d(n), ratio: w / h };
+  sprites.set(n.id, entry);
+  scaleSprite(n.id);
+  disposables.push(mat, tex);
+  return s;
 }
 let glowTex = null;
 function glowTexture() {   // a blurred accent rectangle: stretched to the picture, it's a halo around it
@@ -239,7 +304,16 @@ function setHot(id, k = 1.5) {
   redraw2d();
 }
 
+let measure = null;
+function pillText(n) { return n.label.length > 32 ? n.label.slice(0, 30) + "…" : n.label; }
 function size2d(n) {   // drawn size in graph units (2D)
+  if (n.kind === "tag") {   // 3.14.0: a pill with the tag's name (as in 3D)
+    const h = nodeHeight3d(n) * 1.4 * (n.id === hot ? hotScale : 1);
+    measure ||= document.createElement("canvas").getContext("2d");
+    measure.font = "600 10px sans-serif";
+    const w = (measure.measureText(pillText(n)).width / 10) * h * 0.6 + h * 0.8;
+    return { r: h / 2, h, w, e: null };
+  }
   const r = Math.sqrt(n.val) * 4 * sizeK();
   const k = n.id === hot ? hotScale : 1;
   const e = n.img ? small(n.img) : null;
@@ -249,6 +323,19 @@ function size2d(n) {   // drawn size in graph units (2D)
 }
 function draw2d(n, ctx, scale) {
   const { r, h, w, e } = size2d(n);
+  if (n.kind === "tag") {
+    const x = n.x - w / 2, y = n.y - h / 2, rr = h / 2;
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y); ctx.lineTo(x + w - rr, y); ctx.arc(x + w - rr, n.y, rr, -Math.PI / 2, Math.PI / 2);
+    ctx.lineTo(x + rr, y + h); ctx.arc(x + rr, n.y, rr, Math.PI / 2, Math.PI * 1.5);
+    ctx.fillStyle = colors.tag; ctx.fill();
+    if (n.center || n.id === hot) { ctx.strokeStyle = colors.accent; ctx.lineWidth = Math.max(h * 0.08, 2 / scale); ctx.stroke(); }
+    ctx.font = `600 ${h * 0.6}px sans-serif`;
+    ctx.fillStyle = "#1a1405"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(pillText(n), n.x, n.y + h * 0.04);
+    ctx.textBaseline = "alphabetic";
+    return;
+  }
   if (e?.ready || n.kind === "video") {
     if (n.id === hot && glowAt) {   // Random's pick: a pulsing accent glow around it
       ctx.save();
@@ -315,7 +402,7 @@ function build() {
     try {
       // trackball: turns in every direction with no end (orbit stops at the poles) and glides on
       graph = common(new ForceGraph3D(stage.value, { controlType: "trackball" })).showNavInfo(false).nodeOpacity(0.95)
-        .linkOpacity(Math.min(1, lineAlpha() * 1.2)).nodeResolution(12).nodeThreeObject((n) => (n.img || n.kind === "video" ? sprite(n) : null));
+        .linkOpacity(Math.min(1, lineAlpha() * 1.2)).nodeResolution(12).nodeThreeObject((n) => (n.kind === "tag" ? labelSprite(n) : n.img || n.kind === "video" ? sprite(n) : null));
       graph.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       const c = graph.controls();
       // the trackball only keeps the point it turns around (its target): dragging, pinching and
@@ -323,7 +410,7 @@ function build() {
       if (c) { c.noRotate = true; c.noPan = true; c.noZoom = true; }
       return;
     } catch (err) {
-      console.warn("3D not available", err);  // no WebGL: the 2D wall instead
+      console.warn("3D not available", err);  // no WebGL: the 2D wall instead (even when 2D is off)
       no3d.value = true;
       destroy();
     }
@@ -567,9 +654,12 @@ function onNodeClick(n) {
   if (n.kind === "video") { picked.value = videoById.value[n.vid] || null; panelOpen.value = true; return; }
   if (!twice) setFocus(n.id);
 }
-function openFromWall(n, newTab) {   // double-click: the video page, or a performer's profile
-  const p = n.kind === "video" ? null : byId.value[n.id];
-  const to = n.kind === "video" ? { name: "video", params: { id: n.vid } } : { name: "performer", params: { name: p?.link || n.label } };
+function dotPage(id) {   // a performer's profile, or the library with that tag
+  const p = byId.value[id];
+  return tagsMode.value ? { name: "library", query: { tag: p?.name } } : { name: "performer", params: { name: p?.link } };
+}
+function openFromWall(n, newTab) {   // double-click: the video page, a performer's profile, or the library with the tag
+  const to = n.kind === "video" ? { name: "video", params: { id: n.vid } } : dotPage(n.id);
   if (newTab) window.open(router.resolve(to).href, "_blank", "noopener");
   else router.push(to);
 }
@@ -605,13 +695,21 @@ function setFocus(id) {
   picked.value = null;
   focus.value = id;
   const p = id ? byId.value[id] : null;
-  router.replace({ query: p ? { p: p.name } : {} });
+  router.replace({ query: { ...(tagsMode.value ? { by: "tags" } : {}), ...(p ? { [tagsMode.value ? "tag" : "p"]: p.name } : {}) } });
   panelOpen.value = true;
 }
 function setMode(m) { mode.value = m; store("pmv.wall.mode", m); }
+function setOf(m) {   // performers <-> tags: another answer, nothing in the middle
+  if (m === of.value) return;
+  store("pmv.wall.of", m);
+  focus.value = null;
+  picked.value = null;
+  of.value = m;
+  router.replace({ query: m === "tags" ? { by: "tags" } : {} });
+}
 function find() {
   const want = q.value.trim().toLowerCase();
-  const p = (data.value?.performers || []).find((x) => x.name.toLowerCase() === want || x.link.toLowerCase() === want);
+  const p = (data.value?.dots || []).find((x) => x.name.toLowerCase() === want || x.link.toLowerCase() === want);
   if (p) { setFocus(p.id); q.value = ""; }
 }
 function toggleHelp(on = !helpOpen.value) { helpOpen.value = on; if (!on) store("pmv.wall.help", "1"); }
@@ -673,7 +771,8 @@ function screenRect(n) {      // where node n's picture is on the screen now
 async function pickForMe() {
   if (!focus.value || picking.value) return;
   const how = session.prefs.wallPick;
-  const { video, fallback } = pickVideo(myVideos.value, how, focus.value);
+  const key = tagsMode.value ? `tag:${(me.value?.name || "").toLowerCase()}` : focus.value;   // tag ids change with the library
+  const { video, fallback } = pickVideo(myVideos.value, how, key);
   if (!video) return;
   if (fallback) toast(t("None fits “{how}” — this one is picked at random", { how: t(PICK_MODES[how]) }));
   const target = nodes().find((n) => n.vid === video.id);
@@ -758,6 +857,39 @@ function onKeyUp(e) { held.delete(e.key); keyShift = e.shiftKey; }
 function onBlur() { held.clear(); }
 
 watch([focus, showCo, minShared, mode], () => nextTick(build));
+// a change of the tag settings redraws (the shown tags change); the middle one may be gone
+watch(() => [session.prefs.wallTagCommon, session.prefs.wallTagMin], () => {
+  if (!tagsMode.value || !raw.value) return;
+  if (focus.value && !byId.value[focus.value]) focus.value = null;
+  autoMinShared();
+  nextTick(build);
+});
+function autoMinShared() {   // "Auto": performers 1 (2 in a large library); tags as few as keeps the lines readable
+  if (P.wallMinShared) { minShared.value = Math.min(P.wallMinShared, maxShared.value); return; }
+  if (!tagsMode.value) { minShared.value = pairs.value.size > 6000 ? 2 : 1; return; }
+  const counts = [...pairs.value.values()].sort((a, b) => b - a);
+  minShared.value = counts.length > TAG_LINES ? Math.max(1, counts[TAG_LINES]) + 1 : 1;
+}
+const TAG_LINES = 2500;   // at most about this many lines between tags to start with
+const minMax = computed(() => (tagsMode.value ? Math.min(maxShared.value, 300) : Math.min(10, maxShared.value)));
+async function load() {
+  const want = of.value;
+  error.value = "";
+  raw.value = null;
+  destroy();
+  try {
+    const r = await api(want === "tags" ? "/api/tags/wall" : "/api/performers/wall");
+    if (of.value !== want) return;
+    raw.value = { ...r, of: want };
+    autoMinShared();
+    const name = String((want === "tags" ? route.query.tag : route.query.p) || "").toLowerCase();
+    const p = name && data.value.dots.find((x) => x.name.toLowerCase() === name || x.link.toLowerCase() === name);
+    if (p) { focus.value = p.id; panelOpen.value = true; }
+    await nextTick();
+    build();
+  } catch (err) { if (of.value === want) error.value = err.message || t("Could not load The Wall"); }
+}
+watch(of, load);
 let ro = null;
 onMounted(async () => {
   window.addEventListener("keydown", onKey);
@@ -769,15 +901,7 @@ onMounted(async () => {
   window.addEventListener("pointercancel", dragEnd);
   wrap.value?.addEventListener("wheel", onWheel, { passive: false, capture: true });
   zoomPoll = setInterval(pollZoom, 300);
-  try {
-    data.value = await api("/api/performers/wall");
-    if (!P.wallMinShared && pairs.value.size > 6000) minShared.value = 2;   // auto: a large library shows the strongest ties first
-    const want = String(route.query.p || "").toLowerCase();
-    const p = want && data.value.performers.find((x) => x.name.toLowerCase() === want || x.link.toLowerCase() === want);
-    if (p) { focus.value = p.id; panelOpen.value = true; }
-    await nextTick();
-    build();
-  } catch (err) { error.value = err.message || t("Could not load The Wall"); }
+  await load();
   ro = new ResizeObserver(() => { const [w, h] = size(); graph?.width(w).height(h); });
   if (wrap.value) ro.observe(wrap.value);
 });
@@ -806,18 +930,23 @@ onBeforeUnmount(() => {
 <template>
   <div class="wall-page">
     <div class="bar">
-      <div class="seg" role="group" :aria-label="$t('View')">
+      <div class="seg" role="group" :aria-label="$t('What the dots are')">
+        <button class="btn btn-sm" :class="{ 'btn-primary': !tagsMode }" :aria-pressed="!tagsMode" :disabled="picking" @click="setOf('performers')">{{ $t("Performers") }}</button>
+        <button class="btn btn-sm" :class="{ 'btn-primary': tagsMode }" :aria-pressed="tagsMode" :disabled="picking" @click="setOf('tags')">{{ $t("Tags") }}</button>
+      </div>
+      <div v-if="allow2d" class="seg" role="group" :aria-label="$t('View')">
         <button class="btn btn-sm" :class="{ 'btn-primary': mode === '3d' && !no3d }" :aria-pressed="mode === '3d' && !no3d" :disabled="no3d"
                 :title="no3d ? $t('This browser can’t draw 3D (WebGL is off)') : ''" @click="setMode('3d')">3D</button>
         <button class="btn btn-sm" :class="{ 'btn-primary': mode === '2d' || no3d }" :aria-pressed="mode === '2d' || no3d" @click="setMode('2d')">2D</button>
       </div>
+      <span v-else-if="no3d" class="pill pill-warn small" :title="$t('This browser can’t draw 3D (WebGL is off)')">{{ $t("Flat: this browser can’t draw 3D") }}</span>
       <form class="find" @submit.prevent="find">
-        <input v-model="q" class="input" list="wall-names" :placeholder="$t('Find a performer')" :aria-label="$t('Find a performer')" @change="find">
-        <datalist id="wall-names"><option v-for="p in data?.performers || []" :key="p.id" :value="p.name" /></datalist>
+        <input v-model="q" class="input" list="wall-names" :placeholder="tagsMode ? $t('Find a tag') : $t('Find a performer')" :aria-label="tagsMode ? $t('Find a tag') : $t('Find a performer')" @change="find">
+        <datalist id="wall-names"><option v-for="p in data?.dots || []" :key="p.id" :value="p.name" /></datalist>
       </form>
-      <label class="min" :title="$t('Only lines between performers who share at least this many videos')">
+      <label class="min" :title="tagsMode ? $t('Only lines between tags that are on at least this many of the same videos') : $t('Only lines between performers who share at least this many videos')">
         {{ $t("Shared videos at least") }}
-        <input v-model.number="minShared" type="range" min="1" :max="Math.min(10, maxShared)" step="1">
+        <input v-model.number="minShared" type="range" min="1" :max="Math.max(1, minMax)" step="1">
         <output>{{ minShared }}</output>
       </label>
       <div class="zoom" role="group" :aria-label="$t('Zoom')">
@@ -827,9 +956,9 @@ onBeforeUnmount(() => {
         <output :title="$t('100 % = everything fits')">{{ zoomPct }}%</output>
         <button class="btn btn-ghost btn-sm" :disabled="picking" :title="$t('Show everything')" @click="fitAll">{{ $t("Fit") }}</button>
       </div>
-      <label v-if="focus" class="co"><input v-model="showCo" type="checkbox"> {{ $t("Also who they’re with") }}</label>
+      <label v-if="focus" class="co"><input v-model="showCo" type="checkbox"> {{ tagsMode ? $t("Also their other tags") : $t("Also who they’re with") }}</label>
       <button v-if="focus" class="btn btn-sm btn-primary" :disabled="picking || !myVideos.length" @click="pickForMe"><Icon name="dice" :size="14" />{{ $t("Random") }}</button>
-      <button v-if="focus" class="btn btn-sm" :disabled="picking" @click="setFocus(null)"><Icon name="back" :size="14" />{{ $t("Everyone") }}</button>
+      <button v-if="focus" class="btn btn-sm" :disabled="picking" @click="setFocus(null)"><Icon name="back" :size="14" />{{ tagsMode ? $t("All tags") : $t("Everyone") }}</button>
       <span class="bar-end">
         <button class="btn btn-ghost btn-icon btn-sm" :class="{ active: helpOpen }" :aria-expanded="helpOpen" :aria-label="$t('How The Wall works')"
                 :title="$t('How The Wall works')" @click="toggleHelp()"><Icon name="help" :size="16" /></button>
@@ -840,7 +969,8 @@ onBeforeUnmount(() => {
     <div class="stage-wrap">
       <div ref="wrap" class="stage-box" @pointermove="onMove" @pointerdown.capture="onDown" @pointerleave="hover = null">
         <p v-if="error" class="empty">{{ error }}</p>
-        <p v-else-if="data && !data.performers.length" class="empty">{{ $t("Nobody on The Wall yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.") }}</p>
+        <p v-else-if="data && !data.dots.length && tagsMode" class="empty">{{ $t("No tags to show: no finished video has tags, or every tag is left out by My Settings → The Wall → Tags.") }}</p>
+        <p v-else-if="data && !data.dots.length" class="empty">{{ $t("Nobody on The Wall yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.") }}</p>
         <div v-else-if="!data" class="skeleton fill" />
         <div ref="stage" class="stage" />
 
@@ -861,12 +991,15 @@ onBeforeUnmount(() => {
             <li v-if="(P.wallArrows || 'fly') === 'fly'">{{ $t("Arrow keys fly: ↑ ↓ forward and back, ← → sideways; Shift + arrow keys turn it (3D).") }}</li>
             <li v-else-if="P.wallArrows === 'move'">{{ $t("Arrow keys slide it up, down, left and right; Shift + arrow keys turn it (3D).") }}</li>
             <li v-else>{{ $t("Arrow keys turn it (3D); Shift + arrow keys slide it.") }}</li>
-            <li v-if="P.wallDblClick === 'same' || P.wallDblClick === 'new'">{{ P.wallDblClick === "new" ? $t("Double-click a video to open it in a new tab (a performer: their profile).") : $t("Double-click a video to open it (a performer: their profile).") }}</li>
+            <li v-if="P.wallDblClick === 'same' || P.wallDblClick === 'new'">{{ P.wallDblClick === "new" ? $t("Double-click a video to open it in a new tab (a performer: their profile; a tag: the library with it).") : $t("Double-click a video to open it (a performer: their profile; a tag: the library with it).") }}</li>
             <li>{{ $t("Zoom with the mouse wheel (hold Shift to go faster), a pinch, + and − on the keyboard, or −, the slider and + in the bar; Fit (or 0) shows everything (100 %).") }}</li>
-            <li>{{ $t("Each dot is a performer; a line means they share videos — the thicker, the more. “Shared videos at least” hides the weaker lines.") }}</li>
-            <li>{{ $t("Click a performer to put them in the middle with all their videos. “Also who they’re with” adds the other performers in those videos; “Everyone” goes back.") }}</li>
+            <li>{{ $t("Performers or Tags at the top: what the dots are.") }}</li>
+            <li v-if="tagsMode">{{ $t("Each label is a tag; a line means they're on the same videos — the thicker, the more. “Shared videos at least” hides the weaker lines.") }}</li>
+            <li v-else>{{ $t("Each dot is a performer; a line means they share videos — the thicker, the more. “Shared videos at least” hides the weaker lines.") }}</li>
+            <li v-if="tagsMode">{{ $t("Click a tag to put it in the middle with all its videos. “Also their other tags” adds the other tags of those videos; “All tags” goes back.") }}</li>
+            <li v-else>{{ $t("Click a performer to put them in the middle with all their videos. “Also who they’re with” adds the other performers in those videos; “Everyone” goes back.") }}</li>
             <li>{{ $t("With a mouse, point at a video to play its preview. Click (tap) it to see it in the panel and open it.") }}</li>
-            <li>{{ $t("Random opens one of their videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.") }}</li>
+            <li>{{ tagsMode ? $t("Random opens one of the tag's videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.") : $t("Random opens one of their videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.") }}</li>
             <li><Tx msg="Almost everything here can be changed — speeds, zoom, sizes, lines, previews, what Random picks — in {settings}."><template #settings><RouterLink :to="{ name: 'settings', query: { tab: 'wall' } }">{{ $t("My Settings → The Wall") }}</RouterLink></template></Tx></li>
           </ul>
         </div>
@@ -894,7 +1027,7 @@ onBeforeUnmount(() => {
           <dl v-if="facts.length" class="facts">
             <template v-for="[k, label, val] in facts" :key="k"><dt>{{ label }}</dt><dd>{{ val }}</dd></template>
           </dl>
-          <template v-if="detail && shows('tags') && detail.tags?.length">
+          <template v-if="!tagsMode && detail && shows('tags') && detail.tags?.length">
             <h3>{{ $t("Tags") }}</h3>
             <div class="chips"><span v-for="tg in detail.tags.slice(0, 16)" :key="tg" class="chip chip-tag">{{ tg }}</span>
               <span v-if="detail.tags.length > 16" class="muted small">+{{ detail.tags.length - 16 }}</span></div>
@@ -907,37 +1040,46 @@ onBeforeUnmount(() => {
             <h3>{{ $t("Description") }}</h3>
             <p class="small desc">{{ detail.description.length > 400 ? detail.description.slice(0, 400) + "…" : detail.description }}</p>
           </template>
-          <h3>{{ $t("Performers") }}</h3>
+          <h3>{{ tagsMode ? $t("Tags") : $t("Performers") }}</h3>
           <ul class="list">
             <li v-for="c in picked.cast" :key="c"><button @click="setFocus(c)"><span>{{ byId[c]?.name }}</span><span class="n">{{ $tn("{n} video", "{n} videos", byId[c]?.videos || 0) }}</span></button></li>
           </ul>
+          <p v-if="tagsMode && detail && detail.tags?.length > picked.cast.length" class="muted small">{{ $tn("{n} more tag isn't on The Wall (My Settings → The Wall → Tags).", "{n} more tags aren't on The Wall (My Settings → The Wall → Tags).", detail.tags.length - picked.cast.length) }}</p>
         </template>
         <template v-else-if="me">
-          <button class="btn btn-ghost btn-icon btn-sm close" :aria-label="$t('Everyone')" @click="setFocus(null)"><Icon name="x" :size="14" /></button>
+          <button class="btn btn-ghost btn-icon btn-sm close" :aria-label="tagsMode ? $t('All tags') : $t('Everyone')" @click="setFocus(null)"><Icon name="x" :size="14" /></button>
           <div class="who">
-            <img v-if="me.photo" :src="me.photo" alt="" class="ph"><span v-else class="ph"><PerformerPlaceholder :gender="me.gender" /></span>
+            <span v-if="tagsMode" class="ph tag-ph"><Icon name="tag" :size="28" /></span>
+            <img v-else-if="me.photo" :src="me.photo" alt="" class="ph"><span v-else class="ph"><PerformerPlaceholder :gender="me.gender" /></span>
             <div><h2>{{ me.name }}</h2><p class="muted small">{{ $tn("{n} video", "{n} videos", me.videos) }}</p></div>
           </div>
           <div class="acts">
             <button class="btn btn-primary btn-sm" :disabled="picking || !myVideos.length" @click="pickForMe"><Icon name="dice" :size="14" />{{ $t("Random") }}</button>
-            <RouterLink :to="{ name: 'performer', params: { name: me.link } }" class="btn btn-sm">{{ $t("Profile") }}</RouterLink>
+            <RouterLink :to="dotPage(me.id)" class="btn btn-sm">{{ tagsMode ? $t("In the library") : $t("Profile") }}</RouterLink>
           </div>
           <p class="muted small">{{ $t("Picks: {how}", { how: $t(PICK_MODES[session.prefs.wallPick]) }) }} · <RouterLink :to="{ name: 'settings', query: { tab: 'wall' } }">{{ $t("change") }}</RouterLink></p>
-          <p v-if="myVideos.length > MAX_FOCUS_VIDEOS" class="muted small">{{ $t("The Wall shows {n} of their {total} videos (My Settings → The Wall).", { n: MAX_FOCUS_VIDEOS, total: myVideos.length }) }}</p>
+          <p v-if="myVideos.length > MAX_FOCUS_VIDEOS" class="muted small">{{ tagsMode ? $t("The Wall shows {n} of the tag's {total} videos (My Settings → The Wall).", { n: MAX_FOCUS_VIDEOS, total: myVideos.length }) : $t("The Wall shows {n} of their {total} videos (My Settings → The Wall).", { n: MAX_FOCUS_VIDEOS, total: myVideos.length }) }}</p>
           <template v-if="coStars.length">
-            <h3>{{ $t("Most often with") }}</h3>
+            <h3>{{ tagsMode ? $t("Most often together with") : $t("Most often with") }}</h3>
             <ul class="list">
               <li v-for="c in coStars.slice(0, 10)" :key="c.p.id"><button @click="setFocus(c.p.id)"><span>{{ c.p.name }}</span><span class="n">{{ $tn("{n} shared", "{n} shared", c.n) }}</span></button></li>
             </ul>
           </template>
         </template>
         <template v-else>
-          <h2>{{ $t("Everyone") }}</h2>
-          <p class="muted small">{{ $t("{p} performers · {v} videos", { p: data.performers.length, v: data.videos.length }) }}</p>
+          <h2>{{ tagsMode ? $t("All tags") : $t("Everyone") }}</h2>
+          <p v-if="tagsMode" class="muted small">{{ $t("{p} tags · {v} videos", { p: data.dots.length, v: data.videos.length }) }}</p>
+          <p v-else class="muted small">{{ $t("{p} performers · {v} videos", { p: data.dots.length, v: data.videos.length }) }}</p>
           <h3>{{ $t("Most videos") }}</h3>
           <ul class="list">
             <li v-for="p in top" :key="p.id"><button @click="setFocus(p.id)"><span>{{ p.name }}</span><span class="n">{{ p.videos }}</span></button></li>
           </ul>
+          <template v-if="tagsMode && data.left.length">
+            <h3>{{ $t("Left out") }}</h3>
+            <p class="muted small">{{ $t("On more than {pct} % of the videos, so they'd join almost everything:", { pct: session.prefs.wallTagCommon ?? 50 }) }}
+              {{ data.left.slice(0, 12).map((x) => x.name).join(", ") }}<template v-if="data.left.length > 12"> …</template>
+              · <RouterLink :to="{ name: 'settings', query: { tab: 'wall' } }">{{ $t("change") }}</RouterLink></p>
+          </template>
         </template>
       </aside>
     </div>
@@ -949,6 +1091,7 @@ onBeforeUnmount(() => {
 @media (max-width: 56.25rem) { .wall-page { height: calc(100dvh - 3.25rem); } }
 .bar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.5rem 1rem; }
 .seg { display: inline-flex; gap: 0.25rem; }
+.ph.tag-ph { display: inline-grid; place-items: center; color: var(--chip-tag, #eab308); background: var(--panel-2); }
 .find .input { width: 14rem; max-width: 60vw; }
 .min, .co { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; }
 .min input { width: 7rem; }

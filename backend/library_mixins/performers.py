@@ -48,7 +48,7 @@ from ..spellings import fold, spellings
 
 JOB_KEY = "performer_sync"  # Scheduler system job (system_worker.SYSTEM_JOBS)
 MAX_CANDIDATES = 6
-MAX_PHOTOS = 10  # from ThePornDB per performer (2.18.0: was 8), plus 1 of your own (MAX_CUSTOM_PHOTOS)
+MAX_PHOTOS = 10  # from the sites per performer (2.18.0: was 8; 3.14.0: ThePornDB + FansDB + StashDB together), plus your own
 
 
 
@@ -182,47 +182,57 @@ def _editable(details: dict) -> dict:
 
 def _safe_photo_name(name) -> bool:
     """A photo name a FansDB / StashDB link saved (3.12.0): never a path, never anything else."""
-    return isinstance(name, str) and re.fullmatch(r"sb-(fansdb|stashdb)-[0-9A-Za-z-]{1,64}-\d{1,2}\.webp", name) is not None
-
-
-def _photo_hash(data: bytes) -> Optional[int]:
-    """A 64-bit difference hash of a picture: near-identical pictures differ in a few bits."""
-    import io
-    from PIL import Image
-    try:
-        with Image.open(io.BytesIO(data)) as im:
-            g = im.convert("L").resize((9, 8))
-            px = list(g.getdata())
-    except Exception:  # noqa: BLE001
-        return None
-    bits = 0
-    for r in range(8):
-        for c in range(8):
-            bits = (bits << 1) | (px[r * 9 + c] > px[r * 9 + c + 1])
-    return bits
-
-
-def _photo_hash_file(path: str) -> Optional[int]:
-    try:
-        return _photo_hash(Path(path).read_bytes())
-    except OSError:
-        return None
+    return isinstance(name, str) and re.fullmatch(r"sb-(fansdb|stashdb)-[0-9A-Za-z-]{1,64}-(\d{1,2}|[0-9a-f]{10})\.webp", name) is not None
 
 
 def _hamming(a: int, b: int) -> int:
     return bin(a ^ b).count("1")
 
 
-# 3.12.0: the details compared between ThePornDB, FansDB and StashDB on the profile page
-COMPARED = (("name", L("Name")), ("gender", L("Gender")), ("birthday", L("Birthday")), ("deathday", L("Died")),
-            ("nationality", L("Nationality")), ("ethnicity", L("Ethnicity")), ("hair_colour", L("Hair")),
-            ("eye_colour", L("Eyes")), ("height", L("Height")), ("measurements", L("Measurements")),
-            ("cupsize", L("Cup size")), ("fake_boobs", L("Enhanced")), ("tattoos", L("Tattoos")),
-            ("piercings", L("Piercings")), ("career_start_year", L("Career start")), ("career_end_year", L("Career end")))
+# 3.14.0 (was a side-by-side comparison in 3.12.0): the details ThePornDB, FansDB and StashDB vote on --
+# the value most of them give wins; a tie goes to ThePornDB, then FansDB. "Other" / "Unknown"
+# don't count as an answer. Gender and nationality aren't voted on (the badge colour; a country code
+# next to a country name): ThePornDB's, else the first site that gives one.
+VOTED = ("birthday", "deathday", "ethnicity", "hair_colour", "eye_colour", "height", "measurements", "cupsize",
+         "fake_boobs", "tattoos", "piercings", "career_start_year", "career_end_year")
+NON_ANSWERS = {"other", "unknown", "n/a", "na", "not specified", "none given", "-", "?"}
+
+
+def _vote_key(field: str, value):
+    """What a value counts as in the vote (None: no answer)."""
+    if field == "cupsize":
+        return _cup(value, None)
+    key = _compare_value(field, value)
+    if isinstance(key, str) and key in NON_ANSWERS and field in ("ethnicity", "hair_colour", "eye_colour"):
+        return None
+    return key
+
+
+def pick_value(field: str, given: list):
+    """`given`: the sites' values, ThePornDB first. -> the one to show: the answer most sites give
+    (heights within 2 cm count as the same), written the way most of those sites write it."""
+    from collections import Counter
+    votes = [(i, v, _vote_key(field, v)) for i, v in enumerate(given) if v not in (None, "", [])]
+    answers = [x for x in votes if x[2] is not None]
+    if not answers:
+        return votes[0][1] if votes else None       # "Other" when that's all there is
+    groups: list[list] = []
+    for x in answers:
+        for g in groups:
+            k = g[0][2]
+            if (abs(k - x[2]) <= 2) if field == "height" else (k == x[2]):
+                g.append(x)
+                break
+        else:
+            groups.append([x])
+    best = max(groups, key=lambda g: (len(g), -g[0][0]))
+    written = Counter(str(_shown_value(field, v)) for _i, v, _k in best)
+    top = max(written.values())
+    return next(v for _i, v, _k in best if written[str(_shown_value(field, v))] == top)
 
 
 def _compare_value(field: str, value):
-    """A value as it's compared (None: not given). Free text is compared without case / spacing;
+    """A value as it's compared in the vote (None: not given). Free text without case / spacing;
     tattoos and piercings by whether there are any (the sites word them differently)."""
     if value is None or value == "" or value == []:
         return None
@@ -286,6 +296,10 @@ class PerformersMixin:
             row["data"] = json.loads(row["data"] or "{}")
             row["similar"] = json.loads(row["similar"] or "[]")
             row["photos"] = json.loads(row.get("photos") or "[]")
+            try:
+                row["photo_info"] = json.loads(row.get("photo_info") or "{}")   # 3.14.0 (performer_photos.py)
+            except ValueError:
+                row["photo_info"] = {}
             by_id[row["id"]] = row
         names = {}
         for row in self.db.performer_name_rows():
@@ -323,6 +337,7 @@ class PerformersMixin:
         self._perf_by_tpdb = {r["tpdb_id"]: r for r in by_id.values() if r.get("tpdb_id")}
         self._perf_names = names
         self._perf_loaded = True
+        self._links_cache = None   # 3.14.0 (performer_photos._profile_links)
         spellings.set_resolver("performers", self._performer_display_name)
         spellings.invalidate()
 
@@ -350,6 +365,7 @@ class PerformersMixin:
             "blocked": json.dumps(row.get("blocked") or []), "checked_at": row.get("checked_at") or time.time(),
         })
         self._perf_names[key] = row
+        self._links_cache = None   # 3.14.0 (performer_photos._profile_links)
         spellings.invalidate()
         if row["status"] == "linked" and row.get("performer_id"):
             # Photos added while the name wasn't on ThePornDB go with the profile now (2.17.0).
@@ -398,7 +414,7 @@ class PerformersMixin:
                                       stop=True) as act:
                 self._perf_load()
                 result = {"matched": await self.match_new_performers(), "refreshed": await self.refresh_stale_performers(),
-                          "photos": await self._backfill_photos() + await self.fill_stashbox_photos()}
+                          "photos": await self.fill_all_performer_photos()}   # 3.14.0: all three sites (performer_photos.py)
                 act.summary = act.summary or activity.summarize(result)
                 return result
         except tpdb.TPDBError as exc:
@@ -487,67 +503,18 @@ class PerformersMixin:
         existing = self._perf_by_id.get(performer_id) if performer_id else self._perf_by_tpdb.get(tpdb_id)
         pid = existing["id"] if existing else uuid.uuid4().hex
         sim = await tpdb.similar(tpdb_id)
-        photos = await self._fetch_photos(pid, data, existing)
+        photos = self._photos_of(existing) if existing else []   # 3.14.0: checked and filled below (performer_photos.py)
         row = {"id": pid, "tpdb_id": tpdb_id, "name": data.get("name") or (existing or {}).get("name") or "?",
                "data": json.dumps(data, ensure_ascii=False), "similar": json.dumps(sim),
                "photo_path": photos[0] if photos else None, "photos": json.dumps(photos),
                "fetched_at": time.time(), "created_at": (existing or {}).get("created_at") or time.time()}
         self.db.upsert_performer(row)
-        row = {**row, "data": data, "similar": sim, "photos": photos}
+        row = {**row, "data": data, "similar": sim, "photos": photos, "photo_info": (existing or {}).get("photo_info") or {}}
         self._perf_by_id[pid] = row
         self._perf_by_tpdb[tpdb_id] = row
         spellings.invalidate()
-        return row
-
-    async def _backfill_photos(self) -> int:
-        """Profiles saved before 2.7.1 have one photo: fetch the rest from the
-        data already stored (no ThePornDB API call). Returns how many got photos."""
-        done = 0
-        for p in list(self._perf_by_id.values()):
-            if self._shutting_down:
-                break
-            if len(p.get("photos") or []) >= len(self._photo_urls(p.get("data") or {})):
-                continue
-            self._perf_busy = f"Fetching photos of {p['name']}…"
-            self._perf_step = {"stage": L('Fetching photos'), "detail": p["name"]}
-            photos = await self._fetch_photos(p["id"], p.get("data") or {}, {**p, "data": {}})
-            if photos:
-                p["photos"], p["photo_path"] = photos, photos[0]
-                self.db.set_performer_photos(p["id"], photos)
-                done += 1
-        return done
-
-    @staticmethod
-    def _photo_urls(data: dict) -> list[str]:
-        """The main image, then ThePornDB's posters (in their order), at most MAX_PHOTOS."""
-        urls = [data.get("image") or data.get("thumbnail") or data.get("face")]
-        posters = [p for p in (data.get("posters") or []) if isinstance(p, dict) and p.get("url")]
-        urls += [p["url"] for p in sorted(posters, key=lambda p: p.get("order") or 0)]
-        out: list[str] = []
-        for u in urls:
-            if u and u not in out:
-                out.append(u)
-        return out[:MAX_PHOTOS]
-
-    async def _fetch_photos(self, pid: str, data: dict, existing: Optional[dict]) -> list[str]:
-        """Downloads the photos to cache/performers/<id>[_n].<ext> -- again only when
-        ThePornDB's list changed or a file is missing. Returns the local paths."""
-        from pathlib import Path
-        urls = self._photo_urls(data)
-        old_paths = list((existing or {}).get("photos") or ([existing["photo_path"]] if existing and existing.get("photo_path") else []))
-        if existing and self._photo_urls(existing.get("data") or {}) == urls and len(old_paths) == len(urls) \
-                and all(Path(p).exists() for p in old_paths):
-            return old_paths
-        folder = self.performer_photos_dir()
-        paths: list[str] = []
-        for n, url in enumerate(urls):
-            saved = await tpdb.download_photo(url, folder / (pid if n == 0 else f"{pid}_{n}"))
-            if saved:
-                paths.append(str(saved))
-        for stale in old_paths:  # photos ThePornDB no longer lists
-            if stale not in paths:
-                Path(stale).unlink(missing_ok=True)
-        return paths or old_paths
+        await self.fill_profile_photos(pid)
+        return self._perf_by_id.get(pid) or row
 
     # ---------------------------------------------------------------- admin actions
     async def link_performer(self, name: str, tpdb_id: str) -> dict:
@@ -643,7 +610,6 @@ class PerformersMixin:
                 out["local"] = self._local_info(key, lib[key][0])
             out["stashbox"] = self._stashbox_links([key])
             out["stashbox_sites"] = stashbox.boxes()
-            out["differences"] = self._site_differences(None, [key])
             return out
         d = p["data"]
         extras = d.get("extras") or {}
@@ -654,12 +620,14 @@ class PerformersMixin:
             "bio": d.get("bio"), "aliases": tpdb.aliases(d), "rating": d.get("rating"),
             "photo": f"/api/performers/{p['id']}/photo?v={self._photo_version(p)}" if self._all_photos(p) else None,
             "photos": [f"/api/performers/{p['id']}/photo?n={n}&v={self._photo_version(p)}" for n in range(len(self._all_photos(p)))],
+            "photo_sources": self._photo_sources(p),   # 3.14.0: tpdb | fansdb | stashdb | own, for the badges
             "custom_photos": [{"id": c["id"], "main": bool(c["main"]), "by": c.get("created_by"),
                                "url": f"/api/performers/{p['id']}/custom-photo/{c['id']}"}
                               for c in self._perf_custom.get(p["id"], [])],
             "url": tpdb.SITE_URL + (d.get("slug") or p["tpdb_id"]), "fetched_at": p.get("fetched_at"),
             "age": self._age(extras.get("birthday"), extras.get("deathday")),
-            "extras": {k: extras.get(k) for k in (
+            # 3.14.0: what ThePornDB, FansDB and StashDB agree on (_profile_extras)
+            "extras": {k: v for k, v in self._profile_extras(p).items() if k in (
                 "gender", "birthday", "deathday", "birthplace", "nationality", "ethnicity", "astrology", "height", "weight",
                 "measurements", "cupsize", "fake_boobs", "hair_colour", "eye_colour", "tattoos", "piercings",
                 "career_start_year", "career_end_year")},
@@ -681,15 +649,11 @@ class PerformersMixin:
             if r["name_key"] not in keys:
                 continue
             sbd = (r["data"] or {}).get("details") or {}
-            for k, v in sbd.items():
-                if k in out["performer"]["extras"] and out["performer"]["extras"][k] in (None, ""):
-                    out["performer"]["extras"][k] = f"{v} cm" if k == "height" else v
             for link in sbd.get("links") or []:
                 if link["url"] not in known:
                     known.add(link["url"])
                     more.append(link)
         out["performer"]["more_links"] = more[:MAX_LINKS]
-        out["differences"] = self._site_differences(p, keys)
         for s in p.get("similar") or []:
             other = self._perf_by_tpdb.get(s.get("tpdb_id"))
             if other and other["id"] != p["id"]:
@@ -700,35 +664,26 @@ class PerformersMixin:
                                            if self._all_photos(other) else None})
         return out
 
-    def _site_differences(self, p: Optional[dict], keys: list[str]) -> Optional[dict]:
-        """3.12.0: the details each linked site gives (ThePornDB, FansDB, StashDB) side by side,
-        and which differ. None when fewer than two sites are linked."""
-        sources = []
-        if p:
-            sources.append(("tpdb", "ThePornDB", {"name": p["name"], **((p.get("data") or {}).get("extras") or {})}))
-        for link in self._stashbox_links(keys):
-            r = self._perf_sb.get((link["name_key"], link["box"])) or {}
-            data = r.get("data") or {}
-            sources.append((link["box"], link["label"], {"name": r.get("name"), "gender": data.get("gender"),
-                                                           **(data.get("details") or {})}))
-        if len(sources) < 2:
-            return None
-        fields = []
-        for field, label in COMPARED:
-            values = {key: _shown_value(field, d.get(field)) for key, _label, d in sources}
-            if not any(v is not None for v in values.values()):
-                continue
-            compared = [_compare_value(field, d.get(field)) for _key, _label, d in sources]
-            given = [c for c in compared if c is not None]
-            if field == "height":
-                differs = bool(given) and max(given) - min(given) > 2
-            elif field == "nationality" and any(len(str(d.get(field) or "")) == 2 for _k, _l, d in sources):
-                differs = None    # a country code next to a name: not compared
-            else:
-                differs = len(set(given)) > 1
-            fields.append({"field": field, "label": label, "values": values, "differs": differs})
-        return {"sites": [{"key": key, "label": label} for key, label, _d in sources], "fields": fields,
-                "differing": sum(1 for f in fields if f["differs"])}
+    def _profile_extras(self, p: dict) -> dict:
+        """3.14.0: a profile's details -- ThePornDB's, with FansDB's and StashDB's (their links to
+        any of its names) voting on each one (pick_value); what only they give fills the gaps."""
+        extras = dict((p.get("data") or {}).get("extras") or {})
+        links = self._profile_links(p["id"])
+        if not links:
+            return extras
+        sites = []
+        for kb in links:
+            d = dict(((self._perf_sb.get(kb) or {}).get("data") or {}).get("details") or {})
+            if isinstance(d.get("height"), int):
+                d["height"] = f"{d['height']} cm"
+            sites.append(d)
+        for k in VOTED:
+            extras[k] = pick_value(k, [extras.get(k)] + [d.get(k) for d in sites])
+        for d in sites:                      # the rest: ThePornDB's, else the first site's
+            for k, v in d.items():
+                if k not in ("links", "aliases", "disambiguation") and extras.get(k) in (None, "") and v not in (None, "", []):
+                    extras[k] = v
+        return extras
 
     # ---------------------------------------------------------------- photos as WebP (2.15.0)
     def _photos_of(self, p: dict) -> list[str]:
@@ -750,7 +705,8 @@ class PerformersMixin:
     def _photo_version(self, p: dict) -> int:
         """Changes whenever the list changes, so browsers don't show a cached photo for a moved index."""
         custom = self._perf_custom.get(p["id"], [])
-        mark = (sum(hash((c["id"], c["main"])) for c in custom) + sum(hash(f) for f in self._perf_sb_photos.get(p["id"], []))) & 0xFFFF
+        mark = (sum(hash((c["id"], c["main"])) for c in custom) + sum(hash(f) for f in self._perf_sb_photos.get(p["id"], []))
+                + sum(hash(f) for f in self._photos_of(p))) & 0xFFFF   # 3.14.0: the ThePornDB photos change without a refresh
         return int(p.get("fetched_at") or 0) * 100000 + len(custom) * 65536 + mark
 
     def performer_photo_files(self) -> list[str]:
@@ -897,6 +853,7 @@ class PerformersMixin:
                 "age": self._age(details.get("birthday"), details.get("deathday")),
                 "photo": f"/api/performers/{local_id}/photo?v={v}" if photos else None,
                 "photos": [f"/api/performers/{local_id}/photo?n={n}&v={v}" for n in range(len(photos))],
+                "photo_sources": self._local_photo_sources(local_id),   # 3.14.0
                 "custom_photos": [{"id": c["id"], "main": bool(c["main"]), "by": c.get("created_by"),
                                    "url": f"/api/performers/{local_id}/custom-photo/{c['id']}"}
                                   for c in self._perf_custom.get(local_id, [])]}
@@ -945,8 +902,8 @@ class PerformersMixin:
 
     async def stashbox_link(self, name: str, box: str, sb_id: str, user: str, photos: bool = True) -> dict:
         """Links a name to a FansDB / StashDB profile. Not on ThePornDB: the profile's details
-        fill what wasn't typed in (what was typed in is kept), its links are added, and up to
-        STASHBOX_PHOTOS of its photos are saved as the performer's own. On ThePornDB: only its
+        fill what wasn't typed in (what was typed in is kept), its links are added, and its photos
+        are saved as the performer's own (3.14.0: portrait ones, up to MAX_PHOTOS from the sites). On ThePornDB: only its
         page, links and what the ThePornDB profile leaves empty are shown."""
         if box not in stashbox.BOXES:
             raise PerformerError(L("Unknown site"))
@@ -962,11 +919,14 @@ class PerformersMixin:
         label = stashbox.BOXES[box]["label"]
         sbd = stashbox.details(p)
         before = self._perf_sb.get((key, box)) or {}
-        kept = [n for n in (before.get("data") or {}).get("photos") or []
-                if before.get("sb_id") == p["id"] and _safe_photo_name(n) and (self.performer_photos_dir() / n).is_file()]
+        same = before.get("sb_id") == p["id"]
+        bd = before.get("data") or {}
+        kept = [n for n in bd.get("photos") or [] if same and _safe_photo_name(n) and (self.performer_photos_dir() / n).is_file()]
+        # 3.14.0: what was decided about its photos is kept when it's the same profile again (performer_photos.py)
         self.db.set_performer_stashbox(key, box, p["id"], p.get("name") or name,
-                                       {"details": sbd, "images": stashbox.images(p)[:10], "gender": stashbox.gender(p),
-                                        **({"photos": kept} if kept else {})}, user)
+                                       {"details": sbd, "images": stashbox.images(p)[:20], "gender": stashbox.gender(p),
+                                        **({"photos": kept} if kept else {}),
+                                        **({k: bd[k] for k in ("tried", "src", "rule") if k in bd} if same else {})}, user)
         row = self._perf_names.get(key)
         on_tpdb = bool(row and row.get("status") == "linked" and row.get("performer_id") in self._perf_by_id)
         added_photos = filled = 0
@@ -993,74 +953,18 @@ class PerformersMixin:
             if g and (self._perf_local.get(key) or {}).get("gender") in (None, "unknown"):
                 self.db.upsert_performer_local(self._local_id(key), key, lib[key][0], g)
             self._perf_load(force=True)
-            if photos:
-                added_photos = await self._stashbox_photos(self._local_id(key), stashbox.images(p), label)
+            if photos:   # 3.14.0: portrait, not like one shown, up to MAX_PHOTOS from the sites (performer_photos.py)
+                added_photos = (await self.fill_local_photos(key))["added"]
         else:
             self._perf_load(force=True)
-            if photos and not kept:   # 3.12.0: shown after ThePornDB's while there's room
-                added_photos = await self._stashbox_site_photos(key, box, row["performer_id"], stashbox.images(p), label)
             old = [n for n in (before.get("data") or {}).get("photos") or [] if n not in kept]
             self._remove_sb_photo_files(old)       # an earlier link of this site to someone else
+            if photos:   # 3.12.0: shown after ThePornDB's while there's room; 3.14.0: by the rules (performer_photos.py)
+                added_photos = (await self.fill_profile_photos(row["performer_id"]))["added"]
         self._perf_load(force=True)
         logger.info("Performer {} linked to {} {} by {} ({} details filled, {} photos)", name, label, p["id"], user, filled, added_photos)
         return {"ok": True, "box": box, "id": p["id"], "name": p.get("name"), "filled": filled, "photos": added_photos,
                 "on_tpdb": on_tpdb}
-
-    STASHBOX_PHOTOS = 5
-
-    async def _stashbox_photos(self, owner: str, urls: list[str], label: str) -> int:
-        from .. import safe_fetch
-        room = self.MAX_LOCAL_PHOTOS - len(self._perf_custom.get(owner, []))
-        added = 0
-        for url in urls[:min(self.STASHBOX_PHOTOS, max(0, room))]:
-            try:
-                data = await safe_fetch.fetch_image(url)
-                await self.add_custom_photo(owner, data, label)
-                added += 1
-            except (safe_fetch.FetchRefused, PerformerError) as exc:
-                logger.warning("{} photo not saved: {}", label, exc)
-        return added
-
-    async def _stashbox_site_photos(self, key: str, box: str, profile_id: str, urls: list[str], label: str) -> int:
-        """3.12.0, a name on ThePornDB: the site's photos are saved in the performer-photos folder
-        and shown after ThePornDB's, as many as there's room for (MAX_PHOTOS in all); a photo that
-        looks like one already shown is skipped. Recorded in the link's row (data["photos"])."""
-        from .. import images, safe_fetch
-        p = self._perf_by_id.get(profile_id)
-        row = self._perf_sb.get((key, box))
-        if not p or not row:
-            return 0
-        room = MAX_PHOTOS - len(self._site_photos(p))
-        if room <= 0:
-            return 0
-        folder = self.performer_photos_dir()
-        folder.mkdir(parents=True, exist_ok=True)
-        shown = self._site_photos(p)
-        seen = [h for h in await asyncio.to_thread(lambda: [_photo_hash_file(f) for f in shown]) if h is not None]
-        sid = re.sub(r"[^0-9A-Za-z-]", "", str(row["sb_id"]))[:64] or "x"
-        names: list[str] = []
-        for n, url in enumerate(urls[:10]):
-            if len(names) >= room:
-                break
-            try:
-                webp = await asyncio.to_thread(images.to_webp, await safe_fetch.fetch_image(url))
-            except (safe_fetch.FetchRefused, ValueError) as exc:
-                logger.warning("{} photo of {} not saved: {}", label, p["name"], exc)
-                continue
-            h = await asyncio.to_thread(_photo_hash, webp)
-            if h is not None and any(_hamming(h, o) <= 6 for o in seen):
-                continue     # the same picture as one shown already
-            name = f"sb-{box}-{sid}-{n}.webp"
-            tmp = folder / (name + ".part")
-            await asyncio.to_thread(tmp.write_bytes, webp)
-            os.replace(tmp, folder / name)
-            names.append(name)
-            if h is not None:
-                seen.append(h)
-        if names:
-            self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], {**(row["data"] or {}), "photos": names},
-                                           row.get("linked_by"))
-        return len(names)
 
     def _remove_sb_photo_files(self, names: list[str]) -> None:
         """Only photos a FansDB / StashDB link saved (their recorded names), only in the photos folder."""
@@ -1071,27 +975,6 @@ class PerformersMixin:
                     (folder / n).unlink(missing_ok=True)
                 except OSError as exc:
                     logger.warning("Couldn't delete the photo {}: {}", folder / n, exc)
-
-    async def fill_stashbox_photos(self) -> int:
-        """3.12.0, Scheduler job "Match & refresh performers": links made before 3.12.0 (or while
-        there was no room) of names on ThePornDB get the site's photos saved at linking. -> performers."""
-        self._perf_load()
-        done = 0
-        for (key, box), r in list(self._perf_sb.items()):
-            nrow = self._perf_names.get(key)
-            pid = nrow.get("performer_id") if nrow and nrow.get("status") == "linked" else None
-            data = r["data"] or {}
-            if pid not in self._perf_by_id or "photos" in data or not data.get("images") or box not in stashbox.BOXES:
-                continue
-            if self._shutting_down:
-                break
-            self._perf_step = {"stage": L("Fetching photos"), "detail": self._perf_by_id[pid]["name"]}
-            n = await self._stashbox_site_photos(key, box, pid, data["images"], stashbox.BOXES[box]["label"])
-            if not n:   # nothing new (no room, or all shown already): not tried again
-                self.db.set_performer_stashbox(key, box, r["sb_id"], r["name"], {**data, "photos": []}, r.get("linked_by"))
-            done += bool(n)
-            self._perf_load(force=True)
-        return done
 
     def stashbox_unlink(self, name: str, box: str) -> dict:
         """Forgets the link; details and photos copied as the performer's own stay (they can be
@@ -1132,7 +1015,7 @@ class PerformersMixin:
     def _browse_details(self, p: dict) -> dict:
         """ThePornDB's facts made filterable (Performers page, 2.18.0): free text like
         "5'4\"", "110lbs", "34B", "None" becomes cm, kg, cup letters, yes/no. None = not known."""
-        e = (p.get("data") or {}).get("extras") or {}
+        e = self._profile_extras(p) if p.get("id") in self._perf_by_id else (p.get("data") or {}).get("extras") or {}   # 3.14.0
         start, end = e.get("career_start_year"), e.get("career_end_year")
         return {
             "age": self._age(e.get("birthday"), e.get("deathday")),
@@ -1252,10 +1135,9 @@ class PerformersMixin:
         FansDB / StashDB link of their own -- and the finished videos they're in. Names linked
         to the same profile are one person. The page works out the pairs itself. Per video also (3.9.1)
         what "Pick for me" sorts by: rating, site views / likes, when it was added, and this
-        user's plays and whether they started it."""
-        from .core import _acquired
-        plays = self.db.user_play_counts(user_id) if user_id else {}
-        started = self._wp_for(user_id) if user_id else {}
+        user's plays and whether they started it. 3.14.0: the video entries come from
+        WallMixin._wall_video (shared with The Wall's tags mode)."""
+        plays, started = self._wall_user(user_id)
         self._perf_load()
         lib = self._library_performer_names()
         sb_keys = {k for k, _box in self._perf_sb}
@@ -1293,19 +1175,7 @@ class PerformersMixin:
                 continue
             for pid in cast:
                 people[pid]["videos"] += 1
-            stats = item.site_stats or {}
-            try:
-                rating = float(str(item.ratings or "").replace("%", "")) if item.ratings else None
-            except ValueError:
-                rating = None
-            videos.append({"id": item.id, "title": item.title or "", "creator": item.creator or "",
-                           "length": item.tech_duration or "", "cast": cast,
-                           "thumb": (f"/api/library/{item.id}/thumbnail?v={item.thumbnail_updated_at or ''}"
-                                     if item.thumbnail_path else None),
-                           "preview": (f"/api/library/{item.id}/preview?v={item.preview_updated_at or ''}"
-                                       if item.preview_path else None),
-                           "rating": rating, "views": stats.get("views"), "likes": stats.get("likes"),
-                           "added": _acquired(item), "plays": plays.get(item.id, 0), "started": item.id in started})
+            videos.append(self._wall_video(item, cast, plays, started))
         out = [p for p in people.values() if p["videos"]]
         for p in out:
             p.pop("_best", None)

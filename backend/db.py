@@ -616,6 +616,8 @@ class LibraryDB:
         self._conn.commit()
         # 2.7.1: every photo of a performer (main image + ThePornDB posters), local paths as JSON.
         self._ensure_column("performers", "photos", "TEXT NOT NULL DEFAULT '[]'")
+        # 3.14.0: what was decided about each site photo (library_mixins/performer_photos.py)
+        self._ensure_column("performers", "photo_info", "TEXT NOT NULL DEFAULT '{}'")
         # 3.9.0: details typed in by hand for a performer not on ThePornDB (JSON; performers.py)
         self._ensure_column("performer_local", "details", "TEXT NOT NULL DEFAULT '{}'")
         self._seed_default_roles_if_needed()
@@ -941,9 +943,13 @@ class LibraryDB:
         self._conn.execute("UPDATE performer_custom_photos SET path = ? WHERE id = ?", (path, photo_id))
         self._conn.commit()
 
-    def set_performer_photos(self, performer_id: str, photos: list[str]) -> None:
-        self._conn.execute("UPDATE performers SET photos = ?, photo_path = ? WHERE id = ?",
-                           (json.dumps(photos), photos[0] if photos else None, performer_id))
+    def set_performer_photos(self, performer_id: str, photos: list[str], info: Optional[dict] = None) -> None:
+        if info is None:
+            self._conn.execute("UPDATE performers SET photos = ?, photo_path = ? WHERE id = ?",
+                               (json.dumps(photos), photos[0] if photos else None, performer_id))
+        else:   # 3.14.0: with what was decided about each site photo
+            self._conn.execute("UPDATE performers SET photos = ?, photo_path = ?, photo_info = ? WHERE id = ?",
+                               (json.dumps(photos), photos[0] if photos else None, json.dumps(info), performer_id))
         self._conn.commit()
         self._note_change([f"performer:{performer_id}"])
 

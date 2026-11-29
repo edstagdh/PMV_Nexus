@@ -67,7 +67,7 @@ async function unlink(l) {
         <input v-model="q" class="input" maxlength="100" :placeholder="$t('Name to search')" :aria-label="$t('Name to search')">
         <button class="btn btn-sm" :disabled="!!busy || !q.trim()">{{ busy === "search" ? $t("Searching…") : $t("Search") }}</button>
       </form>
-      <label v-if="!onTpdb" class="photos-opt"><input v-model="withPhotos" type="checkbox"> {{ $t("Also save up to 5 of their photos") }}</label>
+      <label v-if="!onTpdb" class="photos-opt"><input v-model="withPhotos" type="checkbox"> {{ $t("Also save their photos (portrait ones, up to 10 from the sites)") }}</label>
       <ul v-if="results?.length" class="cands">
         <li v-for="c in results" :key="c.id">
           <img v-if="c.image" :src="c.image" alt="" loading="lazy" referrerpolicy="no-referrer">
