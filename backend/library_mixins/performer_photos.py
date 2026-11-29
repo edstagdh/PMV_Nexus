@@ -1,0 +1,632 @@
+"""Performer photos from the sites, 3.14.0: ThePornDB, FansDB and StashDB together.
+
+A profile shows up to MAX_PHOTOS (10) site photos: ThePornDB's first, then FansDB's, then
+StashDB's, as many as there's room for. Only portrait photos are kept (the photo frame is 2:3,
+a landscape or square one would sit in it with bands), and a photo that looks like one already
+shown -- from any site, or one of your own -- is left out (64-bit difference hash, at most
+SAME_BITS of 64 different, i.e. about 90 % alike or more).
+
+What was decided about each site photo is kept, so it isn't downloaded again:
+- ThePornDB: performers.photo_info = {"rule", "tried": {url: kept | wide | same}, "src": {file name: url}};
+- FansDB / StashDB: in the link's row (performer_stashbox.data): "photos" (file names), "tried", "src", "rule".
+A download that failed is recorded with its time ("failed:<time>") and tried again after a week.
+
+When the face models are there (backend/faces.py), a photo with two or more faces of about the
+same size is left out too ("faces"): a performer's reference faces for Faces must be theirs. A
+photo without a face found is kept (a turned head, a body shot). Without the models this check
+is skipped.
+
+Photos you added yourself are never removed by this. The only files it deletes are site photos
+it can name: files listed for this profile, in the performer-photos folder, named after the
+profile ("<profile id>..."), or FansDB / StashDB names a link recorded (_safe_photo_name); and,
+for performers not on ThePornDB, the photos a FansDB / StashDB link added as theirs
+(created_by "FansDB" / "StashDB").
+
+The first start of 3.14.0 checks every profile once ("Checking performer photos" on Tasks):
+landscape / square photos and duplicates go, and the gaps are filled from each site's other
+photos when they can be downloaded. The daily performer job fills gaps later on.
+
+Also here: the site icons shown on the photos (site_icon), fetched from each site once.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import io
+import json
+import os
+import re
+import time
+from pathlib import Path
+from typing import Optional
+
+from loguru import logger
+
+from ..i18n import L
+from .. import activity, stashbox, tpdb
+from .performers import MAX_PHOTOS, _hamming, _safe_photo_name
+
+RULE = 2            # photo_info["rule"]: checked by the 3.14.0 rules (portrait, not a duplicate)
+PORTRAIT = 1.1      # height / width at least this: a portrait photo
+SAME_BITS = 6       # of 64: this close or closer = the same picture (about 90 % alike)
+MAX_CANDIDATES = 30  # ThePornDB photos looked at per profile (main image + posters)
+SITE_LABELS = {"FansDB": "fansdb", "StashDB": "stashdb"}   # created_by of photos a link added -> site
+
+
+def look(data: bytes) -> Optional[tuple[int, int, int]]:
+    """BLOCKING. (width, height, 64-bit difference hash) of a picture, None if it can't be read."""
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            im = ImageOps.exif_transpose(im)
+            w, h = im.size
+            g = im.convert("L").resize((9, 8))
+            px = list(g.getdata())
+    except Exception:  # noqa: BLE001 -- anything Pillow can't read
+        return None
+    bits = 0
+    for r in range(8):
+        for c in range(8):
+            bits = (bits << 1) | (px[r * 9 + c] > px[r * 9 + c + 1])
+    return w, h, bits
+
+
+def look_file(path) -> Optional[tuple[int, int, int]]:
+    try:
+        return look(Path(path).read_bytes())
+    except OSError:
+        return None
+
+
+def portrait(lk) -> bool:
+    return bool(lk) and lk[1] >= lk[0] * PORTRAIT
+
+
+def same_as(h: int, seen: list[int]) -> bool:
+    return any(_hamming(h, o) <= SAME_BITS for o in seen)
+
+
+def count_faces(data: bytes, min_px: int, min_quality: float) -> Optional[int]:
+    """BLOCKING (the faces thread). Faces in a photo at least half as tall as its biggest one
+    (a small face far behind doesn't count). None if the picture can't be read."""
+    import cv2
+    import numpy as np
+    from .. import faces
+    img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if img is None:
+        return None
+    found = faces.find_faces(img, min_size=min_px, min_quality=min_quality, max_faces=10)
+    if not found:
+        return 0
+    big = max(f["box"][3] for f in found)
+    return sum(1 for f in found if f["box"][3] >= big * 0.5)
+
+
+FAIL_RETRY = 7 * 86400
+
+
+def skip(verdict) -> bool:
+    """A photo not to fetch again: decided against, or failed less than a week ago."""
+    if verdict in ("wide", "same", "faces"):
+        return True
+    if isinstance(verdict, str) and verdict.startswith("failed:"):
+        try:
+            return time.time() - float(verdict[7:]) < FAIL_RETRY
+        except ValueError:
+            return False
+    return False
+
+
+def _open(verdict) -> bool:
+    """Not tried yet, or its week after a failure is over."""
+    return verdict is None or (verdict != "kept" and not skip(verdict))
+
+
+def failed() -> str:
+    return f"failed:{int(time.time())}"
+
+
+def _url_id(url: str) -> str:
+    return hashlib.sha1(url.encode()).hexdigest()[:10]
+
+
+class PerformerPhotosMixin:
+    _photo_lock_obj: Optional[asyncio.Lock] = None
+
+    def _photo_lock(self) -> asyncio.Lock:
+        if self._photo_lock_obj is None:
+            self._photo_lock_obj = asyncio.Lock()
+        return self._photo_lock_obj
+
+    async def _faces_in(self, data: bytes) -> Optional[int]:
+        """How many faces (count_faces), or None when the face models aren't there."""
+        from .. import faces
+        if not faces.models_status()["ok"]:
+            return None
+        cfg = self.settings.faces
+        try:
+            return await faces.run(count_faces, data, cfg.photo_min_face_px, cfg.min_quality)
+        except Exception as exc:  # noqa: BLE001 -- the check is a bonus: never blocks the photos
+            logger.debug("Faces in a performer photo not counted: {}", exc)
+            return None
+
+    async def _judge(self, data: bytes, seen: list[int], checked: bool = False) -> tuple[Optional[str], Optional[tuple]]:
+        """-> (verdict, look): "kept", "wide" (not portrait), "same" (like one shown), "faces"
+        (two or more), None (not a picture). `checked`: its faces were counted before."""
+        lk = await asyncio.to_thread(look, data)
+        if not lk:
+            return None, None
+        if not portrait(lk):
+            return "wide", lk
+        if same_as(lk[2], seen):
+            return "same", lk
+        if not checked:
+            n = await self._faces_in(data)
+            if n is not None and n >= 2:
+                return "faces", lk
+        return "kept", lk
+
+    # ---------------------------------------------------------------- where each photo comes from
+    @staticmethod
+    def _tpdb_candidates(data: dict) -> list[str]:
+        """ThePornDB's main image, then its posters in their order (at most MAX_CANDIDATES)."""
+        urls = [data.get("image"), data.get("thumbnail")]
+        posters = [p for p in (data.get("posters") or []) if isinstance(p, dict) and p.get("url")]
+        urls += [p["url"] for p in sorted(posters, key=lambda p: p.get("order") or 0)]
+        out: list[str] = []
+        for u in urls:
+            if isinstance(u, str) and u and u not in out:
+                out.append(u)
+        return out[:MAX_CANDIDATES]
+
+    @staticmethod
+    def _legacy_tpdb_urls(data: dict) -> list[str]:
+        """How photos were picked before 3.14.0 (file <id>.ext = [0], <id>_<n>.ext = [n])."""
+        urls = [data.get("image") or data.get("thumbnail") or data.get("face")]
+        posters = [p for p in (data.get("posters") or []) if isinstance(p, dict) and p.get("url")]
+        urls += [p["url"] for p in sorted(posters, key=lambda p: p.get("order") or 0)]
+        out: list[str] = []
+        for u in urls:
+            if u and u not in out:
+                out.append(u)
+        return out[:MAX_PHOTOS]
+
+    def _photo_sources(self, p: dict) -> list[str]:
+        """Next to _all_photos(p): tpdb | fansdb | stashdb | own, for the badges."""
+        custom = self._perf_custom.get(p["id"], [])
+        own = lambda c: SITE_LABELS.get(c.get("created_by") or "", "own")   # noqa: E731
+        site = ["tpdb"] * len(self._photos_of(p)) + [
+            "fansdb" if Path(f).name.startswith("sb-fansdb-") else "stashdb" for f in self._perf_sb_photos.get(p["id"], [])]
+        return [own(c) for c in custom if c["main"]] + site[:len(self._site_photos(p))] + [own(c) for c in custom if not c["main"]]
+
+    def _local_photo_sources(self, local_id: str) -> list[str]:
+        custom = self._perf_custom.get(local_id, [])
+        own = lambda c: SITE_LABELS.get(c.get("created_by") or "", "own")   # noqa: E731
+        return [own(c) for c in custom if c["main"]] + [own(c) for c in custom if not c["main"]]
+
+    # ---------------------------------------------------------------- filling a profile
+    def _own_hashes(self, owner: str, site_too: bool = False) -> list[int]:
+        """Hashes of the photos added by hand (a site photo like one of them isn't shown)."""
+        out = []
+        for c in self._perf_custom.get(owner, []):
+            if not site_too and (c.get("created_by") or "") in SITE_LABELS:
+                continue
+            lk = look_file(c["path"])
+            if lk:
+                out.append(lk[2])
+        return out
+
+    def _ours(self, profile_id: str, f: Path) -> bool:
+        """A ThePornDB photo file this profile may delete: in the photos folder, named after it."""
+        try:
+            return f.parent.resolve() == self.performer_photos_dir().resolve() and f.name.startswith(profile_id)
+        except OSError:
+            return False
+
+    async def _fill_tpdb_photos(self, p: dict, seen: list[int]) -> dict:
+        """The profile's ThePornDB photos by the rules above. -> {"kept", "removed", "added"}."""
+        pid, data = p["id"], p.get("data") or {}
+        cands = self._tpdb_candidates(data)
+        info = p.get("photo_info") or {}
+        tried: dict = dict(info.get("tried") or {})
+        src: dict = dict(info.get("src") or {})
+        legacy = self._legacy_tpdb_urls(data)
+        folder = self.performer_photos_dir()
+        kept: list[tuple[Path, str]] = []
+        gone: list[Path] = []
+        st = {"removed": 0, "added": 0}
+        for path in self._photos_of(p):
+            f = Path(path)
+            if not f.is_file():
+                continue
+            url = src.get(f.name)
+            if url is None:
+                m = re.fullmatch(re.escape(pid) + r"(?:_(\d+))?\.\w+", f.name)
+                n = int(m.group(1) or 0) if m else None
+                url = legacy[n] if n is not None and n < len(legacy) else f"file:{f.name}"
+            if not url.startswith("file:") and url not in cands:
+                gone.append(f)       # ThePornDB doesn't list it any more
+                continue
+            try:
+                raw = await asyncio.to_thread(f.read_bytes)
+            except OSError:
+                continue
+            verdict, lk = await self._judge(raw, seen, checked=info.get("rule") == RULE and tried.get(url) == "kept")
+            if verdict in ("wide", "same", "faces"):
+                tried[url] = verdict
+                gone.append(f)
+                continue
+            kept.append((f, url))
+            tried[url] = "kept"
+            if lk:
+                seen.append(lk[2])
+        used = {u for _f, u in kept}
+        for url in cands:
+            if len(kept) >= MAX_PHOTOS or self._shutting_down:
+                break
+            if url in used or skip(tried.get(url)):
+                continue
+            saved = await tpdb.download_photo(url, folder / f"{pid}_{_url_id(url)}")
+            if not saved:
+                tried[url] = failed()   # tried again in a week
+                continue
+            try:
+                verdict, lk = await self._judge(await asyncio.to_thread(saved.read_bytes), seen)
+            except OSError:
+                verdict, lk = None, None
+            if verdict != "kept":
+                saved.unlink(missing_ok=True)
+                tried[url] = verdict or failed()
+                continue
+            kept.append((saved, url))
+            used.add(url)
+            tried[url] = "kept"
+            seen.append(lk[2])
+            st["added"] += 1
+        order = {u: i for i, u in enumerate(cands)}
+        kept.sort(key=lambda fu: order.get(fu[1], len(order)))
+        keep_names = {f.name for f, _u in kept}
+        for f in gone:
+            if f.name not in keep_names and self._ours(pid, f):
+                try:
+                    f.unlink(missing_ok=True)
+                    st["removed"] += 1
+                except OSError as exc:
+                    logger.warning("Couldn't delete the performer photo {}: {}", f, exc)
+        photos = [str(f) for f, _u in kept]
+        new_info = {"rule": RULE, "tried": {u: v for u, v in tried.items() if u in order},
+                    "src": {f.name: u for f, u in kept}}
+        if photos != self._photos_of(p) or new_info != info:
+            self.db.set_performer_photos(pid, photos, new_info)
+            p["photos"], p["photo_path"], p["photo_info"] = photos, photos[0] if photos else None, new_info
+        st["kept"] = len(photos)
+        return st
+
+    async def _fill_link_photos(self, key: str, box: str, room: int, seen: list[int], label: str) -> dict:
+        """One FansDB / StashDB link of a profile: its photos after ThePornDB's, `room` at most."""
+        from .. import images, safe_fetch
+        row = self._perf_sb.get((key, box))
+        st = {"kept": 0, "removed": 0, "added": 0}
+        if not row:
+            return st
+        data = dict(row.get("data") or {})
+        urls = [u for u in (data.get("images") or []) if isinstance(u, str)]
+        tried: dict = dict(data.get("tried") or {})
+        src: dict = dict(data.get("src") or {})
+        folder = self.performer_photos_dir()
+        sid = re.sub(r"[^0-9A-Za-z-]", "", str(row["sb_id"]))[:64] or "x"
+        names: list[str] = []
+        gone: list[str] = []
+        for name in data.get("photos") or []:
+            if not _safe_photo_name(name) or not (folder / name).is_file():
+                continue
+            url = src.get(name)
+            if url is None:
+                m = re.search(r"-(\d{1,2})\.webp$", name)
+                url = urls[int(m.group(1))] if m and int(m.group(1)) < len(urls) else f"file:{name}"
+            if len(names) >= room:
+                tried.pop(url, None)       # no room any more (more from ThePornDB): may come back later
+                gone.append(name)
+                continue
+            try:
+                raw = await asyncio.to_thread((folder / name).read_bytes)
+            except OSError:
+                continue
+            verdict, lk = await self._judge(raw, seen, checked=data.get("rule") == RULE and tried.get(url) == "kept")
+            if verdict in ("wide", "same", "faces"):
+                tried[url] = verdict
+                gone.append(name)
+                continue
+            names.append(name)
+            src[name] = url
+            tried[url] = "kept"
+            if lk:
+                seen.append(lk[2])
+        used = {src[n] for n in names}
+        for url in urls:
+            if len(names) >= room or self._shutting_down:
+                break
+            if url in used or skip(tried.get(url)):
+                continue
+            try:
+                webp = await asyncio.to_thread(images.to_webp, await safe_fetch.fetch_image(url))
+            except (safe_fetch.FetchRefused, ValueError) as exc:
+                logger.warning("{} photo not saved: {}", label, exc)
+                tried[url] = failed()
+                continue
+            verdict, lk = await self._judge(webp, seen)
+            if verdict is None:
+                tried[url] = failed()
+                continue
+            if verdict != "kept":
+                tried[url] = verdict
+                continue
+            name = f"sb-{box}-{sid}-{_url_id(url)}.webp"
+            folder.mkdir(parents=True, exist_ok=True)
+            tmp = folder / (name + ".part")
+            await asyncio.to_thread(tmp.write_bytes, webp)
+            os.replace(tmp, folder / name)
+            names.append(name)
+            used.add(url)
+            src[name] = url
+            tried[url] = "kept"
+            seen.append(lk[2])
+            st["added"] += 1
+        self._remove_sb_photo_files([n for n in gone if n not in names])
+        st["removed"] = len([n for n in gone if n not in names])
+        new = {**data, "photos": names, "rule": RULE, "tried": {u: v for u, v in tried.items() if u in urls},
+               "src": {n: src[n] for n in names}}
+        if new != data:
+            self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
+            row["data"] = new
+        st["kept"] = len(names)
+        return st
+
+    _links_cache: Optional[dict] = None
+
+    def _profile_links(self, profile_id: str) -> list[tuple[str, str]]:
+        """(name key, site) of the FansDB / StashDB links of a profile's names: FansDB first, one per
+        site. Worked out for every profile at once (the Performers page asks for thousands); dropped
+        whenever performer names or links are loaded or saved."""
+        if self._links_cache is None:
+            by_pid: dict[str, list] = {}
+            for (k, box) in sorted(self._perf_sb, key=lambda kb: (kb[1], kb[0])):
+                row = self._perf_names.get(k)
+                pid = row.get("performer_id") if row and row.get("status") == "linked" else None
+                if pid and box not in {b for _k, b in by_pid.get(pid, [])}:
+                    by_pid.setdefault(pid, []).append((k, box))
+            self._links_cache = by_pid
+        return list(self._links_cache.get(profile_id, []))
+
+    async def fill_profile_photos(self, profile_id: str) -> dict:
+        """ThePornDB's photos, then each FansDB / StashDB link's while there's room."""
+        async with self._photo_lock():
+            self._perf_load()
+            p = self._perf_by_id.get(profile_id)
+            if not p:
+                return {"kept": 0, "removed": 0, "added": 0}
+            seen = await asyncio.to_thread(self._own_hashes, profile_id, True)
+            st = await self._fill_tpdb_photos(p, seen)
+            room = MAX_PHOTOS - st["kept"]
+            for key, box in self._profile_links(profile_id):
+                one = await self._fill_link_photos(key, box, max(0, room), seen, stashbox.BOXES.get(box, {}).get("label", box))
+                room -= one["kept"]
+                st["removed"] += one["removed"]
+                st["added"] += one["added"]
+            self._perf_load(force=True)
+            return st
+
+    async def fill_local_photos(self, key: str) -> dict:
+        """A performer not on ThePornDB: the photos its FansDB / StashDB links added (as theirs),
+        by the same rules, up to MAX_PHOTOS from the sites; photos added by hand are untouched."""
+        from .. import safe_fetch
+        st = {"kept": 0, "removed": 0, "added": 0}
+        async with self._photo_lock():
+            self._perf_load()
+            owner = self._local_id(key)
+            seen = await asyncio.to_thread(self._own_hashes, owner)
+            site = [c for c in self._perf_custom.get(owner, []) if (c.get("created_by") or "") in SITE_LABELS]
+            kept = 0
+            boxes = [b for b in ("fansdb", "stashdb") if (key, b) in self._perf_sb]
+            checked = bool(boxes) and all(((self._perf_sb[(key, b)].get("data") or {}).get("rule")) == RULE for b in boxes)
+            for c in site:
+                try:
+                    raw = await asyncio.to_thread(Path(c["path"]).read_bytes)
+                except OSError:
+                    continue
+                verdict, lk = await self._judge(raw, seen, checked=checked)
+                if kept >= MAX_PHOTOS or verdict in ("wide", "same", "faces"):
+                    self.remove_custom_photo(owner, c["id"])
+                    st["removed"] += 1
+                    continue
+                kept += 1
+                if lk:
+                    seen.append(lk[2])
+            for box in ("fansdb", "stashdb"):
+                row = self._perf_sb.get((key, box))
+                if not row:
+                    continue
+                data = dict(row.get("data") or {})
+                tried: dict = dict(data.get("tried") or {})
+                label = stashbox.BOXES.get(box, {}).get("label", box)
+                for url in [u for u in (data.get("images") or []) if isinstance(u, str)]:
+                    if kept >= MAX_PHOTOS or self._shutting_down:
+                        break
+                    if tried.get(url) == "kept" or skip(tried.get(url)):
+                        continue
+                    try:
+                        raw = await safe_fetch.fetch_image(url)
+                    except safe_fetch.FetchRefused as exc:
+                        logger.warning("{} photo not saved: {}", label, exc)
+                        tried[url] = failed()
+                        continue
+                    verdict, lk = await self._judge(raw, seen)
+                    if verdict is None:
+                        tried[url] = failed()
+                        continue
+                    if verdict != "kept":
+                        tried[url] = verdict
+                        continue
+                    try:
+                        await self.add_custom_photo(owner, raw, label)
+                    except Exception as exc:  # noqa: BLE001 -- the photo limit, a bad file: the next one
+                        logger.warning("{} photo not saved: {}", label, exc)
+                        tried[url] = failed()
+                        continue
+                    tried[url] = "kept"
+                    seen.append(lk[2])
+                    kept += 1
+                    st["added"] += 1
+                new = {**data, "rule": RULE, "tried": tried}
+                if new != data:
+                    self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
+                    row["data"] = new
+            st["kept"] = kept
+            self._perf_load(force=True)
+            return st
+
+    # ---------------------------------------------------------------- what needs doing
+    def _profile_needs_photos(self, p: dict) -> bool:
+        """Not checked by these rules yet, or room left and a site photo not tried yet."""
+        if (p.get("photo_info") or {}).get("rule") != RULE:
+            return True
+        if any(((self._perf_sb.get(kb) or {}).get("data") or {}).get("rule") != RULE for kb in self._profile_links(p["id"])):
+            return True
+        if len(self._site_photos(p)) >= MAX_PHOTOS:
+            return False
+        tried = (p.get("photo_info") or {}).get("tried") or {}
+        if any(_open(tried.get(u)) for u in self._tpdb_candidates(p.get("data") or {})):
+            return True
+        for kb in self._profile_links(p["id"]):
+            d = (self._perf_sb.get(kb) or {}).get("data") or {}
+            if any(_open((d.get("tried") or {}).get(u)) for u in d.get("images") or []):
+                return True
+        return False
+
+    def _local_keys_with_site_photos(self) -> list[str]:
+        """Performers not on ThePornDB with a FansDB / StashDB link not checked by these rules yet,
+        or with room and a photo not tried yet."""
+        out = []
+        linked = {k for k, r in self._perf_names.items() if r.get("status") == "linked" and r.get("performer_id") in self._perf_by_id}
+        for (key, _box), r in self._perf_sb.items():
+            if key in linked or key in out:
+                continue
+            d = r.get("data") or {}
+            site = sum(1 for c in self._perf_custom.get(self._local_id(key), []) if (c.get("created_by") or "") in SITE_LABELS)
+            if d.get("rule") != RULE or (site < MAX_PHOTOS and any(_open((d.get("tried") or {}).get(u)) for u in d.get("images") or [])):
+                out.append(key)
+        return out
+
+    async def fill_all_performer_photos(self, *, title: Optional[str] = None) -> int:
+        """Every profile / performer that needs it (see above). With a title: shown on Tasks
+        (stoppable; what's done is kept). -> how many changed."""
+        self._perf_load()
+        todo = [("p", p["id"], p["name"]) for p in self._perf_by_id.values() if self._profile_needs_photos(p)]
+        todo += [("l", k, (self._perf_local.get(k) or {}).get("name") or k) for k in self._local_keys_with_site_photos()]
+        if not todo:
+            return 0
+        st = {"done": 0, "changed": 0, "removed": 0, "added": 0, "name": ""}
+
+        async def run() -> None:
+            for kind, ident, name in todo:
+                if self._shutting_down:
+                    break
+                st["name"] = name
+                self._perf_step = {"stage": L("Checking photos"), "detail": name}
+                try:
+                    one = await (self.fill_profile_photos(ident) if kind == "p" else self.fill_local_photos(ident))
+                except Exception as exc:  # noqa: BLE001 -- one performer never stops the rest
+                    logger.warning("Photos of {} not checked: {}", name, exc)
+                    one = {"removed": 0, "added": 0}
+                st["done"] += 1
+                st["removed"] += one["removed"]
+                st["added"] += one["added"]
+                st["changed"] += bool(one["removed"] or one["added"])
+
+        if title:
+            async with activity.track("performer_photos_check", title, stop=True,
+                                      progress=lambda: {"stage": L("Checking photos"), "done": st["done"], "total": len(todo),
+                                                        "detail": st["name"]}) as act:
+                await run()
+                act.summary = L("{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added",
+                                n=st["done"], removed=st["removed"], added=st["added"])
+        else:
+            await run()
+        if st["removed"] or st["added"]:
+            logger.info("Performer photos: {} checked, {} removed, {} added", st["done"], st["removed"], st["added"])
+        return st["changed"]
+
+    async def check_performer_photos_at_start(self) -> None:
+        """The first start of 3.14.0 (and after a stop halfway): every profile by the new rules."""
+        await asyncio.sleep(30)    # after the app has settled
+        try:
+            await self.fill_all_performer_photos(title=L("Checking performer photos"))
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("Checking performer photos failed")
+
+    # ---------------------------------------------------------------- the sites' icons (badges)
+    ICON_SITES = ("tpdb", "fansdb", "stashdb")
+    ICON_KEEP = 30 * 86400     # fetched again after this
+    ICON_RETRY = 86400         # a site that gave none: asked again after this
+
+    def _icon_origin(self, site: str) -> Optional[str]:
+        from urllib.parse import urlsplit
+        if site == "tpdb":
+            base = tpdb.SITE_URL
+        else:
+            try:
+                base = stashbox.site_url(site, "x")
+            except stashbox.StashBoxError:
+                return None
+        parts = urlsplit(base)
+        return f"{parts.scheme}://{parts.netloc}" if parts.scheme in ("http", "https") and parts.netloc else None
+
+    async def site_icon(self, site: str) -> Optional[bytes]:
+        """The site's own icon (its /favicon.ico) as a 64 px PNG, fetched once by the server
+        (backend/safe_fetch.py rules) and kept in data/site_icons; None when it has none."""
+        if site not in self.ICON_SITES:
+            return None
+        folder = self.settings.library_db_file.parent / "site_icons"
+        png, miss = folder / f"{site}.png", folder / f"{site}.none"
+        now = time.time()
+        if png.is_file() and now - png.stat().st_mtime < self.ICON_KEEP:
+            return png.read_bytes()
+        if miss.is_file() and now - miss.stat().st_mtime < self.ICON_RETRY:
+            return png.read_bytes() if png.is_file() else None
+        origin = self._icon_origin(site)
+        data = None
+        if origin:
+            from .. import safe_fetch
+            try:
+                data = await asyncio.to_thread(_icon_png, await safe_fetch.fetch_image(origin + "/favicon.ico"))
+            except (safe_fetch.FetchRefused, ValueError) as exc:
+                logger.info("No icon from {} ({})", origin, exc)
+        folder.mkdir(parents=True, exist_ok=True)
+        if data:
+            tmp = folder / f"{site}.png.part"
+            tmp.write_bytes(data)
+            os.replace(tmp, png)
+            miss.unlink(missing_ok=True)
+            return data
+        miss.write_text(json.dumps({"at": now}))
+        return png.read_bytes() if png.is_file() else None   # an older one, if there is
+
+
+def _icon_png(data: bytes) -> bytes:
+    """BLOCKING. An icon (ICO / PNG / ...) -> a 64 px PNG; ValueError if it isn't a picture."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            if getattr(im, "format", "") == "ICO":   # the biggest size in the .ico
+                sizes = sorted(im.info.get("sizes") or [], key=lambda s: s[0] * s[1])
+                if sizes:
+                    im.size = sizes[-1]
+            im = im.convert("RGBA")
+            im.thumbnail((64, 64))
+            out = io.BytesIO()
+            im.save(out, "PNG")
+            return out.getvalue()
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(f"not a picture: {exc}") from None
