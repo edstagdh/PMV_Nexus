@@ -4,6 +4,12 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.15.2] - 2026-11-30
+
+### Fixed
+- **Choose photos showed at most 30 of ThePornDB's photos** of a performer (the number the automatic choice looks at).
+  It now lists all of them (with FansDB's, StashDB's and Babepedia's, up to 400); the pictures load as you scroll.
+
 ## [3.15.1] - 2026-11-30
 
 ### Fixed

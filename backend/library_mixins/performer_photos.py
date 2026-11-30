@@ -262,8 +262,9 @@ class PerformerPhotosMixin:
 
     # ---------------------------------------------------------------- where each photo comes from
     @staticmethod
-    def _tpdb_candidates(data: dict) -> list[str]:
-        """ThePornDB's main image, then its posters in their order (at most MAX_CANDIDATES)."""
+    def _tpdb_candidates(data: dict, limit: Optional[int] = MAX_CANDIDATES) -> list[str]:
+        """ThePornDB's main image, then its posters in their order (at most `limit`: MAX_CANDIDATES
+        for the automatic choice; None = all of them, for Choose photos -- 3.15.2)."""
         urls = [data.get("image"), data.get("thumbnail")]
         posters = [p for p in (data.get("posters") or []) if isinstance(p, dict) and p.get("url")]
         urls += [p["url"] for p in sorted(posters, key=lambda p: p.get("order") or 0)]
@@ -271,7 +272,7 @@ class PerformerPhotosMixin:
         for u in urls:
             if isinstance(u, str) and u and u not in out:
                 out.append(u)
-        return out[:MAX_CANDIDATES]
+        return out[:limit] if limit else out
 
     @staticmethod
     def _legacy_tpdb_urls(data: dict) -> list[str]:

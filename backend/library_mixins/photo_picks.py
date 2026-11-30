@@ -40,7 +40,7 @@ from .performers import MAX_PHOTOS, PerformerError
 PICK_NAME = re.compile(r"pick-[0-9A-Za-z]{1,40}-[0-9a-f]{16}-[0-9a-f]{8}\.webp")
 CHOICE_NAME = re.compile(r"[0-9a-f]{16}\.img")
 CACHE_DAYS = 2
-MAX_CHOICES = 150
+MAX_CHOICES = 400     # 3.15.2: all of a site's photos (pictures load as they're scrolled to)
 FETCHING = 4          # pictures fetched at once while choosing
 MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif", "BMP": "image/bmp"}
 
@@ -137,7 +137,7 @@ class PhotoPicksMixin:
             for n, u in src.items():     # a saved one not shown (another rule since)
                 if isinstance(n, str) and re.fullmatch(r"[\w.-]{1,120}", n) and u not in files:
                     files[u] = str(folder / n)
-            for u in self._tpdb_candidates(p.get("data") or {}):
+            for u in self._tpdb_candidates(p.get("data") or {}, limit=None):   # 3.15.2: all, not the automatic choice's 30
                 add("tpdb", u, tried.get(u), files.get(u))
             links = self._profile_links(ident)
         else:
