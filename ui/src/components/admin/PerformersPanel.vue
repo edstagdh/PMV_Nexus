@@ -28,6 +28,11 @@ async function convertPhotos() {
   finally { setTimeout(() => { converting.value = false; load(); }, 1500); }
 }
 
+// 3.15.1: follow the links the sites list (FansDB / StashDB / ThePornDB / Babepedia) -- on Tasks
+async function linkSites() {
+  try { await api("/api/performers/link-sites", { method: "POST" }); toast(t("Checking the sites' links — follow it on Tasks"), { type: "success" }); setTimeout(load, 800); }
+  catch (err) { toast(err.message || t("Could not start"), { type: "error" }); }
+}
 async function match(retryNone = false) {
   try { await api(`/api/performers/match-now${retryNone ? "?retry_none=true" : ""}`, { method: "POST" }); toast(t("Match & refresh performers started")); setTimeout(load, 800); }
   catch (err) { toast(err.message || t("Could not start"), { type: "error" }); }
@@ -44,6 +49,8 @@ async function match(retryNone = false) {
       <div class="bar">
         <button class="btn btn-sm" :disabled="!ov?.configured || ov?.job?.running" @click="match(false)">{{ ov?.job?.running ? $t("Running…") : $t("Match now") }}</button>
         <button class="btn btn-ghost btn-sm" :disabled="!ov?.configured || ov?.job?.running" :title="$t('Look up the names not found before again')" @click="match(true)">{{ $t("Retry not found") }}</button>
+        <button class="btn btn-ghost btn-sm" :disabled="ov?.links_running" :title="$t('Link FansDB, StashDB, ThePornDB and Babepedia pages that the linked sites list, then read and check their photos (on Tasks)')"
+                @click="linkSites">{{ ov?.links_running ? $t("Checking links…") : $t("Check the sites' links now") }}</button>
       </div>
     </div>
     <p v-if="ov && !ov.configured" class="error-text small"><Tx msg="Add the ThePornDB API key in {link1}."><template #link1><RouterLink :to="{ name: 'server', query: { tab: 'credentials' } }">{{ $t("Server Settings → Credentials") }}</RouterLink></template></Tx></p>

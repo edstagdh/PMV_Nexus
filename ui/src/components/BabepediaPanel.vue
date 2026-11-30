@@ -9,17 +9,17 @@ import { api } from "../lib/api.js";
 import { toast } from "../stores/toast.js";
 import { askConfirm } from "../stores/confirm.js";
 
-const props = defineProps({ name: String, info: Object });
+const props = defineProps({ name: String, info: Object, found: String });   // found (3.15.1): a page the other sites list
 const emit = defineEmits(["changed"]);
 const url = ref("");
 const busy = ref("");
 const valid = computed(() => /^https?:\/\/(www\.)?babepedia\.com\/babe\/[^/?#\s]+\/?$/i.test(url.value.trim()));
 const when = (ts) => (ts ? new Date(ts * 1000).toLocaleString() : "");
 
-async function link() {
+async function link(address) {
   busy.value = "link";
   try {
-    await api("/api/performers/babepedia/link", { method: "POST", body: { name: props.name, url: url.value.trim() } });
+    await api("/api/performers/babepedia/link", { method: "POST", body: { name: props.name, url: (address || url.value).trim() } });
     toast(t("Linked to Babepedia — reading the page…"), { type: "success" });
     url.value = "";
     emit("changed");
@@ -60,7 +60,12 @@ async function unlink() {
     </template>
     <template v-else>
       <p class="muted small">{{ $t("Paste their Babepedia page to use its photos (for faces, and to fill up to 10 photos after the other sites). Only that page and its galleries are read.") }}</p>
-      <form class="row" @submit.prevent="link">
+      <p v-if="found" class="row small found">
+        <span>{{ $t("The other sites list this page:") }}</span>
+        <a :href="found" target="_blank" rel="noopener noreferrer nofollow">{{ found }}</a>
+        <button class="btn btn-sm btn-primary" :disabled="!!busy" @click="link(found)">{{ $t("Link it") }}</button>
+      </p>
+      <form class="row" @submit.prevent="link()">
         <input v-model="url" class="input" type="url" inputmode="url" maxlength="500" placeholder="https://www.babepedia.com/babe/…" :aria-label="$t('Babepedia page')">  <!-- i18n-ignore: an address -->
         <button class="btn btn-sm btn-primary" :disabled="!!busy || !valid">{{ busy === "link" ? $t("Linking…") : $t("Link") }}</button>
       </form>
@@ -75,4 +80,5 @@ async function unlink() {
 .slug { display: inline-flex; align-items: center; gap: 0.3rem; font-weight: 600; }
 .small { font-size: 0.8rem; margin: 0; }
 .note { color: var(--warning); }
+.found a { overflow-wrap: anywhere; }
 </style>

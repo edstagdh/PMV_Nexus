@@ -17,18 +17,26 @@ split off it (blocked); a site you unlinked from a name isn't linked again by th
 clears that).
 
 Runs: after you link something on a performer's page (routers/performers.py), with the daily
-performer job and at start before the photo check (auto_link_all; only API calls when there's
-something new to link).
+performer job, at start before the photo check, and from Maintenance -> Performers -> "Check the
+sites' links now" (auto_link_all; only API calls when there's something new to link).
+
+3.15.1: the pass is a job on Tasks ("Linking the sites to each other": progress, Stop) and only
+links -- the new links' photos are fetched and checked by "Checking performer photos" (on Tasks)
+afterwards, not here; it pauses a little between performers so the app stays responsive.
 """
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Optional
 
 from loguru import logger
 
+from ..i18n import L
 from ..spellings import fold
-from .. import babepedia, stashbox, tpdb
+from .. import activity, babepedia, stashbox, tpdb
+
+PAUSE = 0.2          # seconds between two performers in the pass (the app stays responsive)
 
 TPDB_PAGE = re.compile(r"^https?://(?:www\.)?theporndb\.net/performers?/([A-Za-z0-9][A-Za-z0-9_-]{0,120})/?(?:[?#].*)?$", re.I)
 UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
@@ -40,8 +48,11 @@ def _urls_in(obj, out: Optional[list] = None, depth: int = 0) -> list[str]:
     if depth > 3:
         return out
     if isinstance(obj, str):
-        if re.match(r"^https?://", obj, re.I):
-            out.append(obj.strip())
+        s = obj.strip()
+        if re.match(r"^https?://", s, re.I):
+            out.append(s)
+        elif re.match(r"^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+/\S", s, re.I):   # 3.15.1: typed in without https://
+            out.append("https://" + s)
     elif isinstance(obj, dict):
         for v in obj.values():
             _urls_in(v, out, depth + 1)
@@ -96,8 +107,9 @@ class SiteLinksMixin:
                     _urls_in(((r.get("data") or {}).get("details") or {}).get("links"), urls)
         return list(dict.fromkeys(urls))
 
-    async def auto_link_sites(self, name: str, user: str = "auto") -> list[str]:
-        """Follows the links between the sites for one name. -> what was linked (site labels)."""
+    async def auto_link_sites(self, name: str, user: str = "auto", photos: bool = False) -> list[str]:
+        """Follows the links between the sites for one name. -> what was linked (site labels).
+        photos=False (3.15.1): the new links' photos are left to the photo check (on Tasks)."""
         self._perf_load()
         key = fold(name)
         done: list[str] = []
@@ -116,7 +128,7 @@ class SiteLinksMixin:
                 if not sb_id:
                     continue
                 try:
-                    await self.stashbox_link(name, box, sb_id, user, photos=True)
+                    await self.stashbox_link(name, box, sb_id, user, photos=photos)
                 except Exception as exc:  # noqa: BLE001 -- a site down, a profile gone: the others go on
                     logger.info("Performer '{}': {} page {} not linked: {}", name, box, sb_id, exc)
                     continue
@@ -164,21 +176,82 @@ class SiteLinksMixin:
                 break
         return done
 
-    async def auto_link_all(self) -> int:
-        """Every performer in the library (daily job, start). -> links made."""
+    def _link_pass_todo(self) -> list[str]:
+        """The names to follow the links of: one per profile, only those whose sites list any."""
         self._perf_load()
-        n = 0
-        seen_profiles: set = set()
+        todo, seen_profiles = [], set()
         for key, (name, _videos) in sorted(self._library_performer_names().items()):
-            if self._shutting_down:
-                break
             row = self._perf_names.get(key) or {}
             pid = row.get("performer_id") if row.get("status") == "linked" else None
             if pid:                       # a profile with several names: once
                 if pid in seen_profiles:
                     continue
                 seen_profiles.add(pid)
-            if not self._known_urls(key):
+            if self._known_urls(key):
+                todo.append(name)
+        return todo
+
+    def start_link_pass(self) -> None:
+        """Maintenance -> Performers -> "Check the sites' links now": the pass, then the Babepedia
+        pages due and the photo check -- each on Tasks."""
+        if self.link_pass_running() or (getattr(self, "_link_pass_task", None) and not self._link_pass_task.done()):
+            raise ValueError(L("The sites' links are being checked already -- see Tasks"))
+
+        async def run() -> None:
+            try:
+                await self.auto_link_all(source="manual")
+                await self.babepedia_all(source="manual")
+                await self.fill_all_performer_photos()
+            except Exception:  # noqa: BLE001 -- shown in the log; each step's entry says how far it got
+                logger.exception("Checking the sites' links failed")
+
+        self._link_pass_task = asyncio.get_running_loop().create_task(run())
+
+    def _bp_suggestion(self, keys: list[str]) -> Optional[str]:
+        """A Babepedia page the linked sites list for these names, not linked (performer page hint)."""
+        unlinked = set(self._bp_unlinked())
+        for k in keys:
+            if k in unlinked:
                 continue
-            n += len(await self.auto_link_sites(name))
-        return n
+            for u in self._known_urls(k):
+                slug = babepedia.slug_of(u)
+                if slug:
+                    return babepedia.page_url(slug)
+        return None
+
+    def link_pass_running(self) -> bool:
+        return any(a.get("kind") == "site_links" for a in activity.running())
+
+    async def auto_link_all(self, source: str = "auto") -> int:
+        """Every performer in the library (daily job, start, Maintenance). Shown on Tasks
+        ("Linking the sites to each other", stoppable). -> links made."""
+        todo = self._link_pass_todo()
+        st = {"done": 0, "made": {}, "name": "", "stop": False}
+        if not todo:
+            return 0
+
+        def stop(by=None) -> None:
+            st["stop"] = True
+
+        async with activity.track("site_links", L("Linking the sites to each other"), source=source, stop=stop,
+                                  progress=lambda: {"stage": L("Following the links the sites list"), "done": st["done"],
+                                                    "total": len(todo), "detail": st["name"]}) as act:
+            for name in todo:
+                if st["stop"] or self._shutting_down:
+                    break
+                st["name"] = name
+                try:
+                    for label in await self.auto_link_sites(name):
+                        st["made"][label] = st["made"].get(label, 0) + 1
+                except Exception as exc:  # noqa: BLE001 -- one performer never stops the rest
+                    logger.warning("Performer '{}': the sites' links not followed: {}", name, exc)
+                st["done"] += 1
+                await asyncio.sleep(PAUSE)
+            made = ", ".join(f"{n} {label}" for label, n in sorted(st["made"].items()))
+            if act.kind == "site_links":   # not inside the daily job's own entry
+                act.summary = L("{n} performers looked at: {made} linked", n=st["done"], made=made) if made \
+                    else L("{n} performers looked at: nothing new to link", n=st["done"])
+        total = sum(st["made"].values())
+        if total:
+            logger.info("Linking the sites to each other: {} performers looked at, {} linked", st["done"], made)
+        return total

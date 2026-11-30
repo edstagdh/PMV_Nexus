@@ -131,9 +131,20 @@ class SystemWorkerMixin:
         return result
 
     async def prune_installer_backups(self) -> int:
-        """3.13.0: backups made by Setup / the install scripts, deleted after the days set."""
+        """3.13.0: backups made by Setup / the install scripts, deleted after the days set.
+        3.15.1: on Tasks when there's one to delete."""
         try:
-            return await asyncio.to_thread(backup.prune_installer_backups, self.settings)
+            keep = self.settings.backup.installer_keep_days * 86400
+            due = [r for r in await asyncio.to_thread(backup.installer_backups, self.settings)
+                   if r.get("exists") and time.time() - float(r.get("created_at") or time.time()) > keep]
+            if not due:
+                return 0
+            async with activity.track("installer_backups", L("Removing old backups made before updates"), source="auto",
+                                      stage=L("{n} older than {days} days", n=len(due), days=self.settings.backup.installer_keep_days)) as act:
+                n = await asyncio.to_thread(backup.prune_installer_backups, self.settings)
+                if act.kind == "installer_backups":
+                    act.summary = L("{n} removed", n=n)
+                return n
         except Exception as exc:  # noqa: BLE001 -- never stops the app or the update check
             logger.warning("Backups: couldn't check the installer's backups: {}", exc)
             return 0

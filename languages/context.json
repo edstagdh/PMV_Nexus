@@ -489,6 +489,9 @@
  "Added ✓": [
   "ui/src/components/dialogs/PlaylistDialog.vue"
  ],
+ "Adding performers approved by face before 3.13.0": [
+  "backend/library_mixins/faces.py"
+ ],
  "Adding the settings and own pictures": [
   "backend/backup.py"
  ],
@@ -928,7 +931,11 @@
   "backend/babepedia.py"
  ],
  "Babepedia didn't answer (it asked for a browser check)": [
-  "backend/babepedia.py"
+  "backend/babepedia.py",
+  "backend/library_mixins/babepedia_links.py"
+ ],
+ "Babepedia didn't answer (it asked for a browser check); the rest are tried again later": [
+  "backend/library_mixins/babepedia_links.py"
  ],
  "Babepedia didn't answer ({problem})": [
   "backend/babepedia.py"
@@ -1351,6 +1358,9 @@
  "Check the proxy before using it (every 5 minutes at most); while it doesn't answer, nothing is sent through it — downloads wait for the direct connection, uploads fail with a message": [
   "ui/src/components/admin/ProxyPanel.vue"
  ],
+ "Check the sites' links now": [
+  "ui/src/components/admin/PerformersPanel.vue"
+ ],
  "Check the {n} videos and fix what's missing or broken (file, thumbnail, preview, details from the site). They're queued like a single repair.": [
   "ui/src/components/dialogs/BulkActionDialog.vue"
  ],
@@ -1378,6 +1388,9 @@
  "Checking for app updates": [
   "backend/library_mixins/system_worker.py"
  ],
+ "Checking links…": [
+  "ui/src/components/admin/PerformersPanel.vue"
+ ],
  "Checking performer photos": [
   "backend/library_mixins/performer_photos.py"
  ],
@@ -1398,6 +1411,9 @@
  ],
  "Checking the file…": [
   "ui/src/views/UploadView.vue"
+ ],
+ "Checking the sites' links — follow it on Tasks": [
+  "ui/src/components/admin/PerformersPanel.vue"
  ],
  "Checking the video files — follow it on Tasks": [
   "ui/src/components/admin/FileCheckPanel.vue"
@@ -2644,6 +2660,9 @@
  "Duplicates → Merged. A removed copy comes back from its file when it's still in the download folder; otherwise it's downloaded again — only while the site still has it.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Duplicates: finishing a swap": [
+  "backend/library_mixins/dup_manager.py"
+ ],
  "Duration": [
   "ui/src/components/FilterPanel.vue",
   "ui/src/components/VideoTable.vue",
@@ -3320,6 +3339,9 @@
  ],
  "Folders": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Following the links the sites list": [
+  "backend/library_mixins/site_links.py"
  ],
  "For a performer who isn't on ThePornDB. Fill in what you know; empty fields aren't shown.": [
   "ui/src/components/PerformerDetailsForm.vue"
@@ -4083,6 +4105,7 @@
   "ui/src/views/PlaylistView.vue"
  ],
  "Learning faces from the sites' photos": [
+  "backend/library_mixins/face_refs.py",
   "backend/library_mixins/performer_photos.py"
  ],
  "Leave empty to keep the current password": [
@@ -4174,6 +4197,12 @@
  "Link back ({n})": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
+ "Link FansDB, StashDB, ThePornDB and Babepedia pages that the linked sites list, then read and check their photos (on Tasks)": [
+  "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "Link it": [
+  "ui/src/components/BabepediaPanel.vue"
+ ],
  "Link name": [
   "ui/src/components/PerformerDetailsForm.vue"
  ],
@@ -4206,6 +4235,9 @@
  ],
  "Linked {n} videos to their files": [
   "ui/src/components/admin/FileCheckPanel.vue"
+ ],
+ "Linking the sites to each other": [
+  "backend/library_mixins/site_links.py"
  ],
  "Linking…": [
   "ui/src/components/BabepediaPanel.vue",
@@ -4304,6 +4336,9 @@
  ],
  "Look up the names not found before again": [
   "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "Looking for placeholder video frames": [
+  "backend/library_mixins/frames.py"
  ],
  "Looking for untracked files": [
   "backend/library_mixins/untracked_files.py"
@@ -5288,6 +5323,9 @@
  "Not known": [
   "ui/src/components/PerformerDetailsForm.vue"
  ],
+ "Not linked any more": [
+  "backend/library_mixins/babepedia_links.py"
+ ],
  "Not linked to Babepedia": [
   "backend/library_mixins/babepedia_links.py",
   "backend/routers/performers.py"
@@ -5315,6 +5353,9 @@
  ],
  "Not re-encoded, the file looks damaged: {title}": [
   "backend/library_mixins/reencode_worker.py"
+ ],
+ "Not read": [
+  "backend/library_mixins/babepedia_links.py"
  ],
  "Not read yet — it's read in the background.": [
   "ui/src/components/BabepediaPanel.vue"
@@ -6552,6 +6593,9 @@
  "Re-sync": [
   "ui/src/components/CompareDialog.vue"
  ],
+ "Read": [
+  "backend/library_mixins/babepedia_links.py"
+ ],
  "read": [
   "backend/activity.py"
  ],
@@ -6586,6 +6630,9 @@
  "Read-only": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "Reading Babepedia pages": [
+  "backend/library_mixins/babepedia_links.py"
+ ],
  "Reading counts too. 1 for a hard disk; an SSD can take 2.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -6604,6 +6651,12 @@
  "Reading photos": [
   "backend/library_mixins/face_refs.py"
  ],
+ "Reading the Babepedia page of {name}": [
+  "backend/library_mixins/babepedia_links.py"
+ ],
+ "Reading the page and its galleries": [
+  "backend/library_mixins/babepedia_links.py"
+ ],
  "Reading the videos": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -6613,6 +6666,9 @@
  "Reading videos": [
   "backend/library_mixins/duplicate_worker.py",
   "backend/library_mixins/faces.py"
+ ],
+ "Reading who made each video from the saved details": [
+  "backend/library_mixins/item_extras.py"
  ],
  "Reading…": [
   "ui/src/components/BabepediaPanel.vue"
@@ -6806,6 +6862,9 @@
  ],
  "Removes your account and settings for good and signs you out. The library is not affected.": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Removing old backups made before updates": [
+  "backend/library_mixins/system_worker.py"
  ],
  "Removing…": [
   "ui/src/views/admin/DuplicatesView.vue"
@@ -8529,6 +8588,9 @@
  "the other one": [
   "ui/src/components/admin/DuplicateHistory.vue"
  ],
+ "The other sites list this page:": [
+  "ui/src/components/BabepediaPanel.vue"
+ ],
  "The part size is 0 (Server Settings' size) or {min} to {max} GB": [
   "backend/backup_jobs.py"
  ],
@@ -8624,6 +8686,9 @@
  ],
  "The sites have no photos of this performer (link them to ThePornDB, FansDB or StashDB first).": [
   "ui/src/components/PhotoChooser.vue"
+ ],
+ "The sites' links are being checked already -- see Tasks": [
+  "backend/library_mixins/site_links.py"
  ],
  "The sites' photos ({n})": [
   "ui/src/components/PhotoChooser.vue"
@@ -10246,6 +10311,9 @@
  "{n} after a settings change": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
+ "{n} approvals": [
+  "backend/library_mixins/faces.py"
+ ],
  "{n} audio retries": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -10254,6 +10322,9 @@
  ],
  "{n} couldn't be read": [
   "ui/src/views/admin/DuplicatesView.vue"
+ ],
+ "{n} couldn't be read (the performer's page says why)": [
+  "backend/library_mixins/babepedia_links.py"
  ],
  "{n} downloads at the same time — more than 2 will most likely cause problems (refused or slowed downloads).": [
   "ui/src/components/admin/ProxyPanel.vue"
@@ -10333,6 +10404,12 @@
  "{n} of {total} videos not scanned yet": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
+ "{n} older than {days} days": [
+  "backend/library_mixins/system_worker.py"
+ ],
+ "{n} pages read": [
+  "backend/library_mixins/babepedia_links.py"
+ ],
  "{n} parts": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -10344,6 +10421,12 @@
  ],
  "{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added": [
   "backend/library_mixins/performer_photos.py"
+ ],
+ "{n} performers looked at: nothing new to link": [
+  "backend/library_mixins/site_links.py"
+ ],
+ "{n} performers looked at: {made} linked": [
+  "backend/library_mixins/site_links.py"
  ],
  "{n} performers: {photos} photos read, {learnt} faces learnt": [
   "backend/library_mixins/face_refs.py"
@@ -10367,6 +10450,9 @@
  ],
  "{n} possible": [
   "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "{n} removed": [
+  "backend/library_mixins/system_worker.py"
  ],
  "{n} s": [
   "ui/src/views/admin/DuplicatesView.vue",

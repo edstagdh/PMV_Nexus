@@ -561,6 +561,10 @@ class ItemExtrasMixin:
             return found
 
         async def run() -> None:
+            async with activity.track("creators_seed", L("Reading who made each video from the saved details"), source="auto"):
+                await fill()
+
+        async def fill() -> None:   # 3.15.1: on Tasks (run)
             found = await asyncio.to_thread(read)
             n = 0
             async with self._lock:

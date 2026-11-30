@@ -625,6 +625,7 @@ class PerformersMixin:
             out["stashbox"] = self._stashbox_links([key])
             out["stashbox_sites"] = stashbox.boxes()
             out["babepedia"] = self._bp_info([key])   # 3.15.0
+            out["babepedia_found"] = None if out["babepedia"] else self._bp_suggestion([key])   # 3.15.1
             return out
         d = p["data"]
         extras = d.get("extras") or {}
@@ -660,6 +661,7 @@ class PerformersMixin:
         out["stashbox"] = self._stashbox_links(keys)
         out["stashbox_sites"] = stashbox.boxes()
         out["babepedia"] = self._bp_info(keys)   # 3.15.0 (babepedia_links.py)
+        out["babepedia_found"] = None if out["babepedia"] else self._bp_suggestion(keys)   # 3.15.1
         known = set(out["performer"]["links"].values())
         more = []
         for r in self._perf_sb.values():
@@ -1379,6 +1381,7 @@ class PerformersMixin:
         review.sort(key=lambda r: -r["videos"])
         return {"configured": tpdb.configured(), "counts": counts, "total": len(lib), "review": review,
                 "photos_to_convert": self.performer_photos_to_convert(),
+                "links_running": self.link_pass_running(),   # 3.15.1 (site_links.py)
                 "profiles": len(self._perf_by_id), "busy": self._perf_busy, "error": self._perf_last_error,
                 "job": self._performer_job_info()}
 

@@ -542,7 +542,9 @@ class FacesMixin:
         rows = [r for r in self.db.face_match_rows(status="approved") if r.get("applied") is None]
         if not rows:
             return 0
-        n = await self._face_apply([(r["video_id"], r["performer_id"]) for r in rows])
+        async with activity.track("faces_apply", L("Adding performers approved by face before 3.13.0"), source="auto",
+                                  stage=L("{n} approvals", n=len(rows))):   # 3.15.1: on Tasks
+            n = await self._face_apply([(r["video_id"], r["performer_id"]) for r in rows])
         logger.info("Faces: {} match(es) approved before 3.13.0 -> performer added to {} video(s)", len(rows), n)
         return n
 

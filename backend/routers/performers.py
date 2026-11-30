@@ -196,6 +196,16 @@ def performers_stashbox_unlink(body: StashBoxUnlink, user: AuthContext = Depends
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
 
+@router.post("/api/performers/link-sites")
+async def performers_link_sites(user: AuthContext = Depends(_manager)):
+    """3.15.1: Maintenance -> Performers -> "Check the sites' links now" (runs on Tasks)."""
+    try:
+        library_manager.start_link_pass()
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"ok": True}
+
+
 # ---- 3.15.0 Babepedia (backend/babepedia.py, library_mixins/babepedia_links.py)
 class BabepediaLink(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)

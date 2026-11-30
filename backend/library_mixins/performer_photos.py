@@ -684,8 +684,9 @@ class PerformerPhotosMixin:
         return out
 
     async def fill_all_performer_photos(self, *, title: Optional[str] = None) -> int:
-        """Every profile / performer that needs it (see above). With a title: shown on Tasks
-        (stoppable; what's done is kept). -> how many changed."""
+        """Every profile / performer that needs it (see above). Shown on Tasks (3.15.1: always;
+        inside the daily job, as its step), stoppable; what's done is kept. -> how many changed."""
+        title = title or L("Checking performer photos")
         self._perf_load()
         todo = [("p", p["id"], p["name"]) for p in self._perf_by_id.values() if self._profile_needs_photos(p)]
         todo += [("l", k, (self._perf_local.get(k) or {}).get("name") or k) for k in self._local_keys_with_site_photos()]
@@ -709,15 +710,13 @@ class PerformerPhotosMixin:
                 st["added"] += one["added"]
                 st["changed"] += bool(one["removed"] or one["added"])
 
-        if title:
-            async with activity.track("performer_photos_check", title, stop=True,
-                                      progress=lambda: {"stage": L("Checking photos"), "done": st["done"], "total": len(todo),
-                                                        "detail": st["name"]}) as act:
-                await run()
+        async with activity.track("performer_photos_check", title, stop=True, source="auto",
+                                  progress=lambda: {"stage": L("Checking photos"), "done": st["done"], "total": len(todo),
+                                                    "detail": st["name"]}) as act:
+            await run()
+            if act.kind == "performer_photos_check":   # not inside the daily job's own entry
                 act.summary = L("{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added",
                                 n=st["done"], removed=st["removed"], added=st["added"])
-        else:
-            await run()
         if st["removed"] or st["added"]:
             logger.info("Performer photos: {} checked, {} removed, {} added", st["done"], st["removed"], st["added"])
         return st["changed"]

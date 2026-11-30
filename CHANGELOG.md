@@ -4,6 +4,26 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.15.1] - 2026-11-30
+
+### Fixed
+- **The app was slow after updating to 3.15.0, with nothing on Tasks:** the first linking of the sites to each other
+  ran unseen and, for every new FansDB / StashDB link, downloaded and checked its photos right away. Now every piece
+  of background work shows on Tasks: **Linking the sites to each other** (progress, Stop, a result such as
+  "12 Babepedia, 3 FansDB linked") only links and pauses a little between performers; the new links' photos are fetched
+  by **Checking performer photos** afterwards. **Reading Babepedia pages**, the reading right after you link a page,
+  **Checking performer photos** and **Learning faces from the sites' photos** (also inside the daily performer job),
+  removing old backups made before updates, adding pre-3.13.0 face approvals, finishing a duplicates swap, and the
+  one-time checks of creators and placeholder video frames are on Tasks too.
+- **Babepedia links weren't recognised** when a site wrote them differently: with plain spaces in the name
+  (`…/babe/Roxie Sinner`), without `https://`, or for the mobile site (`m.babepedia.com`).
+
+### Added
+- **Check the sites' links now** in Management → Maintenance → Performers: links the pages the sites list, then reads
+  the Babepedia pages due and checks the photos — each step on Tasks.
+- On a performer's page, the Babepedia panel shows a page the other sites list for them (**Link it**) when it isn't
+  linked yet (not after you unlinked it).
+
 ## [3.15.0] - 2026-11-30
 
 ### Added

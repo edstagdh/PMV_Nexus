@@ -20,6 +20,7 @@ from typing import Optional
 from loguru import logger
 
 from ..i18n import L
+from .. import activity
 from ..models import LibraryItem
 
 SWAPS_KEY = "dup_swaps"   # app_state: {brought-back id: id to merge into it once it's downloaded}
@@ -138,7 +139,9 @@ class DupManagerMixin:
             if not kept or kept.status != "done":
                 logger.info("Duplicates: swap for [{}] done -- [{}] isn't in the library any more", video_id, kept_id)
                 return
-            result = await self.merge_items(video_id, [kept_id])
+            async with activity.track("dup_swap", L("Duplicates: finishing a swap"), source="auto",
+                                      item=activity.item_ref(new)):   # 3.15.1: on Tasks
+                result = await self.merge_items(video_id, [kept_id])
             logger.info("Duplicates: swapped -- [{}] kept, [{}] merged into it ({})", video_id, kept_id, result)
         except Exception as exc:  # noqa: BLE001
             logger.opt(exception=exc).warning("Duplicates: the swap for [{}] couldn't be finished: {}", video_id, exc)

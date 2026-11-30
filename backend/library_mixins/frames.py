@@ -222,7 +222,8 @@ class FramesMixin:
             return out
 
         async def run() -> None:
-            ids = await asyncio.to_thread(find)
+            async with activity.track("frames_check", L("Looking for placeholder video frames"), source="auto"):   # 3.15.1: on Tasks
+                ids = await asyncio.to_thread(find)
             for video_id in ids:
                 self.redo_frames(video_id)
             if ids:

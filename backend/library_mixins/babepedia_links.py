@@ -14,7 +14,8 @@ What it gives, once read:
 
 Reading: right after linking (in the background), then with the daily performer job and at
 start -- a new link, a page read more than REREAD_DAYS ago, or one that failed / asked for a
-browser check more than RETRY_HOURS ago; at most PER_RUN pages a run.
+browser check more than RETRY_HOURS ago; at most PER_RUN pages a run. 3.15.1: both are on Tasks
+("Reading the Babepedia page of …" / "Reading Babepedia pages", stoppable).
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from loguru import logger
 
 from ..i18n import L
 from ..spellings import fold
-from .. import babepedia
+from .. import activity, babepedia
 from .performers import PerformerError, _safe_photo_name
 
 REREAD_DAYS = 30
@@ -41,6 +42,7 @@ def bp_prefix(key: str) -> str:
 
 class BabepediaMixin:
     _bp_tasks: set = set()
+    _bp_by_pid: dict = {}
 
     # ---------------------------------------------------------------- state (performers._perf_load)
     def _load_babepedia(self, names: dict, by_id: dict) -> None:
@@ -62,17 +64,21 @@ class BabepediaMixin:
             photos[pid] = [str(folder / n) for n in (r["data"].get("photos") or []) if _safe_photo_name(n) and (folder / n).is_file()]
         self._perf_bp = rows
         self._perf_bp_photos = photos
+        by_pid: dict = {}                  # 3.15.1: profile id -> (name key, row), the first name's (_bp_of)
+        for key, r in sorted(rows.items()):
+            nrow = names.get(key)
+            pid = nrow.get("performer_id") if nrow and nrow.get("status") == "linked" else None
+            if pid in by_id and pid not in by_pid:
+                by_pid[pid] = (key, r)
+        self._bp_by_pid = by_pid
 
     def _bp_of(self, owner: str) -> Optional[tuple[str, dict]]:
         """(name key, row) of the Babepedia link of a profile (any of its names) or of a local id."""
         if owner in self._perf_by_id:
-            keys = sorted(k for k, r in self._perf_names.items() if r.get("performer_id") == owner and r.get("status") == "linked")
-        else:
-            named = self._local_name(owner)
-            keys = [named[0]] if named else []
-        for k in keys:
-            if k in self._perf_bp:
-                return k, self._perf_bp[k]
+            return self._bp_by_pid.get(owner)
+        named = self._local_name(owner)
+        if named and named[0] in self._perf_bp:
+            return named[0], self._perf_bp[named[0]]
         return None
 
     @staticmethod
@@ -143,7 +149,7 @@ class BabepediaMixin:
         self._perf_load(force=True)
         logger.info("Performer '{}' linked to Babepedia {} by {}", name, slug, user)
         if read:
-            task = asyncio.get_running_loop().create_task(self.read_babepedia(key))
+            task = asyncio.get_running_loop().create_task(self._read_one_tracked(key, name))
             self._bp_tasks.add(task)
             task.add_done_callback(self._bp_tasks.discard)
         return {"ok": True, "url": babepedia.page_url(slug), "slug": slug}
@@ -171,6 +177,15 @@ class BabepediaMixin:
         return {"ok": True}
 
     # ---------------------------------------------------------------- reading
+    async def _read_one_tracked(self, key: str, name: str) -> None:
+        """After linking by hand: the page read in the background, shown on Tasks."""
+        async with activity.track("babepedia", L("Reading the Babepedia page of {name}", name=name), source="manual",
+                                  stage=L("Reading the page and its galleries")) as act:
+            status = await self.read_babepedia(key)
+            if act.kind == "babepedia":
+                act.summary = {"ok": L("Read"), "challenged": L("Babepedia didn't answer (it asked for a browser check)"),
+                               "gone": L("Not linked any more")}.get(status) or ((self._perf_bp.get(key) or {}).get("note") or L("Not read"))
+
     async def read_babepedia(self, key: str) -> str:
         """Reads one linked page (and its galleries), then fills the photos. -> its status."""
         self._perf_load()
@@ -219,14 +234,35 @@ class BabepediaMixin:
                 due.append(k)
         return due[:PER_RUN]
 
-    async def babepedia_all(self) -> int:
-        """Daily job / start: the pages due (see above). -> how many were read."""
+    async def babepedia_all(self, source: str = "auto") -> int:
+        """Daily job / start: the pages due (see above), on Tasks ("Reading Babepedia pages",
+        stoppable). -> how many were read."""
         self._perf_load()
-        n = 0
-        for key in self._bp_due():
-            if self._shutting_down:
-                break
-            if await self.read_babepedia(key) == "challenged":
-                break                      # it asks for a browser check: the rest wait too
-            n += 1
-        return n
+        due = self._bp_due()
+        if not due:
+            return 0
+        st = {"done": 0, "read": 0, "stop": False, "name": "", "challenged": False}
+
+        def stop(by=None) -> None:
+            st["stop"] = True
+
+        async with activity.track("babepedia", L("Reading Babepedia pages"), source=source, stop=stop,
+                                  progress=lambda: {"stage": L("Reading Babepedia pages"), "done": st["done"], "total": len(due),
+                                                    "detail": st["name"]}) as act:
+            for key in due:
+                if st["stop"] or self._shutting_down:
+                    break
+                st["name"] = (self._perf_bp.get(key) or {}).get("slug", key).replace("_", " ")
+                status = await self.read_babepedia(key)
+                st["done"] += 1
+                st["read"] += status == "ok"
+                if status == "challenged":
+                    st["challenged"] = True
+                    break                  # it asks for a browser check: the rest wait too
+            if act.kind == "babepedia":
+                failed = st["done"] - st["read"] - st["challenged"]
+                act.summary = L("{n} pages read", n=st["read"]) + (
+                    " -- " + L("{n} couldn't be read (the performer's page says why)", n=failed) if failed else "") + (
+                    " -- " + L("Babepedia didn't answer (it asked for a browser check); the rest are tried again later")
+                    if st["challenged"] else "")
+        return st["read"]

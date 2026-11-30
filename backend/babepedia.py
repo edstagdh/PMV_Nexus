@@ -43,7 +43,7 @@ MAX_GALLERIES = 6
 MAX_PER_GALLERY = 40
 MAX_REDIRECTS = 2
 ROBOTS_DAYS = 1
-PAGE = re.compile(r"^https?://(?:www\.)?babepedia\.com/babe/([^/?#\s]{1,120})/?(?:[?#].*)?$", re.I)
+PAGE = re.compile(r"^(?:https?://)?(?:(?:www|m)\.)?babepedia\.com/babe/([^/?#]{1,120}?)/?(?:[?#].*)?$", re.I)
 PICTURE_PATH = re.compile(r"^/(?:pics|user-uploads|galleries)/[^?#]+\.(?:jpe?g|png|webp)$", re.I)
 GALLERY_PATH = re.compile(r"^/gallery/([^/?#]{1,120})/(\d{1,12})/?$")
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
@@ -70,7 +70,7 @@ def slug_of(url: str) -> Optional[str]:
     m = PAGE.match((url or "").strip())
     if not m:
         return None
-    slug = unquote(m.group(1)).replace(" ", "_")
+    slug = re.sub(r"\s+", "_", unquote(m.group(1)).strip())   # 3.15.1: also "Name Surname" with plain spaces
     return slug if re.fullmatch(r"[^/\\<>\"\x00-\x1f]{1,120}", slug) else None
 
 

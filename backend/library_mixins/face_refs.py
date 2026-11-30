@@ -134,7 +134,8 @@ class FaceRefsMixin:
 
     async def learn_faces_from_sites(self, *, title: Optional[str] = None) -> int:
         """Reads the site photos of every performer in the library that has some to read.
-        -> faces learnt. With a title: shown on Tasks (stoppable; what's read is kept)."""
+        -> faces learnt. Shown on Tasks (3.15.1: always; inside the daily job, as its step),
+        stoppable; what's read is kept."""
         cfg = self.settings.faces
         if not (cfg.site_refs and self.faces_ready()):
             return 0
@@ -182,15 +183,13 @@ class FaceRefsMixin:
         def stop(by=None) -> None:
             st["stop"] = True
 
-        if title:
-            async with activity.track("face_refs", title, stop=stop,
-                                      progress=lambda: {"stage": L("Reading photos"), "done": st["done"], "total": len(todo),
-                                                        "detail": st["name"]}) as act:
-                await run()
+        async with activity.track("face_refs", title or L("Learning faces from the sites' photos"), stop=stop, source="auto",
+                                  progress=lambda: {"stage": L("Reading photos"), "done": st["done"], "total": len(todo),
+                                                    "detail": st["name"]}) as act:
+            await run()
+            if act.kind == "face_refs":   # not inside the daily job's own entry
                 act.summary = L("{n} performers: {photos} photos read, {learnt} faces learnt", n=st["done"],
                                 photos=st["photos"], learnt=st["learnt"])
-        else:
-            await run()
         if st["learnt"]:
             logger.info("Faces: {} more faces learnt from {} site photos of {} performers", st["learnt"], st["photos"], st["done"])
             self.request_face_scan("auto", [], rematch=True)   # the videos read so far compared again with them (no video read)

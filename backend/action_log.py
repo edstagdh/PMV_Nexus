@@ -146,6 +146,7 @@ _LABELS = {
     "performers_babepedia_read": "Read a performer's Babepedia page again",
     "performers_choose_photos": "Choose a performer's photos",
     "performers_auto_photos": "Performer's photos back to automatic",
+    "performers_link_sites": "Check the sites' links of every performer",   # 3.15.1
     # playlists
     "create_playlist": "Create playlist",
     "update_playlist": "Change playlist",

@@ -163,7 +163,7 @@ const STATUS_TEXT = {
       </header>
 
       <PerformerDetailsForm v-if="editingDetails && local" :name="props.name" :details="local.details" @saved="editingDetails = false; load()" @cancel="editingDetails = false" />
-      <BabepediaPanel v-if="canManage && findingSb && prof.status !== 'unknown'" :name="props.name" :info="prof.babepedia" @changed="load" />
+      <BabepediaPanel v-if="canManage && findingSb && prof.status !== 'unknown'" :name="props.name" :info="prof.babepedia" :found="prof.babepedia_found || ''" @changed="load" />
       <StashBoxPanel v-if="canManage && findingSb" :name="props.name" :sites="prof.stashbox_sites || []"
                      :linked="sbLinked" :on-tpdb="!!p" @changed="load" />
       <PhotoChooser v-if="choosing && owner" :performer-id="owner.id" :name="prof.name" @close="choosing = false" @changed="load" />

@@ -561,7 +561,10 @@ How it works:
   the app follows those links: the FansDB / StashDB page is linked (when its API key is set), a name not on ThePornDB is
   linked to the ThePornDB profile the address leads to, and a Babepedia page is linked. Your decisions stay: a site you
   unlinked isn't linked again by itself (linking it by hand is), nor a name you left without a ThePornDB profile, nor
-  a profile you split a name off.
+  a profile you split a name off. It's **Linking the sites to each other** on Tasks (3.15.1: progress, Stop); it only
+  links — the new links' photos come with **Checking performer photos** right after. **Check the sites' links now**
+  (Management → Maintenance → Performers) runs it, the Babepedia pages due and the photo check on request. A Babepedia
+  page that the sites list but that isn't linked shows in the performer's Babepedia panel with **Link it**.
 - **Babepedia** (3.15.0; **FansDB / StashDB / Babepedia** button on a performer's page): Babepedia has no API, so for a
   performer linked to their Babepedia page (pasted there, or linked by itself as above) the app reads **that public
   page and its galleries** — nothing else, without signing in, one page every few seconds, obeying its robots.txt.
@@ -570,7 +573,8 @@ How it works:
   Babepedia asks for a browser check, the app doesn't try to get past it: the panel (and a **!** on the Babepedia
   button) says "Babepedia didn't answer (it asked for a browser check)", and it's tried again a day later. **Read
   again** reads it now; **Unlink** removes the link and the photos it added to a ThePornDB profile. Pages are read
-  again every 30 days.
+  again every 30 days. Reading shows on Tasks (**Reading Babepedia pages**, or **Reading the Babepedia page of …** right after
+  you link one).
 - **Waiting for ThePornDB** (3.9.0, Server Settings → Performers): how long to wait for an answer (**Wait for
   ThePornDB**, 60 s by default, 10–600) and how many more tries after no answer (**Tries after no answer**, 2 by
   default, 0–5). Raise them if ThePornDB is slow for you; each try that gets no answer is logged.
