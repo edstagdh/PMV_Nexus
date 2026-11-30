@@ -4,6 +4,26 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.14.1] - 2026-11-30
+
+### Added
+- **Find faces** in a video's menu (people who manage performers, with Faces on): reads that video again and compares
+  it now, or right after a Finding faces that's running. **Faces found** under the video shows it working, then when
+  it was read, how many faces it has and who may be in it (or that nobody is left to suggest).
+
+### Fixed
+- **Find faces stopped with "too many values to unpack"** when a performer whose photos were read before got new or
+  changed photos (since 3.12.0; 3.14.0's photo check changes many). The new photos are read and the scan carries on.
+- **The photo slideshow went back to the first photo** whenever any performer changed (the page reloads the profile:
+  the 3.14.0 photo check and Faces do that often). It now stays on the photo you're on, and once you move by hand it
+  stops changing by itself until you leave the page.
+- **The same performer photo twice, one cropped in a bit:** 3.14.0 only caught the same photo at another size or
+  quality. A crop, zoom or shift of a photo already shown is now left out too (OpenCV feature points that map one onto
+  the other, then the pixels where they overlap compared part by part, so another photo of the same shoot isn't). The
+  next start checks every performer's site photos once more (**Checking performer photos** on Tasks; faces aren't
+  counted again) and removes the crops, filling the gaps from the sites' other photos.
+- **A Finding faces asked for right after another one started was lost** (since 3.12.0): it now runs after it.
+
 ## [3.14.0] - 2026-11-29
 
 ### Added

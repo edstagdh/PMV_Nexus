@@ -2,9 +2,10 @@
 
 A profile shows up to MAX_PHOTOS (10) site photos: ThePornDB's first, then FansDB's, then
 StashDB's, as many as there's room for. Only portrait photos are kept (the photo frame is 2:3,
-a landscape or square one would sit in it with bands), and a photo that looks like one already
-shown -- from any site, or one of your own -- is left out (64-bit difference hash, at most
-SAME_BITS of 64 different, i.e. about 90 % alike or more).
+a landscape or square one would sit in it with bands), and a photo that is one already shown --
+from any site, or one of your own -- is left out (same_picture): the same at another size or
+quality (64-bit difference hash, at most SAME_BITS of 64 different), or (3.14.1) cropped / zoomed
+(OpenCV feature points that map one onto the other, and the pixels where they overlap alike).
 
 What was decided about each site photo is kept, so it isn't downloaded again:
 - ThePornDB: performers.photo_info = {"rule", "tried": {url: kept | wide | same}, "src": {file name: url}};
@@ -46,7 +47,7 @@ from ..i18n import L
 from .. import activity, stashbox, tpdb
 from .performers import MAX_PHOTOS, _hamming, _safe_photo_name
 
-RULE = 2            # photo_info["rule"]: checked by the 3.14.0 rules (portrait, not a duplicate)
+RULE = 3            # photo_info["rule"]: 2 = the 3.14.0 rules (faces counted); 3 = 3.14.1, crops of a photo too
 PORTRAIT = 1.1      # height / width at least this: a portrait photo
 SAME_BITS = 6       # of 64: this close or closer = the same picture (about 90 % alike)
 MAX_CANDIDATES = 30  # ThePornDB photos looked at per profile (main image + posters)
@@ -82,8 +83,100 @@ def portrait(lk) -> bool:
     return bool(lk) and lk[1] >= lk[0] * PORTRAIT
 
 
-def same_as(h: int, seen: list[int]) -> bool:
-    return any(_hamming(h, o) <= SAME_BITS for o in seen)
+class Pic:
+    """A photo already shown (or one being judged): its hash, and for the crop check its feature
+    points, worked out the first time they're needed."""
+    __slots__ = ("hash", "data", "_feat")
+
+    def __init__(self, h: int, data: bytes):
+        self.hash, self.data, self._feat = h, data, None
+
+    def feat(self):
+        """BLOCKING. (grey picture, keypoints, descriptors) at most 480 px, or False."""
+        if self._feat is None:
+            self._feat = _features(self.data) or False
+        return self._feat
+
+
+def _features(data: bytes):
+    import cv2
+    import numpy as np
+    img = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+    if img is None:
+        return None
+    k = 480 / max(img.shape)
+    if k < 1:
+        img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    kp, des = cv2.ORB_create(nfeatures=1000).detectAndCompute(img, None)
+    if des is None or len(kp) < 20:
+        return None
+    return img, kp, des
+
+
+CROP_POINTS = 20     # feature points that must agree on one mapping
+CROP_ALIKE = 0.8     # each part of the overlap at least this alike (correlation of the pixels)
+
+
+def same_picture(a: Pic, b: Pic) -> bool:
+    """BLOCKING. The same photo: at another size / quality (the hashes), or cropped / zoomed /
+    shifted -- many feature points of one land on the other by one move + zoom (RANSAC; no
+    mirroring, squashing or turning), they overlap on a good part of the smaller one, and the
+    pixels there are alike part by part (another photo of the same shoot, the person moved, isn't)."""
+    import cv2
+    import numpy as np
+    if _hamming(a.hash, b.hash) <= SAME_BITS:
+        return True
+    fa, fb = a.feat(), b.feat()
+    if not fa or not fb:
+        return False
+    (ia, ka, da), (ib, kb, db) = fa, fb
+    pairs = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(da, db, k=2)
+    good = [x[0] for x in pairs if x and (len(x) < 2 or x[0].distance < 0.75 * x[1].distance)]
+    if len(good) < CROP_POINTS:
+        return False
+    src = np.float32([ka[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
+    dst = np.float32([kb[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
+    # a crop / zoom is a plain move + zoom (no mirroring, squashing or tilting): fit just that
+    m2, mask = cv2.estimateAffinePartial2D(src, dst, method=cv2.RANSAC, ransacReprojThreshold=4.0)
+    if m2 is None or int(mask.sum()) < CROP_POINTS:
+        return False
+    zoom = float(np.hypot(m2[0, 0], m2[1, 0]))
+    turn = abs(float(np.degrees(np.arctan2(m2[1, 0], m2[0, 0]))))
+    if not (0.3 < zoom < 3.5) or turn > 3:
+        return False
+    if zoom < 1:                           # compare by enlarging, never shrinking (thin lines blur away)
+        ia, ib, m2 = ib, ia, cv2.invertAffineTransform(m2)
+        zoom = 1 / zoom
+    size = (ib.shape[1], ib.shape[0])
+    warped = cv2.GaussianBlur(cv2.warpAffine(ia, m2, size), (0, 0), 1.5)
+    inside = cv2.warpAffine(np.full(ia.shape, 255, np.uint8), m2, size)
+    inside = cv2.erode(inside, np.ones((5, 5), np.uint8)) > 0
+    if inside.sum() < 0.5 * min(ia.size * zoom * zoom, ib.size):
+        return False
+    ib = cv2.GaussianBlur(ib, (0, 0), 1.5)
+    # alike everywhere, not just mostly: the overlap in a 4 x 4 grid, nearly every part with
+    # something in it alike (a photo of the same shoot where the person moved differs in some)
+    ys, xs = np.nonzero(inside)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    parts = alike = 0
+    for gy in range(4):
+        for gx in range(4):
+            sl = (slice(y0 + (y1 - y0) * gy // 4, y0 + (y1 - y0) * (gy + 1) // 4),
+                  slice(x0 + (x1 - x0) * gx // 4, x0 + (x1 - x0) * (gx + 1) // 4))
+            m = inside[sl]
+            if m.mean() < 0.6:
+                continue
+            x, y = warped[sl][m].astype(np.float32), ib[sl][m].astype(np.float32)
+            if x.std() < 3 or y.std() < 3:
+                continue                   # a plain part (sky, a wall): says nothing
+            parts += 1
+            alike += float(np.corrcoef(x, y)[0, 1]) >= CROP_ALIKE
+    return parts >= 4 and alike >= parts * 0.9
+
+
+def same_as(pic: Pic, seen: list) -> bool:
+    """BLOCKING. Is it one of the photos already shown?"""
+    return any(same_picture(pic, o) for o in seen)
 
 
 def count_faces(data: bytes, min_px: int, min_quality: float) -> Optional[int]:
@@ -150,21 +243,22 @@ class PerformerPhotosMixin:
             logger.debug("Faces in a performer photo not counted: {}", exc)
             return None
 
-    async def _judge(self, data: bytes, seen: list[int], checked: bool = False) -> tuple[Optional[str], Optional[tuple]]:
-        """-> (verdict, look): "kept", "wide" (not portrait), "same" (like one shown), "faces"
-        (two or more), None (not a picture). `checked`: its faces were counted before."""
+    async def _judge(self, data: bytes, seen: list, checked: bool = False) -> tuple[Optional[str], Optional[tuple], Optional[Pic]]:
+        """-> (verdict, look, Pic): "kept", "wide" (not portrait), "same" (one shown, maybe
+        cropped), "faces" (two or more), None (not a picture). `checked`: its faces were counted before."""
         lk = await asyncio.to_thread(look, data)
         if not lk:
-            return None, None
+            return None, None, None
+        pic = Pic(lk[2], data)
         if not portrait(lk):
-            return "wide", lk
-        if same_as(lk[2], seen):
-            return "same", lk
+            return "wide", lk, pic
+        if await asyncio.to_thread(same_as, pic, seen):
+            return "same", lk, pic
         if not checked:
             n = await self._faces_in(data)
             if n is not None and n >= 2:
-                return "faces", lk
-        return "kept", lk
+                return "faces", lk, pic
+        return "kept", lk, pic
 
     # ---------------------------------------------------------------- where each photo comes from
     @staticmethod
@@ -205,15 +299,19 @@ class PerformerPhotosMixin:
         return [own(c) for c in custom if c["main"]] + [own(c) for c in custom if not c["main"]]
 
     # ---------------------------------------------------------------- filling a profile
-    def _own_hashes(self, owner: str, site_too: bool = False) -> list[int]:
-        """Hashes of the photos added by hand (a site photo like one of them isn't shown)."""
+    def _own_pics(self, owner: str, site_too: bool = False) -> list:
+        """BLOCKING. The photos added by hand (a site photo that is one of them isn't shown)."""
         out = []
         for c in self._perf_custom.get(owner, []):
             if not site_too and (c.get("created_by") or "") in SITE_LABELS:
                 continue
-            lk = look_file(c["path"])
+            try:
+                data = Path(c["path"]).read_bytes()
+            except OSError:
+                continue
+            lk = look(data)
             if lk:
-                out.append(lk[2])
+                out.append(Pic(lk[2], data))
         return out
 
     def _ours(self, profile_id: str, f: Path) -> bool:
@@ -223,7 +321,7 @@ class PerformerPhotosMixin:
         except OSError:
             return False
 
-    async def _fill_tpdb_photos(self, p: dict, seen: list[int]) -> dict:
+    async def _fill_tpdb_photos(self, p: dict, seen: list) -> dict:
         """The profile's ThePornDB photos by the rules above. -> {"kept", "removed", "added"}."""
         pid, data = p["id"], p.get("data") or {}
         cands = self._tpdb_candidates(data)
@@ -251,7 +349,7 @@ class PerformerPhotosMixin:
                 raw = await asyncio.to_thread(f.read_bytes)
             except OSError:
                 continue
-            verdict, lk = await self._judge(raw, seen, checked=info.get("rule") == RULE and tried.get(url) == "kept")
+            verdict, lk, pic = await self._judge(raw, seen, checked=(info.get("rule") or 0) >= 2 and tried.get(url) == "kept")
             if verdict in ("wide", "same", "faces"):
                 tried[url] = verdict
                 gone.append(f)
@@ -259,7 +357,7 @@ class PerformerPhotosMixin:
             kept.append((f, url))
             tried[url] = "kept"
             if lk:
-                seen.append(lk[2])
+                seen.append(pic)
         used = {u for _f, u in kept}
         for url in cands:
             if len(kept) >= MAX_PHOTOS or self._shutting_down:
@@ -271,9 +369,9 @@ class PerformerPhotosMixin:
                 tried[url] = failed()   # tried again in a week
                 continue
             try:
-                verdict, lk = await self._judge(await asyncio.to_thread(saved.read_bytes), seen)
+                verdict, lk, pic = await self._judge(await asyncio.to_thread(saved.read_bytes), seen)
             except OSError:
-                verdict, lk = None, None
+                verdict, lk, pic = None, None, None
             if verdict != "kept":
                 saved.unlink(missing_ok=True)
                 tried[url] = verdict or failed()
@@ -281,7 +379,7 @@ class PerformerPhotosMixin:
             kept.append((saved, url))
             used.add(url)
             tried[url] = "kept"
-            seen.append(lk[2])
+            seen.append(pic)
             st["added"] += 1
         order = {u: i for i, u in enumerate(cands)}
         kept.sort(key=lambda fu: order.get(fu[1], len(order)))
@@ -302,7 +400,7 @@ class PerformerPhotosMixin:
         st["kept"] = len(photos)
         return st
 
-    async def _fill_link_photos(self, key: str, box: str, room: int, seen: list[int], label: str) -> dict:
+    async def _fill_link_photos(self, key: str, box: str, room: int, seen: list, label: str) -> dict:
         """One FansDB / StashDB link of a profile: its photos after ThePornDB's, `room` at most."""
         from .. import images, safe_fetch
         row = self._perf_sb.get((key, box))
@@ -332,7 +430,7 @@ class PerformerPhotosMixin:
                 raw = await asyncio.to_thread((folder / name).read_bytes)
             except OSError:
                 continue
-            verdict, lk = await self._judge(raw, seen, checked=data.get("rule") == RULE and tried.get(url) == "kept")
+            verdict, lk, pic = await self._judge(raw, seen, checked=(data.get("rule") or 0) >= 2 and tried.get(url) == "kept")
             if verdict in ("wide", "same", "faces"):
                 tried[url] = verdict
                 gone.append(name)
@@ -341,7 +439,7 @@ class PerformerPhotosMixin:
             src[name] = url
             tried[url] = "kept"
             if lk:
-                seen.append(lk[2])
+                seen.append(pic)
         used = {src[n] for n in names}
         for url in urls:
             if len(names) >= room or self._shutting_down:
@@ -354,7 +452,7 @@ class PerformerPhotosMixin:
                 logger.warning("{} photo not saved: {}", label, exc)
                 tried[url] = failed()
                 continue
-            verdict, lk = await self._judge(webp, seen)
+            verdict, lk, pic = await self._judge(webp, seen)
             if verdict is None:
                 tried[url] = failed()
                 continue
@@ -370,7 +468,7 @@ class PerformerPhotosMixin:
             used.add(url)
             src[name] = url
             tried[url] = "kept"
-            seen.append(lk[2])
+            seen.append(pic)
             st["added"] += 1
         self._remove_sb_photo_files([n for n in gone if n not in names])
         st["removed"] = len([n for n in gone if n not in names])
@@ -405,7 +503,7 @@ class PerformerPhotosMixin:
             p = self._perf_by_id.get(profile_id)
             if not p:
                 return {"kept": 0, "removed": 0, "added": 0}
-            seen = await asyncio.to_thread(self._own_hashes, profile_id, True)
+            seen = await asyncio.to_thread(self._own_pics, profile_id, True)
             st = await self._fill_tpdb_photos(p, seen)
             room = MAX_PHOTOS - st["kept"]
             for key, box in self._profile_links(profile_id):
@@ -424,24 +522,24 @@ class PerformerPhotosMixin:
         async with self._photo_lock():
             self._perf_load()
             owner = self._local_id(key)
-            seen = await asyncio.to_thread(self._own_hashes, owner)
+            seen = await asyncio.to_thread(self._own_pics, owner)
             site = [c for c in self._perf_custom.get(owner, []) if (c.get("created_by") or "") in SITE_LABELS]
             kept = 0
             boxes = [b for b in ("fansdb", "stashdb") if (key, b) in self._perf_sb]
-            checked = bool(boxes) and all(((self._perf_sb[(key, b)].get("data") or {}).get("rule")) == RULE for b in boxes)
+            checked = bool(boxes) and all((((self._perf_sb[(key, b)].get("data") or {}).get("rule")) or 0) >= 2 for b in boxes)
             for c in site:
                 try:
                     raw = await asyncio.to_thread(Path(c["path"]).read_bytes)
                 except OSError:
                     continue
-                verdict, lk = await self._judge(raw, seen, checked=checked)
+                verdict, lk, pic = await self._judge(raw, seen, checked=checked)
                 if kept >= MAX_PHOTOS or verdict in ("wide", "same", "faces"):
                     self.remove_custom_photo(owner, c["id"])
                     st["removed"] += 1
                     continue
                 kept += 1
                 if lk:
-                    seen.append(lk[2])
+                    seen.append(pic)
             for box in ("fansdb", "stashdb"):
                 row = self._perf_sb.get((key, box))
                 if not row:
@@ -460,7 +558,7 @@ class PerformerPhotosMixin:
                         logger.warning("{} photo not saved: {}", label, exc)
                         tried[url] = failed()
                         continue
-                    verdict, lk = await self._judge(raw, seen)
+                    verdict, lk, pic = await self._judge(raw, seen)
                     if verdict is None:
                         tried[url] = failed()
                         continue
@@ -474,7 +572,7 @@ class PerformerPhotosMixin:
                         tried[url] = failed()
                         continue
                     tried[url] = "kept"
-                    seen.append(lk[2])
+                    seen.append(pic)
                     kept += 1
                     st["added"] += 1
                 new = {**data, "rule": RULE, "tried": tried}
@@ -557,7 +655,7 @@ class PerformerPhotosMixin:
         return st["changed"]
 
     async def check_performer_photos_at_start(self) -> None:
-        """The first start of 3.14.0 (and after a stop halfway): every profile by the new rules."""
+        """The first start of 3.14.0 / 3.14.1 (and after a stop halfway): every profile by the new rules."""
         await asyncio.sleep(30)    # after the app has settled
         try:
             await self.fill_all_performer_photos(title=L("Checking performer photos"))

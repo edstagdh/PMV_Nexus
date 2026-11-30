@@ -45,6 +45,7 @@ class FacesMixin:
     _face_again: Optional[dict] = None
     _face_last: dict = {}
     _face_state: dict = {}
+    _face_wanted: set = set()   # 3.14.1: videos someone asked for on their page, until their scan ends
 
     # ------------------------------------------------------------ who's who
     def _face_person_of_key(self, key: str) -> str:
@@ -122,6 +123,20 @@ class FacesMixin:
         self._face_task = asyncio.create_task(self._face_worker(source, video_ids, again, rematch))
         return True
 
+    def find_faces_in_video(self, video_id: str) -> dict:
+        """3.14.1, the video page's "Find faces": read this video again and compare it -- now, or
+        right after the scan that's running. -> {"started": bool}. KeyError: no such video;
+        ValueError: it isn't downloaded."""
+        item = self._items.get(video_id)
+        if not item:
+            raise KeyError(video_id)
+        if item.status != "done":
+            raise ValueError(L("The video isn't downloaded yet"))
+        self._face_wanted = set(self._face_wanted) | {video_id}
+        started = self.request_face_scan("manual", [video_id], again=True)
+        self.db._note_change(["faces", video_id])
+        return {"started": started}
+
     def request_face_scan_auto(self) -> None:
         """After seekbar previews / frames were made (their workers call this)."""
         if self.settings.faces.scan_new:
@@ -132,11 +147,12 @@ class FacesMixin:
 
     async def _face_worker(self, source: str, video_ids, again: bool, rematch: bool) -> None:
         while True:
-            self._face_again = None
             await self._face_run(source, video_ids, again, rematch)
-            nxt = self._face_again
+            # 3.14.1: what was asked for while it ran is taken here (it used to be cleared when the
+            # worker began, so a request right after a scan was started was lost)
+            nxt, self._face_again = self._face_again, None
             if not nxt or self._face_stop or not self.faces_ready():
-                self._face_again = None
+                self._face_wanted = self._face_wanted - set((nxt or {}).get("ids") or ())
                 return
             source, again, rematch = nxt["source"], nxt["again"], nxt["rematch"]
             video_ids = None if nxt["all"] else sorted(nxt["ids"])
@@ -146,6 +162,7 @@ class FacesMixin:
         priority = AUTO if source == "auto" else JOB
         state = self._face_state = {"stage": L("Reading performer photos"), "done": 0, "total": 0, "current": None}
         self._face_stop = False
+        asked = set(video_ids or []) & self._face_wanted   # 3.14.1: asked for on their page (find_faces_in_video)
         stats = {"photos": 0, "videos": 0, "faces": 0, "suggested": 0, "approved": 0, "removed": 0}
 
         def progress() -> dict:
@@ -179,7 +196,8 @@ class FacesMixin:
                 state["detail"] = people[pid]["name"]
                 async with resources.use({"cpu"}, L("Faces: photos of {name}", name=people[pid]["name"]), priority, ref):
                     got = await faces.run(self._face_read_photos, pid, photos, cfg)
-                refs[pid] = [e for e in refs.get(pid, []) if e[0] not in {p for p, _m in photos}] + got
+                read = {name for name, _path, _mtime in photos}   # 3.14.1: (name, path, mtime) -- was unpacked as 2
+                refs[pid] = [e for e in refs.get(pid, []) if e[0] not in read] + got
                 stats["photos"] += len(photos)
                 refs_changed = True
                 state["done"] += 1
@@ -247,6 +265,9 @@ class FacesMixin:
                 raise
         finally:
             self._face_state = {}
+            if asked:   # their pages show the result now
+                self._face_wanted = self._face_wanted - asked
+                self.db._note_change(["faces", *asked])
 
     async def _face_tally(self, stats: dict, result: dict, who) -> None:
         stats["suggested"] += result["suggested"]
@@ -694,6 +715,10 @@ class FacesMixin:
         rows = self.db.face_match_rows(video_id=video_id)
         info = self.derived.face_detections_info([r["detection_id"] for r in rows if r.get("detection_id")]) if manage else {}
         out = {"suggested": [], "added": []}
+        if manage:   # 3.14.1: for "Find faces" on the video page
+            out["finding"] = video_id in self._face_wanted
+            out["read"] = self.derived.face_scan_of(video_id)
+            out["ready"] = self.faces_ready()
         on_video = self._face_on_video(item)
         for r in rows:
             cid = who.canonical(r["performer_id"])

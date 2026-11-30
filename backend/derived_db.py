@@ -150,6 +150,11 @@ class DerivedDB:
         self._conn.executemany("DELETE FROM face_refs WHERE performer_id = ? AND photo = ?", list(keys))
         self._conn.commit()
 
+    def face_scan_of(self, video_id: str) -> Optional[dict]:
+        """3.14.1: when a video was read and how many faces were kept, or None (not read)."""
+        r = self._conn.execute("SELECT scanned_at, faces FROM face_scans WHERE video_id = ?", (video_id,)).fetchone()
+        return {"at": r[0], "faces": r[1]} if r else None
+
     def face_scan_marks(self) -> dict[str, tuple[int, str]]:
         return {r["video_id"]: (r["version"], r["signature"])
                 for r in self._conn.execute("SELECT video_id, version, signature FROM face_scans")}

@@ -529,6 +529,7 @@ How it works:
   and run again later — finished ones stay converted). Its result says how much space it freed.
 - **Photos** on the profile change by themselves every few seconds; to look through them yourself use the
   arrows on the sides, drag or swipe sideways, the dots, or ←/→ after clicking the photo. "2 / 5" shows where you are.
+  Once you've moved by hand, they stop changing by themselves until you leave the page (3.14.1).
 - **Performers page** (sidebar → Performers): everyone in your videos, one card per person (names linked to the same
   ThePornDB profile together). Performers matched to ThePornDB always come first, then the others under "Not on
   ThePornDB" with a grey placeholder (a neutral one until a gender is set; on their page **Gender: Female / Male / Trans** sets it,
@@ -626,13 +627,15 @@ How it works:
   and StashDB (**FansDB / StashDB** on the profile).
   - **Photos:** ThePornDB's first, then FansDB's, then StashDB's, until there are 10 (ThePornDB's are looked for
     among its main image and up to 30 posters). Only **portrait** photos are kept (the frame is 2:3: a landscape or
-    square one would sit in it with bands). A photo that looks like one already shown — from any site, or one of your
-    own — is left out (a picture hash: about 90 % alike or more; the same photo at another size or quality counts as
-    the same; a different crop of it may not). When the face models are there (Management → Faces), a photo with
+    square one would sit in it with bands). A photo that is one already shown — from any site, or one of your own — is
+    left out: the same photo at another size or quality, and (3.14.1) the same photo cropped, zoomed in or shifted
+    (found by matching points between the two and comparing the pixels where they overlap; another photo from the same
+    shoot, where the person moved, isn't the same). When the face models are there (Management → Faces), a photo with
     two or more faces of about the same size is left out too, so a performer's faces for Faces are theirs; a photo
     where no face is found is kept. What was decided about each photo is remembered, so it isn't downloaded again (a
     download that failed is tried again after a week). **Unlink** removes the photos that link saved, nothing else.
-  - **The first start of 3.14.0** checks every performer's site photos once (**Checking performer photos** on
+  - **The first start of 3.14.0** (and again of 3.14.1, for crops; faces aren't counted again) checks every
+    performer's site photos once (**Checking performer photos** on
     Tasks, can be stopped; it carries on at the next start): landscape and square photos, duplicates and photos with
     two faces are removed, and the gaps are filled from the sites' other photos. Photos you added yourself are never
     removed by this. Later, **Match & refresh performers** fills gaps (e.g. after a site link).
@@ -889,6 +892,10 @@ permission).
 - On a video's page, people with the Performers permission see the waiting matches for it in **Faces found**, with
   Approve / Not them and a time to jump to. On a performer's page they see how many more videos may have their face,
   with a link to those on the Faces page.
+- **Find faces** (3.14.1, in a video's menu, for people with the Performers permission while Faces is on): reads that
+  video's pictures again and compares them now — or right after a Finding faces that's running. **Faces found** opens
+  under the video and shows "Finding faces in this video…", then when it was read, how many faces it has and who may
+  be in it (or that nobody is left to suggest).
 
 **How matches are made** (3.13.0): each face found in a video counts for **one** performer only — the one it looks
 most like, when that's at least the "suggest" score and a few points (the margin) closer than anyone else. A face

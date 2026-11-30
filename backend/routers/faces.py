@@ -12,6 +12,7 @@ Faces (3.12.0, library_mixins/faces.py) -- Management -> Faces needs performers.
   GET  /api/faces/crop/{detection_id}                the face found in the video (small JPEG)
   GET  /api/faces/picture/{detection_id}?kind=face|frame&size=   (3.13.0) bigger: the face, or the picture it's in
   GET  /api/library/{id}/faces                       (library.view) performers approvals added; waiting ones for managers
+  POST /api/library/{id}/faces/scan                  (3.14.1) "Find faces" in this video (performers.manage)
   GET  /api/performers/faces?name=                   (library.view) waiting suggestions with this performer (count)
   POST /api/settings/faces                           the faces: settings (settings.manage)
 
@@ -140,6 +141,18 @@ async def face_picture(detection_id: int, kind: Literal["face", "frame"] = "face
     if data is None:
         raise HTTPException(status_code=404, detail=L("Not found"))
     return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.post("/api/library/{video_id}/faces/scan")
+async def find_video_faces(video_id: str, user: AuthContext = Depends(_manage)):
+    """3.14.1: "Find faces" on the video page -- this video, now or right after the scan that's running."""
+    _check_ready()
+    try:
+        return library_manager.find_faces_in_video(video_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=L("Video not found")) from None
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
 
 
 @router.get("/api/library/{video_id}/faces")

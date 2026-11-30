@@ -131,6 +131,7 @@ _LABELS = {
     "scan_faces": "Find faces in videos",
     "stop_face_scan": "Stop finding faces",
     "decide_face_match": "Approve / reject / undo a face match",
+    "find_video_faces": "Find faces in a video",
     "approve_faces_above": "Approve face matches above a score",
     "decide_face_matches": "Approve / reject / undo face matches (a page)",
     "remove_faces_below": "Remove waiting face matches below a score",

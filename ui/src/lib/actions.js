@@ -74,6 +74,20 @@ export function itemActions(item, { context = "library" } = {}) {
     if (can("songs.manage")) {
       out.push({ key: "songs", label: t("Find songs"), icon: "music", run: () => openDialog("songs", item) });
     }
+    // 3.14.1: this video's faces read again and compared now (Management -> Faces on); the result
+    // shows under the video ("Faces found", FacesOnVideo)
+    if (can("performers.manage") && live.summary?.faces) {
+      out.push({ key: "faces", label: t("Find faces"), icon: "user",
+        title: t("Look for performers' faces in this video now"),
+        run: async () => {
+          try {
+            const r = await api(`/api/library/${id}/faces/scan`, { method: "POST" });
+            toast(r.started ? t("Finding faces in this video: the result shows under the video")
+              : t("Finding faces in this video right after the scan that's running"), { type: "success" });
+            window.dispatchEvent(new CustomEvent("pmv-faces-scan", { detail: item.id }));
+          } catch (err) { toast(err.message || t("That didn't work"), { type: "error" }); }
+        } });
+    }
     if (hasPermission("library.view")) {
       out.push({ key: "playlist", label: t("Add to playlist…"), icon: "playlist", run: () => openDialog("playlist", item) });
     }

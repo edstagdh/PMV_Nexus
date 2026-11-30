@@ -3,12 +3,14 @@
 // seconds (paused while the pointer is over it or the tab is hidden). Shows
 // each photo whole (portrait ThePornDB photos aren't cropped). With more than
 // one photo (2.17.2): arrows on the sides, drag / swipe sideways, the
-// keyboard's ←/→ when focused, and the dots jump to a photo. Moving by hand
-// restarts the timer, so the photo you picked stays a while.
+// keyboard's ←/→ when focused, and the dots jump to a photo.
 // 3.14.0: while dragging, the next (or previous) photo comes in beside it and
 // a swipe slides it in; bigger dots (always one row) and arrows; a small badge
 // says which site a photo came from (`sources`: tpdb | fansdb | stashdb | own),
 // with the site's own icon (GET /api/performers/site-icon/<site>) or its name.
+// 3.14.1: the page reloads the profile whenever any performer changes (the photo check, Faces):
+// the photo you're on stays (same address, else the same place) instead of going back to the
+// first; and once you move by hand, it stops moving on its own (until you leave the page).
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import Icon from "./Icon.vue";
 import PerformerPlaceholder from "./PerformerPlaceholder.vue";
@@ -22,6 +24,7 @@ const loaded = ref(new Set([0]));
 const box = ref(null);
 let timer = null;
 let paused = false;
+let byHand = false;   // moved by hand: no more moving on its own
 const count = computed(() => props.photos.length);
 const wrap = (n) => (n + count.value) % count.value;
 
@@ -33,11 +36,21 @@ function show(n) {
 }
 function start() {
   stop();
-  if (count.value > 1) timer = setInterval(() => { if (!paused && !document.hidden && !moving.value) show(index.value + 1); }, props.interval);
+  if (count.value > 1 && !byHand) timer = setInterval(() => { if (!paused && !document.hidden && !moving.value) show(index.value + 1); }, props.interval);
 }
 function stop() { clearInterval(timer); timer = null; }
-function go(step) { show(index.value + step); start(); }
-watch(() => props.photos, () => { index.value = 0; loaded.value = new Set([0, 1, Math.max(0, count.value - 1)]); start(); });
+function picked(n) { byHand = true; stop(); show(n); }
+function go(step) { picked(index.value + step); }
+// a new list (not just the same one again): stay on the photo shown if it's still there
+watch(() => props.photos.join("\n"), (now, before) => {
+  if (!count.value) { index.value = 0; return; }
+  const was = (before || "").split("\n")[index.value];
+  const at = was ? props.photos.indexOf(was) : -1;
+  const keep = at >= 0 ? at : Math.min(index.value, count.value - 1);
+  loaded.value = new Set();
+  show(keep);
+  start();
+});
 onMounted(() => { loaded.value = new Set([0, 1, Math.max(0, count.value - 1)]); start(); });
 onBeforeUnmount(() => { stop(); clearTimeout(settleTimer); });
 
@@ -79,10 +92,9 @@ function up(e) {
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => {
     still.value = true;           // the neighbour is where the photo was: swap them without a fade
-    if (step) show(index.value + step);
+    if (step) picked(index.value + step);
     offset.value = 0;
     sliding.value = false;
-    start();
     requestAnimationFrame(() => requestAnimationFrame(() => { still.value = false; }));
   }, SLIDE_MS);
 }
@@ -125,7 +137,7 @@ const source = computed(() => props.sources[index.value] || null);
         <span class="count" aria-hidden="true">{{ index + 1 }} / {{ count }}</span>
         <div class="dots" role="tablist" :aria-label="$t('Photos')">
           <button v-for="(src, n) in photos" :key="src" class="dot" :class="{ on: n === index }" role="tab" :aria-selected="n === index"
-                  :aria-label="$t('Photo {n}', { n: n + 1 })" @click="show(n); start()" />
+                  :aria-label="$t('Photo {n}', { n: n + 1 })" @click="picked(n)" />
         </div>
       </template>
     </template>

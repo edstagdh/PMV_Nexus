@@ -3123,6 +3123,9 @@
   "ui/src/views/WallView.vue",
   "ui/src/views/admin/NamesView.vue"
  ],
+ "Find faces": [
+  "ui/src/lib/actions.js"
+ ],
  "Find faces now": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -3160,6 +3163,15 @@
  ],
  "Finding faces": [
   "backend/library_mixins/faces.py"
+ ],
+ "Finding faces in this video right after the scan that's running": [
+  "ui/src/lib/actions.js"
+ ],
+ "Finding faces in this video: the result shows under the video": [
+  "ui/src/lib/actions.js"
+ ],
+ "Finding faces in this video…": [
+  "ui/src/components/faces/FacesOnVideo.vue"
  ],
  "Finding faces — follow it on Tasks": [
   "ui/src/views/admin/FacesView.vue"
@@ -4188,6 +4200,9 @@
  "Longest: minutes or minutes:seconds; empty = no limit": [
   "ui/src/components/DurationRange.vue"
  ],
+ "Look for performers' faces in this video now": [
+  "ui/src/lib/actions.js"
+ ],
  "Look up the names not found before again": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
@@ -5047,6 +5062,9 @@
  "Nobody on The Wall yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.": [
   "ui/src/views/WallView.vue"
  ],
+ "Nobody to suggest: no face looks enough like a performer who isn't on the video already.": [
+  "ui/src/components/faces/FacesOnVideo.vue"
+ ],
  "none": [
   "ui/src/components/upload/ConvertStep.vue"
  ],
@@ -5178,6 +5196,9 @@
  ],
  "Not re-encoded, the file looks damaged: {title}": [
   "backend/library_mixins/reencode_worker.py"
+ ],
+ "Not read yet.": [
+  "ui/src/components/faces/FacesOnVideo.vue"
  ],
  "Not recorded": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -6401,6 +6422,9 @@
  ],
  "Read the thumbnail": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Read {when}: {n} faces found.": [
+  "ui/src/components/faces/FacesOnVideo.vue"
  ],
  "Read-only": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -8483,6 +8507,9 @@
  ],
  "The video file isn't there": [
   "backend/library_mixins/item_extras.py"
+ ],
+ "The video isn't downloaded yet": [
+  "backend/library_mixins/faces.py"
  ],
  "the video it was merged into isn't in the library any more": [
   "ui/src/components/admin/DuplicateHistory.vue"

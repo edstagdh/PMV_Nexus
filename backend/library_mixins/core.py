@@ -777,6 +777,7 @@ class CoreMixin:
             "reencode_ask": self.settings.reencode.ask_each_time,  # Re-encode… window, or straight away
             # Switched-off features are hidden everywhere (2.22.0).
             "features": self.settings.features.model_dump(),
+            "faces": self.settings.faces.enabled,   # 3.14.1: the video menu's "Find faces"
             # Disk-space guard (disk_guard.py): the banner. No server paths here --
             # everyone gets the summary; admins see the folder in Server Settings.
             "disk": {"low": bool(self._disk.get("low")), "free_percent": self._disk.get("free_percent"),
