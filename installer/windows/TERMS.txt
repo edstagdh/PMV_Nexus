@@ -35,8 +35,10 @@ you are responsible for their use of it too.
 HOW IT WORKS
 
 PMV Nexus runs only on your own computer or server. It uses each site's official interface (API)
-with your own API key. It does not read the sites' web pages or sign in to them, and it does not
-bypass paywalls, DRM, logins or other access controls. Everything it downloads stays on your own devices; this project does not
+with your own API key. The one exception is Babepedia, which has no API: for performers linked to a
+Babepedia page, it reads that public page and its galleries to get photos, without signing in. It
+does not sign in to the sites, and it does not bypass paywalls, DRM, logins or other access controls
+(for example a site's bot check). Everything it downloads stays on your own devices; this project does not
 host, store, upload or distribute any videos or other media.
 
 NO WARRANTY

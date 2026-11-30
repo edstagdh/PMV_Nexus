@@ -203,6 +203,28 @@ CREATE TABLE IF NOT EXISTS performer_custom_photos (
     created_by   TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_perf_custom_photos ON performer_custom_photos(performer_id);
+-- 3.15.0 the photos you chose for a performer from the sites (library_mixins/photo_picks.py):
+-- owner = a ThePornDB profile id or the local id of a name without one; picks = JSON list of
+-- {"url", "source", "crop": [x, y, w, h] (parts of the picture), "file" (in the own-photos folder)}
+CREATE TABLE IF NOT EXISTS performer_picks (
+    owner     TEXT PRIMARY KEY,
+    picks     TEXT NOT NULL DEFAULT '[]',
+    picked_by TEXT,
+    picked_at REAL NOT NULL
+);
+-- 3.15.0 a performer name linked to its Babepedia page (backend/babepedia.py,
+-- library_mixins/babepedia_links.py); data: what was read (photo addresses, galleries) and,
+-- like performer_stashbox, the photos shown from it ("photos", "tried", "src", "rule")
+CREATE TABLE IF NOT EXISTS performer_babepedia (
+    name_key   TEXT PRIMARY KEY,
+    slug       TEXT NOT NULL,
+    data       TEXT NOT NULL DEFAULT '{}',
+    status     TEXT NOT NULL DEFAULT 'new',   -- new | ok | challenged | error
+    note       TEXT,
+    checked_at REAL,
+    linked_by  TEXT,
+    linked_at  REAL NOT NULL
+);
 -- 3.9.0 shared scenes: in data/derived.db since 3.12.0 (backend/derived_db.py)
 -- 3.9.0 a performer name linked by hand to FansDB / StashDB (backend/stashbox.py); data is
 -- the profile as it came (JSON), kept for its page link, links and gaps in a ThePornDB profile
@@ -915,6 +937,45 @@ class LibraryDB:
         if n:
             self._note_change([f"performer:{to_owner}", "performers"])
         return n
+
+    # 3.15.0 Babepedia links (library_mixins/babepedia_links.py)
+    def performer_babepedia_rows(self) -> list[dict]:
+        return [dict(r) for r in self._conn.execute("SELECT * FROM performer_babepedia")]
+
+    def set_performer_babepedia(self, row: dict) -> None:
+        cols = ("name_key", "slug", "data", "status", "note", "checked_at", "linked_by", "linked_at")
+        vals = {k: row.get(k) for k in cols}
+        vals["data"] = json.dumps(row.get("data") or {})
+        self._conn.execute(
+            f"INSERT INTO performer_babepedia ({', '.join(cols)}) VALUES ({', '.join(':' + k for k in cols)}) "
+            f"ON CONFLICT(name_key) DO UPDATE SET {', '.join(f'{k} = excluded.{k}' for k in cols if k != 'name_key')}", vals)
+        self._conn.commit()
+        self._note_change(["performers"])
+
+    def delete_performer_babepedia(self, name_key: str) -> bool:
+        n = self._conn.execute("DELETE FROM performer_babepedia WHERE name_key = ?", (name_key,)).rowcount
+        self._conn.commit()
+        if n:
+            self._note_change(["performers"])
+        return bool(n)
+
+    # 3.15.0 photos chosen from the sites (library_mixins/photo_picks.py)
+    def performer_pick_rows(self) -> list[dict]:
+        return [dict(r) for r in self._conn.execute("SELECT * FROM performer_picks")]
+
+    def set_performer_picks(self, owner: str, picks: list[dict], by: str | None) -> None:
+        self._conn.execute("INSERT INTO performer_picks (owner, picks, picked_by, picked_at) VALUES (?, ?, ?, ?) "
+                           "ON CONFLICT(owner) DO UPDATE SET picks = excluded.picks, picked_by = excluded.picked_by, "
+                           "picked_at = excluded.picked_at", (owner, json.dumps(picks), by, time.time()))
+        self._conn.commit()
+        self._note_change([f"performer:{owner}", "performers"])
+
+    def delete_performer_picks(self, owner: str) -> bool:
+        n = self._conn.execute("DELETE FROM performer_picks WHERE owner = ?", (owner,)).rowcount
+        self._conn.commit()
+        if n:
+            self._note_change([f"performer:{owner}", "performers"])
+        return bool(n)
 
     # 2.16.0 photos added by hand
     def custom_photo_rows(self) -> list[dict]:

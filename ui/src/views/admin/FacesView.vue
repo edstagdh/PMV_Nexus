@@ -155,6 +155,7 @@ const mb = (n) => `${((n || 0) / 1024 / 1024).toFixed(1)} MB`;
         <div><strong>{{ data.read_videos }} / {{ data.videos }}</strong><span>{{ $t("videos read") }}</span></div>
         <div><strong>{{ data.read_faces }}</strong><span>{{ $t("faces found") }}</span></div>
         <div><strong>{{ data.read_performers }} / {{ data.performers }}</strong><span>{{ $t("performers with a usable photo") }}</span></div>
+        <div v-if="data.read_site_faces"><strong>{{ data.read_site_faces }}</strong><span>{{ $t("faces learnt from the sites' photos") }}</span></div>
         <div><strong>{{ data.matches.suggested }}</strong><span>{{ $t("waiting for you") }}</span></div>
         <div><strong>{{ mb(data.read_size) }}</strong><span>{{ $t("kept (can be made again)") }}</span></div>
       </div>
@@ -277,6 +278,9 @@ const mb = (n) => `${((n || 0) / 1024 / 1024).toFixed(1)} MB`;
       <div class="grid">
         <label>{{ $t("Faces in photos smaller than") }}<span><input v-model.number="cfg.photo_min_face_px" class="input input-num" type="number" min="16" max="512"> {{ $t("pixels are left out") }}</span></label>
         <label>{{ $t("Photos read per performer") }}<span><input v-model.number="cfg.max_photos_per_performer" class="input input-num" type="number" min="0" max="50"> {{ $t("(0 = all)") }}</span></label>
+        <label class="switch"><input v-model="cfg.site_refs" type="checkbox">{{ $t("Also learn their face from the sites' other photos (only photos with one sharp face; the photos aren't kept)") }}</label>
+        <label>{{ $t("Compare with at most") }}<span><input v-model.number="cfg.max_refs" class="input input-num" type="number" min="5" max="200"> {{ $t("faces per performer (their photos first)") }}</span></label>
+        <label>{{ $t("A face from the sites is sharp enough from") }}<span><input v-model.number="cfg.ref_min_sharpness" class="input input-num" type="number" min="0" max="1000"> {{ $t("(sharp faces: about 150 and up; blurred: under 50)") }}</span></label>
       </div>
       <h3>{{ $t("Matching") }}</h3>
       <div class="grid">

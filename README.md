@@ -20,8 +20,9 @@ Questions, help and news: [Discord](https://discord.gg/zphkcKtfTW).
 > **Independent, unofficial project.** PMV Nexus is not affiliated with, endorsed by or connected to PMVHaven or
 > any other site it works with. **Adults only (18+).** You are responsible for following each site's terms
 > (download only what a site offers for download, for your own personal use) and the law where you live; don't use
-> it to redistribute content you have no rights to. It uses each site's official API, doesn't bypass any access
-> control, and this project hosts no media. Read the full [Terms of use and disclaimer](DISCLAIMER.md) — installing
+> it to redistribute content you have no rights to. It uses each site's official API (Babepedia, which has none:
+> only the public pages of performers you link, for photos), doesn't bypass any access control, and this project
+> hosts no media. Read the full [Terms of use and disclaimer](DISCLAIMER.md) — installing
 > or using PMV Nexus means you accept them.
 
 <p align="center">

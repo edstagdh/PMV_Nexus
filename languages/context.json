@@ -29,6 +29,9 @@
  "(Server Settings → Re-encode).": [
   "ui/src/components/dialogs/BulkActionDialog.vue"
  ],
+ "(sharp faces: about 150 and up; blurred: under 50)": [
+  "ui/src/views/admin/FacesView.vue"
+ ],
  "(waiting ones below are removed)": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -149,6 +152,9 @@
  "A face counts for a performer when it's": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "A face from the sites is sharp enough from": [
+  "ui/src/views/admin/FacesView.vue"
+ ],
  "A file with that name already exists": [
   "backend/library_mixins/item_extras.py"
  ],
@@ -175,6 +181,9 @@
  ],
  "a performer with {details}": [
   "ui/src/lib/libraryQuery.js"
+ ],
+ "A photo is chosen twice": [
+  "backend/library_mixins/photo_picks.py"
  ],
  "A picture shown bigger than the preview size plays its preview right on it, at its size.": [
   "ui/src/views/SettingsView.vue"
@@ -514,6 +523,9 @@
  "Adds an A-B button to the player for playing one part of a video over and over: click once to mark the start (A), again to mark the end (B), and a third time to stop.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Adjust the part shown": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Admin access required": [
   "backend/security.py"
  ],
@@ -620,6 +632,9 @@
  ],
  "Also known as {names}": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "Also learn their face from the sites' other photos (only photos with one sharp face; the photos aren't kept)": [
+  "ui/src/views/admin/FacesView.vue"
  ],
  "Also save their photos (portrait ones, up to 10 from the sites)": [
   "ui/src/components/StashBoxPanel.vue"
@@ -909,6 +924,33 @@
  "B needs to be at least half a second away from A": [
   "ui/src/components/VideoPlayer.vue"
  ],
+ "Babepedia answered {status}": [
+  "backend/babepedia.py"
+ ],
+ "Babepedia didn't answer (it asked for a browser check)": [
+  "backend/babepedia.py"
+ ],
+ "Babepedia didn't answer ({problem})": [
+  "backend/babepedia.py"
+ ],
+ "Babepedia has no such page": [
+  "backend/babepedia.py"
+ ],
+ "Babepedia page": [
+  "ui/src/components/BabepediaPanel.vue"
+ ],
+ "Babepedia page read": [
+  "ui/src/components/BabepediaPanel.vue"
+ ],
+ "Babepedia sent the page somewhere else": [
+  "backend/babepedia.py"
+ ],
+ "Babepedia's page was too big": [
+  "backend/babepedia.py"
+ ],
+ "Babepedia's robots.txt asks apps not to read that page": [
+  "backend/babepedia.py"
+ ],
  "Back": [
   "ui/src/components/upload/PreviewStep.vue",
   "ui/src/views/WallView.vue"
@@ -920,6 +962,7 @@
   "ui/src/components/dialogs/ThumbnailDialog.vue"
  ],
  "Back to automatic": [
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/admin/SpellingsPanel.vue"
  ],
  "Back to Google Lens + Yandex": [
@@ -1173,6 +1216,7 @@
   "ui/src/components/AddVideoDialog.vue",
   "ui/src/components/PanicKeysSetting.vue",
   "ui/src/components/PerformerDetailsForm.vue",
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/VideoPlayer.vue",
   "ui/src/components/admin/AccessPanel.vue",
   "ui/src/components/admin/FolderPicker.vue",
@@ -1406,6 +1450,18 @@
  "Choose an empty folder: the photos go there, and only them": [
   "backend/library_mixins/app_folders.py"
  ],
+ "Choose at least one photo, or go back to the automatic choice": [
+  "backend/library_mixins/photo_picks.py"
+ ],
+ "Choose photos": [
+  "ui/src/views/PerformerView.vue"
+ ],
+ "Choose photos of {name}": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
+ "Chosen ({n} of {max})": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Chunk size (KB)": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -1518,6 +1574,9 @@
  ],
  "Compare them side by side and keep the best copy.": [
   "backend/library_mixins/duplicate_worker.py"
+ ],
+ "Compare with at most": [
+  "ui/src/views/admin/FacesView.vue"
  ],
  "Compares every downloaded video with its site's current data (PMVHaven, PornTubeAI and HMVHaven, with the same API key) and updates tags, performers, music, rating, description and site stats. Videos the site no longer returns are marked 💀 removed. Files and file names are never changed, and title changes on the site are only reported. Your own edits are kept. Preview first; to run it regularly, add a “Sync library with PMVHaven” job on the {link1}.": [
   "ui/src/components/admin/SiteSyncPanel.vue"
@@ -1747,6 +1806,7 @@
   "backend/library_mixins/item_extras.py"
  ],
  "Could not link": [
+  "ui/src/components/BabepediaPanel.vue",
   "ui/src/components/PerformerPicker.vue",
   "ui/src/components/StashBoxPanel.vue"
  ],
@@ -1788,6 +1848,9 @@
  ],
  "Could not load the performers": [
   "ui/src/views/PerformersView.vue"
+ ],
+ "Could not load the photos": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "Could not load the playlists": [
   "ui/src/views/PlaylistsView.vue"
@@ -1962,6 +2025,12 @@
  ],
  "Could not use that image": [
   "ui/src/components/upload/ThumbnailStep.vue"
+ ],
+ "Couldn't be downloaded": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
+ "Couldn't be fetched": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "Couldn't change the favourite": [
   "ui/src/stores/performerBadges.js"
@@ -2370,6 +2439,7 @@
  ],
  "Done": [
   "ui/src/components/JobList.vue",
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/dialogs/PlaylistDialog.vue",
   "ui/src/components/upload/PreviewStep.vue",
   "ui/src/views/LibraryView.vue"
@@ -2510,6 +2580,9 @@
  "Downscale to 1080p if larger": [
   "ui/src/components/ReencodeOptions.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Drag the frame; the slider or the mouse wheel changes its size. Arrow keys move it, + and − resize.": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "Drag to move": [
   "ui/src/components/PlayerHost.vue"
@@ -2865,6 +2938,9 @@
   "ui/src/lib/portalTabs.js",
   "ui/src/views/SettingsView.vue"
  ],
+ "Faces compares videos with {photos} of their photos and {site} faces learnt from the sites' other photos.": [
+  "ui/src/components/faces/FaceVideos.vue"
+ ],
  "Faces found": [
   "ui/src/components/faces/FacesOnVideo.vue"
  ],
@@ -2889,6 +2965,12 @@
  "Faces is switched off (Management → Faces → Settings)": [
   "backend/routers/faces.py"
  ],
+ "faces learnt from the sites' photos": [
+  "ui/src/views/admin/FacesView.vue"
+ ],
+ "faces per performer (their photos first)": [
+  "ui/src/views/admin/FacesView.vue"
+ ],
  "Faces shown at a time there": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -2903,6 +2985,7 @@
   "ui/src/views/HelpView.vue"
  ],
  "Faces: photos of {name}": [
+  "backend/library_mixins/face_refs.py",
   "backend/library_mixins/faces.py"
  ],
  "Faces: {title}": [
@@ -2936,7 +3019,9 @@
   "backend/secrets_store.py"
  ],
  "FansDB / StashDB": [
-  "ui/src/components/StashBoxPanel.vue",
+  "ui/src/components/StashBoxPanel.vue"
+ ],
+ "FansDB / StashDB / Babepedia": [
   "ui/src/views/PerformerView.vue"
  ],
  "faster": [
@@ -3320,6 +3405,7 @@
   "ui/src/views/SettingsView.vue"
  ],
  "From {site}": [
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/PhotoSlideshow.vue"
  ],
  "from {time}": [
@@ -3786,6 +3872,9 @@
  "it's probably the file of a library video whose own file is missing -- link it back instead": [
   "backend/library_mixins/untracked_files.py"
  ],
+ "It's tried again later.": [
+  "ui/src/components/BabepediaPanel.vue"
+ ],
  "Item {id} not found": [
   "backend/library_mixins/issues.py"
  ],
@@ -3993,6 +4082,9 @@
   "ui/src/views/LibraryView.vue",
   "ui/src/views/PlaylistView.vue"
  ],
+ "Learning faces from the sites' photos": [
+  "backend/library_mixins/performer_photos.py"
+ ],
  "Leave empty to keep the current password": [
   "ui/src/views/admin/UsersView.vue"
  ],
@@ -4076,6 +4168,9 @@
  "Lines shown to start with. Auto: 1, or 2 in a very large library.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Link": [
+  "ui/src/components/BabepediaPanel.vue"
+ ],
  "Link back ({n})": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -4097,6 +4192,9 @@
  "linked by hand": [
   "ui/src/views/PerformerView.vue"
  ],
+ "Linked to Babepedia — reading the page…": [
+  "ui/src/components/BabepediaPanel.vue"
+ ],
  "Linked to {site}": [
   "ui/src/components/StashBoxPanel.vue"
  ],
@@ -4110,6 +4208,7 @@
   "ui/src/components/admin/FileCheckPanel.vue"
  ],
  "Linking…": [
+  "ui/src/components/BabepediaPanel.vue",
   "ui/src/components/PerformerPicker.vue",
   "ui/src/components/StashBoxPanel.vue"
  ],
@@ -4570,6 +4669,12 @@
  ],
  "Move down in the re-encode queue": [
   "ui/src/views/TasksView.vue"
+ ],
+ "Move earlier": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
+ "Move later": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "Move the existing cache files to {folder}?": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -5087,8 +5192,15 @@
  "Normal (256 px)": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Not a Babepedia performer page (https://www.babepedia.com/babe/…)": [
+  "backend/babepedia.py",
+  "backend/library_mixins/babepedia_links.py"
+ ],
  "Not a frame from the player": [
   "backend/routers/system.py"
+ ],
+ "Not a usable crop": [
+  "backend/images.py"
  ],
  "Not a usable image ({name})": [
   "backend/images.py",
@@ -5176,6 +5288,10 @@
  "Not known": [
   "ui/src/components/PerformerDetailsForm.vue"
  ],
+ "Not linked to Babepedia": [
+  "backend/library_mixins/babepedia_links.py",
+  "backend/routers/performers.py"
+ ],
  "Not linked to that site": [
   "backend/library_mixins/performers.py"
  ],
@@ -5194,8 +5310,14 @@
  "Not password-protected — set a backup password below.": [
   "ui/src/views/admin/BackupsView.vue"
  ],
+ "Not portrait": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Not re-encoded, the file looks damaged: {title}": [
   "backend/library_mixins/reencode_worker.py"
+ ],
+ "Not read yet — it's read in the background.": [
+  "ui/src/components/BabepediaPanel.vue"
  ],
  "Not read yet.": [
   "ui/src/components/faces/FacesOnVideo.vue"
@@ -5255,6 +5377,9 @@
  ],
  "Nothing changed": [
   "ui/src/components/admin/CredentialsPanel.vue"
+ ],
+ "Nothing chosen yet — click photos below.": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "Nothing found on ThePornDB.": [
   "ui/src/components/PerformerPicker.vue"
@@ -5706,6 +5831,12 @@
  "Parent folder does not exist": [
   "backend/routers/settings.py"
  ],
+ "Part shown": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
+ "Part shown of photo {n}": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Part size (GB)": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -5731,6 +5862,9 @@
  ],
  "Password rules": [
   "ui/src/components/PasswordChecklist.vue"
+ ],
+ "Paste their Babepedia page to use its photos (for faces, and to fill up to 10 photos after the other sites). Only that page and its galleries are read.": [
+  "ui/src/components/BabepediaPanel.vue"
  ],
  "Path": [
   "ui/src/components/admin/FolderPicker.vue"
@@ -5795,7 +5929,9 @@
   "backend/library_mixins/performers.py"
  ],
  "Performer not found": [
-  "backend/library_mixins/performers.py"
+  "backend/library_mixins/babepedia_links.py",
+  "backend/library_mixins/performers.py",
+  "backend/library_mixins/photo_picks.py"
  ],
  "Performer or video…": [
   "ui/src/views/admin/FacesView.vue"
@@ -5872,13 +6008,21 @@
   "ui/src/lib/libraryQuery.js"
  ],
  "Photo not found": [
-  "backend/library_mixins/performers.py"
+  "backend/library_mixins/performers.py",
+  "backend/library_mixins/photo_picks.py",
+  "backend/routers/performers.py"
  ],
  "Photo saved ({before} → {after} as WebP)": [
   "ui/src/components/PerformerPhotos.vue"
  ],
  "Photo {n}": [
   "ui/src/components/PhotoSlideshow.vue"
+ ],
+ "Photo {n} isn't one of this performer's any more -- open the list again": [
+  "backend/library_mixins/photo_picks.py"
+ ],
+ "Photo {n}: {problem}": [
+  "backend/library_mixins/photo_picks.py"
  ],
  "Photos": [
   "ui/src/components/PerformerPhotos.vue",
@@ -5887,8 +6031,14 @@
  "photos": [
   "backend/activity.py"
  ],
+ "Photos chosen by you": [
+  "ui/src/views/PerformerView.vue"
+ ],
  "Photos read per performer": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Photos saved": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "Photos you added. They can't be downloaded again, so they're in every backup.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -5912,11 +6062,17 @@
  "Pick the right profile for “{name}”": [
   "ui/src/views/PerformerView.vue"
  ],
+ "Pick up to {n} photos from the sites, in the order to show them, and the part of each to show. Once saved, the app no longer changes this performer's photos. Your own photos stay as they are.": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Pick videos to add them to playlists": [
   "ui/src/views/LibraryView.vue"
  ],
  "Pick videos to add them to playlists or edit their tags, performers or music together": [
   "ui/src/views/LibraryView.vue"
+ ],
+ "Pick which of the sites' photos to show, and the part of each": [
+  "ui/src/views/PerformerView.vue"
  ],
  "Picked the first {n} — that's the most at once": [
   "ui/src/views/LibraryView.vue"
@@ -6400,6 +6556,7 @@
   "backend/activity.py"
  ],
  "Read again": [
+  "ui/src/components/BabepediaPanel.vue",
   "ui/src/views/admin/FacesView.vue"
  ],
  "Read every video again": [
@@ -6444,6 +6601,9 @@
  "Reading performer photos": [
   "backend/library_mixins/faces.py"
  ],
+ "Reading photos": [
+  "backend/library_mixins/face_refs.py"
+ ],
  "Reading the videos": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -6453,6 +6613,9 @@
  "Reading videos": [
   "backend/library_mixins/duplicate_worker.py",
   "backend/library_mixins/faces.py"
+ ],
+ "Reading…": [
+  "ui/src/components/BabepediaPanel.vue"
  ],
  "Reads the file through and decodes three short parts (a few seconds to a minute). A damaged file isn't re-encoded: it's reported, and the original stays. Re-encoding it a third time anyway uses the repair mode.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -6554,6 +6717,9 @@
  ],
  "Remove every waiting match with a score below {score}, for everyone? Approved and Not them stay. They can come back only if a later scan finds them at or above “Suggest from”.": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Remove from the chosen": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "Remove from the library": [
   "ui/src/lib/actions.js"
@@ -6926,6 +7092,9 @@
   "ui/src/components/admin/ProxyPanel.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Same as another": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Same as uploader: {creator}": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
@@ -6952,6 +7121,7 @@
  ],
  "Save": [
   "ui/src/components/PerformerDetailsForm.vue",
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/SavedSearches.vue",
   "ui/src/components/admin/AccessPanel.vue",
   "ui/src/components/admin/CredentialsPanel.vue",
@@ -7024,6 +7194,7 @@
  ],
  "Saving…": [
   "ui/src/components/PerformerDetailsForm.vue",
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/admin/AccessPanel.vue",
   "ui/src/components/admin/CredentialsPanel.vue",
   "ui/src/components/dialogs/BulkEditDialog.vue",
@@ -7459,6 +7630,9 @@
  "Show the A-B button": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Show the photos the app chooses again? The photos you chose are removed.": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Show the picture it was found in": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -7549,6 +7723,7 @@
   "ui/src/components/dialogs/ThumbnailDialog.vue"
  ],
  "Size": [
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/VideoTable.vue",
   "ui/src/views/admin/BackupsView.vue",
   "ui/src/views/admin/DuplicatesView.vue",
@@ -8040,6 +8215,7 @@
   "backend/safe_fetch.py"
  ],
  "That didn't work": [
+  "ui/src/components/BabepediaPanel.vue",
   "ui/src/components/ExtensionForm.vue",
   "ui/src/components/FavoriteButton.vue",
   "ui/src/components/LanguageSettings.vue",
@@ -8047,6 +8223,7 @@
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/components/PerformerPhotos.vue",
   "ui/src/components/PerformerPicker.vue",
+  "ui/src/components/PhotoChooser.vue",
   "ui/src/components/StashBoxPanel.vue",
   "ui/src/components/dialogs/BulkActionDialog.vue",
   "ui/src/components/dialogs/MediaInfoDialog.vue",
@@ -8076,6 +8253,9 @@
  "That isn't a language file (it needs “language” and “messages”)": [
   "backend/i18n.py"
  ],
+ "That isn't a picture the app can read": [
+  "backend/library_mixins/photo_picks.py"
+ ],
  "That isn't a web address": [
   "backend/safe_fetch.py"
  ],
@@ -8093,6 +8273,9 @@
  ],
  "That name isn't linked to anyone": [
   "backend/library_mixins/performers.py"
+ ],
+ "That part of the picture is too small": [
+  "backend/images.py"
  ],
  "That password is too easy to guess.": [
   "backend/security.py"
@@ -8438,6 +8621,12 @@
  ],
  "The site's frames have no times": [
   "backend/video_frames.py"
+ ],
+ "The sites have no photos of this performer (link them to ThePornDB, FansDB or StashDB first).": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
+ "The sites' photos ({n})": [
+  "ui/src/components/PhotoChooser.vue"
  ],
  "The small pictures above the player's seek bar when you point at it (or drag it on a phone): a frame every 2 seconds (less often in videos over ~13 minutes, at most 400 per video), kept in the cache folder. New videos get them by themselves; a video without them gets them the first time it's played. This makes them for the whole library at once, one video after the other at low priority — it can be stopped on Tasks.": [
   "ui/src/components/admin/StoryboardsPanel.vue"
@@ -8915,6 +9104,9 @@
  "Turning speed (3D)": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Two or more faces": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Type a name…": [
   "ui/src/views/UploadView.vue"
  ],
@@ -9026,7 +9218,11 @@
   "backend/library_mixins/reencode_worker.py"
  ],
  "Unlink": [
+  "ui/src/components/BabepediaPanel.vue",
   "ui/src/components/StashBoxPanel.vue"
+ ],
+ "Unlink {name} from Babepedia? The photos it added next to the other sites' go with the link.": [
+  "ui/src/components/BabepediaPanel.vue"
  ],
  "Unlink {name} from {site}? Details and photos copied as their own stay (edit or remove them by hand); the site's photos shown next to ThePornDB's go with the link.": [
   "ui/src/components/StashBoxPanel.vue"
@@ -10149,12 +10345,22 @@
  "{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added": [
   "backend/library_mixins/performer_photos.py"
  ],
+ "{n} performers: {photos} photos read, {learnt} faces learnt": [
+  "backend/library_mixins/face_refs.py"
+ ],
+ "{n} photos at most": [
+  "backend/library_mixins/photo_picks.py"
+ ],
  "{n} photos at most -- remove one first": [
   "backend/library_mixins/performers.py",
-  "ui/src/components/PerformerPhotos.vue"
+  "ui/src/components/PerformerPhotos.vue",
+  "ui/src/components/PhotoChooser.vue"
  ],
  "{n} photos saved before 2.15.0 aren't WebP yet — converting saves space (new photos already are).": [
   "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "{n} photos, {g} galleries — read {when}": [
+  "ui/src/components/BabepediaPanel.vue"
  ],
  "{n} plays": [
   "ui/src/views/admin/StatsView.vue"
@@ -10319,6 +10525,9 @@
  ],
  "{site} didn't answer within {s} seconds": [
   "backend/stashbox.py"
+ ],
+ "{site} didn't send that picture: {problem}": [
+  "backend/library_mixins/photo_picks.py"
  ],
  "{site} doesn't have this video any more (it answered \"not found\").": [
   "backend/sources/pmv_platform.py"

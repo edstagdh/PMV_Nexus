@@ -141,6 +141,11 @@ _LABELS = {
     "redownload_video": "Download a video again",
     "performers_stashbox_link": "Link performer to FansDB / StashDB",
     "performers_stashbox_unlink": "Unlink performer from FansDB / StashDB",
+    "performers_babepedia_link": "Link performer to Babepedia",        # 3.15.0
+    "performers_babepedia_unlink": "Unlink performer from Babepedia",
+    "performers_babepedia_read": "Read a performer's Babepedia page again",
+    "performers_choose_photos": "Choose a performer's photos",
+    "performers_auto_photos": "Performer's photos back to automatic",
     # playlists
     "create_playlist": "Create playlist",
     "update_playlist": "Change playlist",

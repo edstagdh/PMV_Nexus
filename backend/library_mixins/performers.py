@@ -180,9 +180,14 @@ def _editable(details: dict) -> dict:
     return out
 
 
+SITE_ADDED = ("FansDB", "StashDB", "Babepedia")   # created_by of photos a FansDB / StashDB link added to a name without a profile
+
+
 def _safe_photo_name(name) -> bool:
     """A photo name a FansDB / StashDB link saved (3.12.0): never a path, never anything else."""
-    return isinstance(name, str) and re.fullmatch(r"sb-(fansdb|stashdb)-[0-9A-Za-z-]{1,64}-(\d{1,2}|[0-9a-f]{10})\.webp", name) is not None
+    return isinstance(name, str) and (
+        re.fullmatch(r"sb-(fansdb|stashdb)-[0-9A-Za-z-]{1,64}-(\d{1,2}|[0-9a-f]{10})\.webp", name) is not None
+        or re.fullmatch(r"bp-[0-9a-f]{10}-[0-9a-f]{10}\.webp", name) is not None)   # 3.15.0: Babepedia's
 
 
 def _hamming(a: int, b: int) -> int:
@@ -280,6 +285,9 @@ class PerformersMixin:
     _perf_local: dict = {}   # name key -> performer_local row (2.17.0)
     _perf_sb: dict = {}      # (name key, fansdb | stashdb) -> performer_stashbox row (3.9.0)
     _perf_sb_photos: dict = {}  # profile id -> FansDB / StashDB photos shown after ThePornDB's (3.12.0)
+    _perf_picks: dict = {}   # owner id -> the photos you chose from the sites (3.15.0, photo_picks.py)
+    _perf_bp: dict = {}      # name key -> performer_babepedia row (3.15.0, babepedia_links.py)
+    _perf_bp_photos: dict = {}  # profile id -> Babepedia photos shown after the other sites' (3.15.0)
     _perf_by_tpdb: dict = {}
     _perf_names: dict = {}
     _perf_busy: Optional[str] = None
@@ -333,6 +341,8 @@ class PerformersMixin:
                 if _safe_photo_name(n) and str(f) not in sb_photos.get(pid, []) and f.is_file():
                     sb_photos.setdefault(pid, []).append(str(f))
         self._perf_sb_photos = sb_photos
+        self._perf_picks = self._load_picks()   # 3.15.0 (photo_picks.py)
+        self._load_babepedia(names, by_id)      # 3.15.0 (babepedia_links.py): _perf_bp, _perf_bp_photos
         self._perf_by_id = by_id
         self._perf_by_tpdb = {r["tpdb_id"]: r for r in by_id.values() if r.get("tpdb_id")}
         self._perf_names = names
@@ -370,6 +380,7 @@ class PerformersMixin:
         if row["status"] == "linked" and row.get("performer_id"):
             # Photos added while the name wasn't on ThePornDB go with the profile now (2.17.0).
             local_id = self._local_id(key)
+            self._move_picks(local_id, row["performer_id"])   # 3.15.0: the photos chosen for it too (photo_picks.py)
             if self._perf_custom.get(local_id) and self.db.move_custom_photos(local_id, row["performer_id"]):
                 moved = self._perf_custom.pop(local_id)
                 target = self._perf_custom.setdefault(row["performer_id"], [])
@@ -414,7 +425,10 @@ class PerformersMixin:
                                       stop=True) as act:
                 self._perf_load()
                 result = {"matched": await self.match_new_performers(), "refreshed": await self.refresh_stale_performers(),
-                          "photos": await self.fill_all_performer_photos()}   # 3.14.0: all three sites (performer_photos.py)
+                          "linked": await self.auto_link_all(),               # 3.15.0: the sites list each other (site_links.py)
+                          "babepedia": await self.babepedia_all(),            # 3.15.0: pages due (babepedia_links.py)
+                          "photos": await self.fill_all_performer_photos(),   # 3.14.0: all three sites (performer_photos.py)
+                          "faces": await self.learn_faces_from_sites()}       # 3.15.0 (face_refs.py)
                 act.summary = act.summary or activity.summarize(result)
                 return result
         except tpdb.TPDBError as exc:
@@ -610,6 +624,7 @@ class PerformersMixin:
                 out["local"] = self._local_info(key, lib[key][0])
             out["stashbox"] = self._stashbox_links([key])
             out["stashbox_sites"] = stashbox.boxes()
+            out["babepedia"] = self._bp_info([key])   # 3.15.0
             return out
         d = p["data"]
         extras = d.get("extras") or {}
@@ -621,6 +636,7 @@ class PerformersMixin:
             "photo": f"/api/performers/{p['id']}/photo?v={self._photo_version(p)}" if self._all_photos(p) else None,
             "photos": [f"/api/performers/{p['id']}/photo?n={n}&v={self._photo_version(p)}" for n in range(len(self._all_photos(p)))],
             "photo_sources": self._photo_sources(p),   # 3.14.0: tpdb | fansdb | stashdb | own, for the badges
+            "photos_chosen": p["id"] in self._perf_picks,   # 3.15.0: chosen by you, not by the app (photo_picks.py)
             "custom_photos": [{"id": c["id"], "main": bool(c["main"]), "by": c.get("created_by"),
                                "url": f"/api/performers/{p['id']}/custom-photo/{c['id']}"}
                               for c in self._perf_custom.get(p["id"], [])],
@@ -643,6 +659,7 @@ class PerformersMixin:
         keys = [r["name_key"] for r in names] or [key]
         out["stashbox"] = self._stashbox_links(keys)
         out["stashbox_sites"] = stashbox.boxes()
+        out["babepedia"] = self._bp_info(keys)   # 3.15.0 (babepedia_links.py)
         known = set(out["performer"]["links"].values())
         more = []
         for r in self._perf_sb.values():
@@ -691,9 +708,13 @@ class PerformersMixin:
         return list(p.get("photos") or ([p["photo_path"]] if p.get("photo_path") else []))
 
     def _site_photos(self, p: dict) -> list[str]:
-        """3.12.0: the ThePornDB photos, then those of FansDB / StashDB while there's room (MAX_PHOTOS)."""
+        """3.12.0: the ThePornDB photos, then those of FansDB / StashDB while there's room (MAX_PHOTOS).
+        3.15.0: the photos you chose instead, when you did (photo_picks.py)."""
+        if p["id"] in self._perf_picks:
+            return self._picked_paths(p["id"])
         own = self._photos_of(p)
-        return own + self._perf_sb_photos.get(p["id"], [])[:max(0, MAX_PHOTOS - len(own))]
+        own = own + self._perf_sb_photos.get(p["id"], [])[:max(0, MAX_PHOTOS - len(own))]
+        return own + self._perf_bp_photos.get(p["id"], [])[:max(0, MAX_PHOTOS - len(own))]   # 3.15.0: Babepedia's last
 
     def _all_photos(self, p: dict) -> list[str]:
         """What the profile shows, in order (2.16.0): a photo added by hand marked
@@ -706,7 +727,8 @@ class PerformersMixin:
         """Changes whenever the list changes, so browsers don't show a cached photo for a moved index."""
         custom = self._perf_custom.get(p["id"], [])
         mark = (sum(hash((c["id"], c["main"])) for c in custom) + sum(hash(f) for f in self._perf_sb_photos.get(p["id"], []))
-                + sum(hash(f) for f in self._photos_of(p))) & 0xFFFF   # 3.14.0: the ThePornDB photos change without a refresh
+                + sum(hash(f) for f in self._photos_of(p)) + hash(tuple(self._picked_paths(p["id"])))
+                + hash(tuple(self._perf_bp_photos.get(p["id"], [])))) & 0xFFFF   # 3.14.0: the ThePornDB photos change without a refresh
         return int(p.get("fetched_at") or 0) * 100000 + len(custom) * 65536 + mark
 
     def performer_photo_files(self) -> list[str]:
@@ -714,8 +736,10 @@ class PerformersMixin:
         ThePornDB's, and (3.12.0) those of FansDB / StashDB links -- shown or not."""
         self._perf_load()
         folder = self.performer_photos_dir()
-        sb = [str(folder / n) for r in self._perf_sb.values() for n in (r["data"] or {}).get("photos") or [] if _safe_photo_name(n)]
-        return [f for p in self._perf_by_id.values() for f in self._photos_of(p)] + sb
+        sb = [str(folder / n) for r in [*self._perf_sb.values(), *self._perf_bp.values()]   # 3.15.0: Babepedia's too
+              for n in (r["data"] or {}).get("photos") or [] if _safe_photo_name(n)]
+        picks = [str(f) for f in self._pick_files()]   # 3.15.0: in the own-photos folder (photo_picks.py)
+        return [f for p in self._perf_by_id.values() for f in self._photos_of(p)] + sb + picks
 
     def performer_photos_to_convert(self) -> int:
         self._perf_load()
@@ -819,12 +843,21 @@ class PerformersMixin:
         return None
 
     def _local_photos(self, local_id: str) -> list[str]:
+        """3.15.0: with photos chosen from the sites, those instead of the ones FansDB / StashDB added."""
+        custom = self._local_custom(local_id)
+        picked = self._picked_paths(local_id) if local_id in self._perf_picks else []
+        return [c["path"] for c in custom if c["main"]] + picked + [c["path"] for c in custom if not c["main"]]
+
+    def _local_custom(self, local_id: str) -> list[dict]:
         custom = self._perf_custom.get(local_id, [])
-        return [c["path"] for c in custom if c["main"]] + [c["path"] for c in custom if not c["main"]]
+        if local_id in self._perf_picks:
+            custom = [c for c in custom if (c.get("created_by") or "") not in SITE_ADDED]
+        return custom
 
     def _local_version(self, local_id: str) -> int:
         custom = self._perf_custom.get(local_id, [])
-        return len(custom) * 65536 + (sum(hash((c["id"], c["main"])) for c in custom) & 0xFFFF)
+        mark = sum(hash((c["id"], c["main"])) for c in custom) + hash(tuple(self._picked_paths(local_id)))
+        return len(custom) * 65536 + (mark & 0xFFFF)
 
     @staticmethod
     def _gender_of(p: dict) -> str:
@@ -854,6 +887,7 @@ class PerformersMixin:
                 "photo": f"/api/performers/{local_id}/photo?v={v}" if photos else None,
                 "photos": [f"/api/performers/{local_id}/photo?n={n}&v={v}" for n in range(len(photos))],
                 "photo_sources": self._local_photo_sources(local_id),   # 3.14.0
+                "photos_chosen": local_id in self._perf_picks,          # 3.15.0
                 "custom_photos": [{"id": c["id"], "main": bool(c["main"]), "by": c.get("created_by"),
                                    "url": f"/api/performers/{local_id}/custom-photo/{c['id']}"}
                                   for c in self._perf_custom.get(local_id, [])]}
@@ -924,7 +958,7 @@ class PerformersMixin:
         kept = [n for n in bd.get("photos") or [] if same and _safe_photo_name(n) and (self.performer_photos_dir() / n).is_file()]
         # 3.14.0: what was decided about its photos is kept when it's the same profile again (performer_photos.py)
         self.db.set_performer_stashbox(key, box, p["id"], p.get("name") or name,
-                                       {"details": sbd, "images": stashbox.images(p)[:20], "gender": stashbox.gender(p),
+                                       {"details": sbd, "images": stashbox.images(p)[:60], "gender": stashbox.gender(p),
                                         **({"photos": kept} if kept else {}),
                                         **({k: bd[k] for k in ("tried", "src", "rule") if k in bd} if same else {})}, user)
         row = self._perf_names.get(key)
@@ -989,6 +1023,8 @@ class PerformersMixin:
         gone = any([self.db.delete_performer_stashbox(k, box) for k in dict.fromkeys(keys)])
         if not gone:
             raise PerformerError(L("Not linked to that site"), 404)
+        for k in dict.fromkeys(keys):   # 3.15.0: not linked again by itself (site_links.py)
+            self.note_sb_unlinked(k, box, True)
         still = {n for (k, b), r in self._perf_sb.items() if (k, b) not in {(kk, box) for kk in keys}
                  for n in (r["data"] or {}).get("photos") or []}
         self._remove_sb_photo_files([n for n in photos if n not in still])

@@ -4,6 +4,33 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.15.0] - 2026-11-30
+
+### Added
+- **Choose photos** on a performer's page: every photo ThePornDB, FansDB, StashDB and Babepedia have for them, with what
+  the app thought of each. Pick up to 10, in your order, and drag / resize a 2:3 frame to set the part shown (so a
+  landscape photo can be used too). Once saved, the app leaves that performer's photos alone; **Back to automatic**
+  returns to its own choice. The cropped photos are kept with your own photos (in every backup); one that goes missing
+  is made again from its address. The pictures shown while choosing come through the server, only from the addresses
+  the sites list for that performer.
+- **Faces learn from all the sites' photos**, not just the 10 shown: each photo with one sharp face adds that face
+  (the photo isn't kept). Faces that don't look like the rest are left out. New settings under Faces → Performer
+  photos: learn from the sites' photos (on), compare with at most 50 faces per performer, the sharpness line.
+- **The sites link each other by themselves:** a FansDB / StashDB page listed by ThePornDB (or the other way round)
+  is linked when a performer is linked, with the daily job and at start. A site you unlinked isn't linked again by
+  itself; names you left without a ThePornDB profile and profiles you split a name off stay that way.
+- **Babepedia** for performers linked to their Babepedia page (pasted on their page, or listed by another site): the
+  app reads that public page and its galleries (only galleries of that performer alone) for photos: all of them for
+  Faces and Choose photos, the portrait ones to fill up to 10 photos after the other sites. It asks politely (honest
+  user agent, robots.txt, a few seconds between pages, no sign-in). If Babepedia asks for a browser check, it isn't
+  bypassed: the page shows "Babepedia didn't answer (it asked for a browser check)" and it's tried again a day later.
+
+### Changed
+- **Terms of use / disclaimer** (also in Setup): the app uses the sites' official APIs, with one exception — Babepedia,
+  which has none: for linked performers it reads that public page and its galleries, without signing in. It doesn't
+  bypass paywalls, DRM, logins or other access controls (for example a site's bot check).
+- The performer page's **FansDB / StashDB** button is now **FansDB / StashDB / Babepedia**.
+
 ## [3.14.1] - 2026-11-30
 
 ### Added

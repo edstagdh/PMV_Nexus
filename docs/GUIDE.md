@@ -547,6 +547,30 @@ How it works:
   your own. A performer not on ThePornDB (3.9.0) can have up to 30 of your own (up to 10 of them from FansDB /
   StashDB). Each photo shows where it came from in its top corner: the site's own icon (fetched from the site once and
   kept in `data/site_icons`; its name when the site has none). Photos you added have no badge.
+- **Choose photos** (3.15.0, on a performer's page, people with the Performers permission): every photo ThePornDB,
+  FansDB, StashDB and Babepedia have for them, with what the app thought of each (**Not portrait**, **Same as another**,
+  **Two or more faces**). Click photos to choose up to 10, in the order to show them (arrows move one earlier / later);
+  click a chosen one (or its pencil) to set **the part shown**: drag the 2:3 frame, change its size with the slider or
+  the mouse wheel (arrow keys and + / − work too) — a landscape photo can be used this way. **Save** makes them the
+  performer's site photos (cropped, saved as WebP in your own-photos folder, so they're in every backup) and from then
+  on the app leaves that performer's photos alone. The button then reads **Photos chosen by you**; **Back to
+  automatic** in it shows what the app chooses again. Your own photos stay as they are. A chosen photo whose file is
+  missing (e.g. a backup restored without photos) is made again from its address by the photo check.
+- **The sites link each other** (3.15.0): a ThePornDB profile often lists the performer's StashDB / FansDB page, and
+  those list ThePornDB's (and sometimes Babepedia's). Whenever a performer is linked, with the daily job and at start,
+  the app follows those links: the FansDB / StashDB page is linked (when its API key is set), a name not on ThePornDB is
+  linked to the ThePornDB profile the address leads to, and a Babepedia page is linked. Your decisions stay: a site you
+  unlinked isn't linked again by itself (linking it by hand is), nor a name you left without a ThePornDB profile, nor
+  a profile you split a name off.
+- **Babepedia** (3.15.0; **FansDB / StashDB / Babepedia** button on a performer's page): Babepedia has no API, so for a
+  performer linked to their Babepedia page (pasted there, or linked by itself as above) the app reads **that public
+  page and its galleries** — nothing else, without signing in, one page every few seconds, obeying its robots.txt.
+  It uses the profile photos, the photos users uploaded and the galleries in which only this performer appears: all
+  of them for Faces and Choose photos, and the portrait ones to fill up to 10 photos after the other sites. If
+  Babepedia asks for a browser check, the app doesn't try to get past it: the panel (and a **!** on the Babepedia
+  button) says "Babepedia didn't answer (it asked for a browser check)", and it's tried again a day later. **Read
+  again** reads it now; **Unlink** removes the link and the photos it added to a ThePornDB profile. Pages are read
+  again every 30 days.
 - **Waiting for ThePornDB** (3.9.0, Server Settings → Performers): how long to wait for an answer (**Wait for
   ThePornDB**, 60 s by default, 10–600) and how many more tries after no answer (**Tries after no answer**, 2 by
   default, 0–5). Raise them if ThePornDB is slow for you; each try that gets no answer is logged.
@@ -914,11 +938,22 @@ and removes the waiting ones that no longer qualify. Approved and Not them stay 
 | At most … different faces kept per video | 40 | the clearest different ones |
 | Faces in photos smaller than | 48 px | performer photos with only a small face are left out |
 | Photos read per performer | 0 (all) | fewer is faster, more finds more |
+| Also learn their face from the sites' other photos | on | 3.15.0, see below |
+| Compare with at most … faces per performer | 50 | their photos first, then the sharpest site faces |
+| A face from the sites is sharp enough from | 50 | sharp faces score about 150 and up; blurred ones under 50 |
 | Suggest from a score of | 45 | waiting ones below it are removed |
 | A face counts when it's … points closer to them than to anyone else | 5 | 0 = always the closest |
 | At most … suggestions per video | 3 | the best ones |
 | At least … faces in the video that look like them | 1 | |
 | Approve by itself from a score of | 100 | 100 = never; adds the performer to the video |
+
+**More faces from the sites** (3.15.0): a profile shows at most 10 photos, but the sites often have many more. Each of
+those (ThePornDB's, FansDB's, StashDB's and Babepedia's) is read once — **Learning faces from the sites' photos** on
+Tasks, after the photo check at start and with the daily job — and only a photo with **one sharp face** counts: its
+face's numbers are kept in `data/derived.db`, the photo itself isn't. A face that doesn't look like the performer's
+other faces (a wrong photo on a site) is left out. The Faces tab counts them (**faces learnt from the sites' photos**),
+and a performer's page says how many of each Faces compares with. New ones make the next Finding faces compare every
+video again (without reading them again).
 
 Changing which pictures are read reads every video again at the next scan; changing the photo settings reads the
 photos again; changing the matching only compares again. The faces found are kept in `data/derived.db` (they can be

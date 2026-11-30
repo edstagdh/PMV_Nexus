@@ -12,8 +12,10 @@ import VideoCard from "../components/VideoCard.vue";
 import PerformerPicker from "../components/PerformerPicker.vue";
 import PhotoSlideshow from "../components/PhotoSlideshow.vue";
 import PerformerPhotos from "../components/PerformerPhotos.vue";
+import PhotoChooser from "../components/PhotoChooser.vue";
 import PerformerDetailsForm from "../components/PerformerDetailsForm.vue";
 import StashBoxPanel from "../components/StashBoxPanel.vue";
+import BabepediaPanel from "../components/BabepediaPanel.vue";
 import FaceVideos from "../components/faces/FaceVideos.vue";
 import PerformerPlaceholder from "../components/PerformerPlaceholder.vue";
 import { api, qs } from "../lib/api.js";
@@ -31,6 +33,7 @@ const error = ref("");
 const changing = ref(false);
 const busy = ref("");
 const showBio = ref(false);
+const choosing = ref(false); // 3.15.0 "Choose photos" (PhotoChooser)
 const showPhotos = ref(false); // t("Your photos") panel (2.16.0); always shown once there are some
 const canManage = computed(() => hasPermission("performers.manage"));
 
@@ -136,8 +139,13 @@ const STATUS_TEXT = {
             <a v-if="p?.url" :href="p.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><Icon name="external" :size="14" />ThePornDB</a>
             <a v-for="(url, site) in p?.links || {}" :key="site" :href="url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">{{ site }}</a>
             <a v-for="l in sbLinked" :key="l.box" :href="l.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><Icon name="external" :size="14" />{{ l.label }}</a>
+            <a v-if="prof.babepedia" :href="prof.babepedia.url" target="_blank" rel="noopener noreferrer nofollow" class="btn btn-sm"
+               :title="prof.babepedia.status === 'challenged' || prof.babepedia.status === 'error' ? prof.babepedia.note : ''"><Icon name="external" :size="14" />{{ "Babepedia" /* i18n-ignore */ }}<span
+               v-if="prof.babepedia.status === 'challenged' || prof.babepedia.status === 'error'" class="warn-dot" aria-hidden="true">!</span></a>
             <a v-for="l in localLinks" :key="l.url" :href="l.url" target="_blank" rel="noopener noreferrer nofollow" class="btn btn-ghost btn-sm"><Icon name="external" :size="13" />{{ l.label }}</a>
             <button v-if="canManage && local" class="btn btn-ghost btn-sm" @click="editingDetails = !editingDetails"><Icon name="edit" :size="14" />{{ $t("Edit details") }}</button>
+            <button v-if="canManage && owner" class="btn btn-ghost btn-sm" :title="$t('Pick which of the sites\' photos to show, and the part of each')"
+                    @click="choosing = true"><Icon name="image" :size="14" />{{ owner.photos_chosen ? $t("Photos chosen by you") : $t("Choose photos") }}</button>
             <button v-if="canManage && owner && !owner.custom_photos?.length" class="btn btn-ghost btn-sm" @click="showPhotos = !showPhotos">
               <Icon name="plus" :size="14" />{{ $t("Add your photo") }}</button>
             <span v-if="canManage && !p && prof.local" class="gender" role="group" :aria-label="$t('Gender')">
@@ -149,14 +157,16 @@ const STATUS_TEXT = {
               <button v-if="p" class="btn btn-ghost btn-sm" :disabled="busy === 'refresh'" @click="refresh">{{ busy === "refresh" ? $t("Refreshing…") : $t("Refresh") }}</button>
               <button class="btn btn-ghost btn-sm" @click="changing = !changing">{{ p ? $t("Wrong person?") : $t("Find on ThePornDB") }}</button>
             </template>
-            <button v-if="canManage && prof.status !== 'unknown'" class="btn btn-ghost btn-sm" @click="findingSb = !findingSb">{{ $t("FansDB / StashDB") }}</button>
+            <button v-if="canManage && prof.status !== 'unknown'" class="btn btn-ghost btn-sm" @click="findingSb = !findingSb">{{ $t("FansDB / StashDB / Babepedia") }}</button>
           </div>
         </div>
       </header>
 
       <PerformerDetailsForm v-if="editingDetails && local" :name="props.name" :details="local.details" @saved="editingDetails = false; load()" @cancel="editingDetails = false" />
+      <BabepediaPanel v-if="canManage && findingSb && prof.status !== 'unknown'" :name="props.name" :info="prof.babepedia" @changed="load" />
       <StashBoxPanel v-if="canManage && findingSb" :name="props.name" :sites="prof.stashbox_sites || []"
                      :linked="sbLinked" :on-tpdb="!!p" @changed="load" />
+      <PhotoChooser v-if="choosing && owner" :performer-id="owner.id" :name="prof.name" @close="choosing = false" @changed="load" />
       <PerformerPhotos v-if="canManage && owner && (showPhotos || owner.custom_photos?.length)" :performer="owner" :several="!p" @changed="load" />
 
       <section v-if="canManage && prof.configured && (changing || (!p && prof.status === 'review'))" class="card panel">
@@ -237,4 +247,5 @@ const STATUS_TEXT = {
   .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.75rem), 1fr)); }
 }
 .fav-btn.on { color: var(--chip-female, #ec4899); border-color: currentColor; }
+.warn-dot { margin-inline-start: 0.3rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--warning); color: #000; font-size: 0.7rem; font-weight: 800; display: inline-grid; place-items: center; }
 </style>

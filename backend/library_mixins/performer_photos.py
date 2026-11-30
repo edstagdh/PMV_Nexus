@@ -51,7 +51,7 @@ RULE = 3            # photo_info["rule"]: 2 = the 3.14.0 rules (faces counted); 
 PORTRAIT = 1.1      # height / width at least this: a portrait photo
 SAME_BITS = 6       # of 64: this close or closer = the same picture (about 90 % alike)
 MAX_CANDIDATES = 30  # ThePornDB photos looked at per profile (main image + posters)
-SITE_LABELS = {"FansDB": "fansdb", "StashDB": "stashdb"}   # created_by of photos a link added -> site
+SITE_LABELS = {"FansDB": "fansdb", "StashDB": "stashdb", "Babepedia": "babepedia"}   # created_by of photos a link added -> site
 
 
 def look(data: bytes) -> Optional[tuple[int, int, int]]:
@@ -289,14 +289,20 @@ class PerformerPhotosMixin:
         """Next to _all_photos(p): tpdb | fansdb | stashdb | own, for the badges."""
         custom = self._perf_custom.get(p["id"], [])
         own = lambda c: SITE_LABELS.get(c.get("created_by") or "", "own")   # noqa: E731
-        site = ["tpdb"] * len(self._photos_of(p)) + [
-            "fansdb" if Path(f).name.startswith("sb-fansdb-") else "stashdb" for f in self._perf_sb_photos.get(p["id"], [])]
+        if p["id"] in self._perf_picks:   # 3.15.0: chosen by you
+            site = self._picked_sources(p["id"])
+        else:
+            site = ["tpdb"] * len(self._photos_of(p)) + [
+                "fansdb" if Path(f).name.startswith("sb-fansdb-") else "stashdb" for f in self._perf_sb_photos.get(p["id"], [])]
+            site = site[:MAX_PHOTOS] if len(self._photos_of(p)) < MAX_PHOTOS else site[:len(self._photos_of(p))]
+            site += ["babepedia"] * len(self._perf_bp_photos.get(p["id"], []))   # 3.15.0: after them (_site_photos)
         return [own(c) for c in custom if c["main"]] + site[:len(self._site_photos(p))] + [own(c) for c in custom if not c["main"]]
 
     def _local_photo_sources(self, local_id: str) -> list[str]:
-        custom = self._perf_custom.get(local_id, [])
+        custom = self._local_custom(local_id)   # 3.15.0: without the sites' when you chose photos
         own = lambda c: SITE_LABELS.get(c.get("created_by") or "", "own")   # noqa: E731
-        return [own(c) for c in custom if c["main"]] + [own(c) for c in custom if not c["main"]]
+        picked = self._picked_sources(local_id) if local_id in self._perf_picks else []
+        return [own(c) for c in custom if c["main"]] + picked + [own(c) for c in custom if not c["main"]]
 
     # ---------------------------------------------------------------- filling a profile
     def _own_pics(self, owner: str, site_too: bool = False) -> list:
@@ -402,17 +408,28 @@ class PerformerPhotosMixin:
 
     async def _fill_link_photos(self, key: str, box: str, room: int, seen: list, label: str) -> dict:
         """One FansDB / StashDB link of a profile: its photos after ThePornDB's, `room` at most."""
-        from .. import images, safe_fetch
         row = self._perf_sb.get((key, box))
-        st = {"kept": 0, "removed": 0, "added": 0}
         if not row:
-            return st
+            return {"kept": 0, "removed": 0, "added": 0}
         data = dict(row.get("data") or {})
         urls = [u for u in (data.get("images") or []) if isinstance(u, str)]
+        sid = re.sub(r"[^0-9A-Za-z-]", "", str(row["sb_id"]))[:64] or "x"
+        new, st = await self._fill_site_photos(data, urls, room, seen, label, f"sb-{box}-{sid}")
+        if new != data:
+            self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
+            row["data"] = new
+        return st
+
+    async def _fill_site_photos(self, data: dict, urls: list[str], room: int, seen: list, label: str, prefix: str) -> tuple[dict, dict]:
+        """3.15.0 (was _fill_link_photos): the photos of one site's link -- FansDB, StashDB,
+        Babepedia -- after the others', `room` at most. data: the link's "photos" (file names),
+        "tried", "src", "rule". Files are "<prefix>-<url id>.webp" in the photos folder; only the
+        link's own recorded names are ever removed (_remove_sb_photo_files). -> (new data, counts)."""
+        from .. import images, safe_fetch
+        st = {"kept": 0, "removed": 0, "added": 0}
         tried: dict = dict(data.get("tried") or {})
         src: dict = dict(data.get("src") or {})
         folder = self.performer_photos_dir()
-        sid = re.sub(r"[^0-9A-Za-z-]", "", str(row["sb_id"]))[:64] or "x"
         names: list[str] = []
         gone: list[str] = []
         for name in data.get("photos") or []:
@@ -459,7 +476,7 @@ class PerformerPhotosMixin:
             if verdict != "kept":
                 tried[url] = verdict
                 continue
-            name = f"sb-{box}-{sid}-{_url_id(url)}.webp"
+            name = f"{prefix}-{_url_id(url)}.webp"
             folder.mkdir(parents=True, exist_ok=True)
             tmp = folder / (name + ".part")
             await asyncio.to_thread(tmp.write_bytes, webp)
@@ -474,10 +491,20 @@ class PerformerPhotosMixin:
         st["removed"] = len([n for n in gone if n not in names])
         new = {**data, "photos": names, "rule": RULE, "tried": {u: v for u, v in tried.items() if u in urls},
                "src": {n: src[n] for n in names}}
-        if new != data:
-            self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
-            row["data"] = new
         st["kept"] = len(names)
+        return new, st
+
+    async def _fill_bp_photos(self, key: str, room: int, seen: list) -> dict:
+        """3.15.0: the Babepedia link of a profile, like a FansDB / StashDB one (its portrait photos)."""
+        row = self._perf_bp.get(key)
+        if not row:
+            return {"kept": 0, "removed": 0, "added": 0}
+        from .babepedia_links import bp_prefix
+        data = dict(row.get("data") or {})
+        new, st = await self._fill_site_photos(data, self._bp_urls(row, display=True), room, seen, "Babepedia", bp_prefix(key))
+        if new != data:
+            self.db.set_performer_babepedia({**row, "data": new})
+            row["data"] = new
         return st
 
     _links_cache: Optional[dict] = None
@@ -503,12 +530,22 @@ class PerformerPhotosMixin:
             p = self._perf_by_id.get(profile_id)
             if not p:
                 return {"kept": 0, "removed": 0, "added": 0}
+            if profile_id in self._perf_picks:   # 3.15.0: you chose its photos -- left alone (photo_picks.py)
+                made = await self.renew_picks(profile_id)
+                if made:
+                    self._perf_load(force=True)
+                return {"kept": len(self._picked_paths(profile_id)), "removed": 0, "added": made}
             seen = await asyncio.to_thread(self._own_pics, profile_id, True)
             st = await self._fill_tpdb_photos(p, seen)
             room = MAX_PHOTOS - st["kept"]
             for key, box in self._profile_links(profile_id):
                 one = await self._fill_link_photos(key, box, max(0, room), seen, stashbox.BOXES.get(box, {}).get("label", box))
                 room -= one["kept"]
+                st["removed"] += one["removed"]
+                st["added"] += one["added"]
+            bp = self._bp_of(profile_id)      # 3.15.0: Babepedia's last (babepedia_links.py)
+            if bp:
+                one = await self._fill_bp_photos(bp[0], max(0, room), seen)
                 st["removed"] += one["removed"]
                 st["added"] += one["added"]
             self._perf_load(force=True)
@@ -522,11 +559,19 @@ class PerformerPhotosMixin:
         async with self._photo_lock():
             self._perf_load()
             owner = self._local_id(key)
+            if owner in self._perf_picks:   # 3.15.0: you chose its photos -- left alone (photo_picks.py)
+                made = await self.renew_picks(owner)
+                if made:
+                    self._perf_load(force=True)
+                return {**st, "kept": len(self._picked_paths(owner)), "added": made}
             seen = await asyncio.to_thread(self._own_pics, owner)
             site = [c for c in self._perf_custom.get(owner, []) if (c.get("created_by") or "") in SITE_LABELS]
             kept = 0
             boxes = [b for b in ("fansdb", "stashdb") if (key, b) in self._perf_sb]
-            checked = bool(boxes) and all((((self._perf_sb[(key, b)].get("data") or {}).get("rule")) or 0) >= 2 for b in boxes)
+            rules = [((self._perf_sb[(key, b)].get("data") or {}).get("rule")) or 0 for b in boxes]
+            if key in self._perf_bp:          # 3.15.0
+                rules.append((self._perf_bp[key].get("data") or {}).get("rule") or 0)
+            checked = bool(rules) and all(r >= 2 for r in rules)
             for c in site:
                 try:
                     raw = await asyncio.to_thread(Path(c["path"]).read_bytes)
@@ -540,14 +585,15 @@ class PerformerPhotosMixin:
                 kept += 1
                 if lk:
                     seen.append(pic)
-            for box in ("fansdb", "stashdb"):
-                row = self._perf_sb.get((key, box))
+            for box in ("fansdb", "stashdb", "babepedia"):   # 3.15.0: Babepedia's last
+                row = self._perf_bp.get(key) if box == "babepedia" else self._perf_sb.get((key, box))
                 if not row:
                     continue
                 data = dict(row.get("data") or {})
                 tried: dict = dict(data.get("tried") or {})
-                label = stashbox.BOXES.get(box, {}).get("label", box)
-                for url in [u for u in (data.get("images") or []) if isinstance(u, str)]:
+                label = "Babepedia" if box == "babepedia" else stashbox.BOXES.get(box, {}).get("label", box)
+                urls = self._bp_urls(row, display=True) if box == "babepedia" else data.get("images") or []
+                for url in [u for u in urls if isinstance(u, str)]:
                     if kept >= MAX_PHOTOS or self._shutting_down:
                         break
                     if tried.get(url) == "kept" or skip(tried.get(url)):
@@ -577,7 +623,10 @@ class PerformerPhotosMixin:
                     st["added"] += 1
                 new = {**data, "rule": RULE, "tried": tried}
                 if new != data:
-                    self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
+                    if box == "babepedia":
+                        self.db.set_performer_babepedia({**row, "data": new})
+                    else:
+                        self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
                     row["data"] = new
             st["kept"] = kept
             self._perf_load(force=True)
@@ -585,10 +634,16 @@ class PerformerPhotosMixin:
 
     # ---------------------------------------------------------------- what needs doing
     def _profile_needs_photos(self, p: dict) -> bool:
-        """Not checked by these rules yet, or room left and a site photo not tried yet."""
+        """Not checked by these rules yet, or room left and a site photo not tried yet.
+        3.15.0: photos you chose -- only when one's file is missing."""
+        if p["id"] in self._perf_picks:
+            return self._picks_missing(p["id"])
         if (p.get("photo_info") or {}).get("rule") != RULE:
             return True
         if any(((self._perf_sb.get(kb) or {}).get("data") or {}).get("rule") != RULE for kb in self._profile_links(p["id"])):
+            return True
+        bp = self._bp_of(p["id"])   # 3.15.0
+        if bp and (bp[1].get("data") or {}).get("rule") != RULE and self._bp_urls(bp[1], display=True):
             return True
         if len(self._site_photos(p)) >= MAX_PHOTOS:
             return False
@@ -599,6 +654,8 @@ class PerformerPhotosMixin:
             d = (self._perf_sb.get(kb) or {}).get("data") or {}
             if any(_open((d.get("tried") or {}).get(u)) for u in d.get("images") or []):
                 return True
+        if bp and any(_open(((bp[1].get("data") or {}).get("tried") or {}).get(u)) for u in self._bp_urls(bp[1], display=True)):
+            return True
         return False
 
     def _local_keys_with_site_photos(self) -> list[str]:
@@ -609,9 +666,20 @@ class PerformerPhotosMixin:
         for (key, _box), r in self._perf_sb.items():
             if key in linked or key in out:
                 continue
+            if self._local_id(key) in self._perf_picks:   # 3.15.0: chosen by you
+                if self._picks_missing(self._local_id(key)):
+                    out.append(key)
+                continue
             d = r.get("data") or {}
             site = sum(1 for c in self._perf_custom.get(self._local_id(key), []) if (c.get("created_by") or "") in SITE_LABELS)
             if d.get("rule") != RULE or (site < MAX_PHOTOS and any(_open((d.get("tried") or {}).get(u)) for u in d.get("images") or [])):
+                out.append(key)
+        for key, r in self._perf_bp.items():   # 3.15.0: Babepedia, the same way
+            if key in linked or key in out or self._local_id(key) in self._perf_picks:
+                continue
+            d, urls = r.get("data") or {}, self._bp_urls(r, display=True)
+            site = sum(1 for c in self._perf_custom.get(self._local_id(key), []) if (c.get("created_by") or "") in SITE_LABELS)
+            if urls and (d.get("rule") != RULE or (site < MAX_PHOTOS and any(_open((d.get("tried") or {}).get(u)) for u in urls))):
                 out.append(key)
         return out
 
@@ -657,15 +725,33 @@ class PerformerPhotosMixin:
     async def check_performer_photos_at_start(self) -> None:
         """The first start of 3.14.0 / 3.14.1 (and after a stop halfway): every profile by the new rules."""
         await asyncio.sleep(30)    # after the app has settled
+        try:   # 3.15.0: first the links the sites list to each other (site_links.py)
+            await self.auto_link_all()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("Linking the sites to each other failed")
+        try:   # 3.15.0: the Babepedia pages due (babepedia_links.py)
+            await self.babepedia_all()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("Reading Babepedia pages failed")
         try:
             await self.fill_all_performer_photos(title=L("Checking performer photos"))
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001
             logger.exception("Checking performer photos failed")
+        try:   # 3.15.0: then the faces in the sites' other photos (face_refs.py; only with Faces on)
+            await self.learn_faces_from_sites(title=L("Learning faces from the sites' photos"))
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("Learning faces from the sites' photos failed")
 
     # ---------------------------------------------------------------- the sites' icons (badges)
-    ICON_SITES = ("tpdb", "fansdb", "stashdb")
+    ICON_SITES = ("tpdb", "fansdb", "stashdb", "babepedia")
     ICON_KEEP = 30 * 86400     # fetched again after this
     ICON_RETRY = 86400         # a site that gave none: asked again after this
 
@@ -673,6 +759,8 @@ class PerformerPhotosMixin:
         from urllib.parse import urlsplit
         if site == "tpdb":
             base = tpdb.SITE_URL
+        elif site == "babepedia":   # 3.15.0
+            base = "https://www.babepedia.com/"
         else:
             try:
                 base = stashbox.site_url(site, "x")

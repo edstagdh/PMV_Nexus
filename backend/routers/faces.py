@@ -176,7 +176,8 @@ async def set_faces_settings(payload: FacesConfig, user: AuthContext = Depends(r
     save_overrides(faces=payload.model_dump())
     logger.info("Faces settings changed by {}: {}", user.username,
                 ", ".join(f"{k} {getattr(before, k)} -> {v}" for k, v in payload.model_dump().items() if getattr(before, k) != v) or "nothing")
-    compare = ("suggest_score", "auto_approve_score", "min_support", "margin", "max_per_video")
+    compare = ("suggest_score", "auto_approve_score", "min_support", "margin", "max_per_video",
+               "site_refs", "max_refs", "ref_min_sharpness")   # 3.15.0: the faces compared with
     if payload.enabled and any(getattr(before, k) != getattr(payload, k) for k in compare):
         library_manager.request_face_scan("manual", [], rematch=True)   # the videos read so far, compared again
     library_manager.db._note_change(["faces"])

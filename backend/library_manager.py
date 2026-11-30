@@ -47,6 +47,10 @@ from .library_mixins.playlists import PlaylistsMixin
 from .library_mixins.local_upload import LocalUploadMixin
 from .library_mixins.wall import WallMixin
 from .library_mixins.performer_photos import PerformerPhotosMixin
+from .library_mixins.face_refs import FaceRefsMixin
+from .library_mixins.site_links import SiteLinksMixin
+from .library_mixins.photo_picks import PhotoPicksMixin
+from .library_mixins.babepedia_links import BabepediaMixin
 
 
 class LibraryManager(
@@ -83,6 +87,10 @@ class LibraryManager(
     WatchPositionsMixin,
     WallMixin,
     PerformerPhotosMixin,
+    FaceRefsMixin,
+    SiteLinksMixin,
+    PhotoPicksMixin,
+    BabepediaMixin,
 ):
     """Composes every mixin above into the one class the rest of the app
     uses. Method resolution order (MRO) only matters if two mixins define

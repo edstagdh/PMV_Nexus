@@ -469,7 +469,12 @@ class FacesConfig(BaseModel):
       max_per_video      -- at most this many suggestions per video (the best ones)
       upscale_small      -- small pictures (seekbar previews, frames) are enlarged 2x before reading
       photo_min_face_px  -- smaller faces in performer photos are left out
-      max_photos_per_performer -- photos read per performer (0 = all of them)"""
+      max_photos_per_performer -- photos read per performer (0 = all of them)
+      (3.15.0, library_mixins/face_refs.py)
+      site_refs          -- also learn each performer's face from the sites' photos that aren't shown
+                            (only photos with one sharp face; the photos aren't kept, only the face's numbers)
+      max_refs           -- at most this many faces per performer are compared with (their photos first)
+      ref_min_sharpness  -- a face less sharp than this (variance of the Laplacian) isn't learnt"""
     enabled: bool = False
     scan_new: bool = True
     use_storyboards: bool = True
@@ -487,6 +492,9 @@ class FacesConfig(BaseModel):
     upscale_small: bool = True
     photo_min_face_px: int = Field(48, ge=16, le=512)
     max_photos_per_performer: int = Field(0, ge=0, le=50)
+    site_refs: bool = True
+    max_refs: int = Field(50, ge=5, le=200)
+    ref_min_sharpness: int = Field(50, ge=0, le=1000)
 
 
 class Settings(BaseModel):

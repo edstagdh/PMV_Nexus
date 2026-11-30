@@ -32,6 +32,7 @@ from ..i18n import L
 from ..resources import AUTO, JOB, resources
 from ..spellings import fold
 from .. import activity, faces
+from .face_refs import consistent_refs
 
 STATUSES = ("suggested", "approved", "rejected")
 SAME_FACE = 0.85     # two faces of one video this alike are one face shown again: only the better one is kept
@@ -204,7 +205,16 @@ class FacesMixin:
             state["detail"] = None
             if self._face_stop:
                 return self._face_finish(act, stats, started, stopped=True)
-            index = faces.RefIndex({pid: [e for _n, e in rows] for pid, rows in refs.items()})
+            # 3.15.0: with the faces learnt from the sites' other photos (face_refs.py), the ones
+            # that don't look like the rest left out, at most max_refs per performer
+            site_mark = self._site_refs_mark()
+            if cfg.site_refs:
+                site = await asyncio.to_thread(self._site_ref_embeddings)
+                for pid in set(site) & set(people):
+                    refs[pid] = refs.get(pid, []) + site[pid]
+            refs_changed = refs_changed or site_mark != self.db.get_app_state("faces_site_refs_used", "")
+            use = {pid: consistent_refs(rows, cfg.max_refs) for pid, rows in refs.items()}
+            index = faces.RefIndex({pid: [e for _n, e in rows] for pid, rows in use.items()})
             full_compare = refs_changed or rematch or self.face_match_outdated()
 
             # 2. the videos' pictures
@@ -254,6 +264,7 @@ class FacesMixin:
                     state["done"] += 1
                 if not self._face_stop:
                     self.db.set_app_state("faces_match_version", MATCH_VERSION)
+                    self.db.set_app_state("faces_site_refs_used", site_mark)
             self._face_finish(act, stats, started, stopped=self._face_stop)
         except faces.FacesUnavailable as exc:
             logger.warning("Faces: {}", exc)
@@ -741,7 +752,7 @@ class FacesMixin:
         pid = self._face_person_of_key(key)
         n = sum(1 for r in self.db.face_match_rows(status="suggested")
                 if r["video_id"] in self._items and who.canonical(r["performer_id"]) == pid)
-        return {"performer_id": pid, "waiting": n}
+        return {"performer_id": pid, "waiting": n, "refs": self.face_ref_count(pid)}   # 3.15.0: faces compared with
 
 
 class _Resolver:

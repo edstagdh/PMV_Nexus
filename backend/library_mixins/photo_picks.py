@@ -1,0 +1,327 @@
+"""Choosing a performer's photos yourself (3.15.0).
+
+By default the app picks a profile's photos (performer_photos.py: ThePornDB's, then FansDB's and
+StashDB's, portrait only, no duplicates, one face). "Choose photos" on the performer page lists
+every photo the sites have for them (photo_choices) and you pick up to MAX_PHOTOS, each with the
+part of it to show -- made exactly 2:3, the photo frame (images.crop_portrait).
+
+Once you did, those are the performer's site photos (performers._site_photos / _local_photos)
+and the automatic choice leaves this performer alone: nothing downloaded, nothing removed.
+"Back to automatic" (clear_photo_picks) shows what the app chose again -- its files were kept.
+
+Where things are:
+- what you chose: library.db performer_picks (owner -> [{url, source, crop, file}]), in backups;
+- the cropped photos: the own-photos folder (backed up like your own photos), named
+  "pick-<owner>-<photo id>-<crop id>.webp" (PICK_NAME; the only files this deletes, and only
+  those it recorded). A missing one (a restore without photos) is made again from its address
+  and crop by the photo check (renew_picks);
+- the pictures shown while choosing: fetched by the server with safe_fetch (only the addresses
+  the sites list for this performer -- never one sent by the browser), checked to be a picture,
+  kept a day in <cache>/photo-choices.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import io
+import json
+import os
+import re
+import time
+from pathlib import Path
+from typing import Optional
+
+from loguru import logger
+
+from ..i18n import L
+from .. import stashbox
+from .performers import MAX_PHOTOS, PerformerError
+
+PICK_NAME = re.compile(r"pick-[0-9A-Za-z]{1,40}-[0-9a-f]{16}-[0-9a-f]{8}\.webp")
+CHOICE_NAME = re.compile(r"[0-9a-f]{16}\.img")
+CACHE_DAYS = 2
+MAX_CHOICES = 150
+FETCHING = 4          # pictures fetched at once while choosing
+MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif", "BMP": "image/bmp"}
+
+
+def choice_id(url: str) -> str:
+    return hashlib.sha1(url.encode()).hexdigest()[:16]
+
+
+def picture_type(data: bytes) -> Optional[str]:
+    """BLOCKING. The MIME type of a picture Pillow reads (only those are sent to the browser)."""
+    from PIL import Image, UnidentifiedImageError
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            return MIME.get(im.format or "")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError):
+        return None
+
+
+class PhotoPicksMixin:
+    _choice_sem: Optional[asyncio.Semaphore] = None
+
+    # ---------------------------------------------------------------- state (performers._perf_load)
+    def _load_picks(self) -> dict:
+        out: dict = {}
+        folder = self.settings.own_photos_dir
+        for r in self.db.performer_pick_rows():
+            try:
+                picks = json.loads(r["picks"] or "[]")
+            except ValueError:
+                picks = []
+            good = []
+            for pk in picks if isinstance(picks, list) else []:
+                if isinstance(pk, dict) and isinstance(pk.get("url"), str) and PICK_NAME.fullmatch(str(pk.get("file") or "")):
+                    good.append({**pk, "path": str(folder / pk["file"])})
+            if good:
+                out[r["owner"]] = good
+        return out
+
+    def _picked_paths(self, owner: str) -> list[str]:
+        return [pk["path"] for pk in self._perf_picks.get(owner, []) if Path(pk["path"]).is_file()][:MAX_PHOTOS]
+
+    def _picked_sources(self, owner: str) -> list[str]:
+        return [pk.get("source") or "own" for pk in self._perf_picks.get(owner, []) if Path(pk["path"]).is_file()][:MAX_PHOTOS]
+
+    def _pick_files(self) -> list[Path]:
+        """Every chosen photo's file (Maintenance -> Untracked files keeps them)."""
+        return [Path(pk["path"]) for picks in self._perf_picks.values() for pk in picks]
+
+    def _picks_missing(self, owner: str) -> bool:
+        return any(not Path(pk["path"]).is_file() for pk in self._perf_picks.get(owner, []))
+
+    def _move_picks(self, from_owner: str, to_owner: str) -> None:
+        """A name that got its ThePornDB profile: what you chose for it goes with it (after the
+        profile's own choice, if it has one)."""
+        moved = self._perf_picks.get(from_owner)
+        if not moved:
+            return
+        have = self._perf_picks.get(to_owner, [])
+        urls = {pk["url"] for pk in have}
+        merged = have + [pk for pk in moved if pk["url"] not in urls]
+        self.db.set_performer_picks(to_owner, [{k: v for k, v in pk.items() if k != "path"} for pk in merged], "moved")
+        self.db.delete_performer_picks(from_owner)
+        self._perf_picks[to_owner] = merged
+        self._perf_picks.pop(from_owner, None)
+
+    # ---------------------------------------------------------------- what can be chosen
+    def _pick_owner(self, owner: str) -> tuple[str, str]:
+        """-> ("p", profile id) | ("l", name key). Raises PerformerError."""
+        self._perf_load()
+        if owner in self._perf_by_id:
+            return "p", owner
+        named = self._local_name(owner)
+        if named:
+            return "l", named[0]
+        raise PerformerError(L('Performer not found'), 404)
+
+    def _photo_choices(self, owner: str) -> list[dict]:
+        """[{id, source, url, path (a saved copy or None), verdict}] -- ThePornDB's first, then
+        FansDB's, StashDB's, Babepedia's; the photos you chose are always among them."""
+        kind, ident = self._pick_owner(owner)
+        folder = self.performer_photos_dir()
+        out: list[dict] = []
+
+        def add(source: str, url, verdict=None, path=None) -> None:
+            if isinstance(url, str) and re.match(r"^https?://", url, re.I):
+                out.append({"id": choice_id(url), "source": source, "url": url, "verdict": verdict,
+                            "path": path if path and Path(path).is_file() else None})
+
+        if kind == "p":
+            p = self._perf_by_id[ident]
+            info = p.get("photo_info") or {}
+            tried, src = info.get("tried") or {}, info.get("src") or {}
+            files = {src[Path(f).name]: f for f in self._photos_of(p) if Path(f).name in src}
+            for n, u in src.items():     # a saved one not shown (another rule since)
+                if isinstance(n, str) and re.fullmatch(r"[\w.-]{1,120}", n) and u not in files:
+                    files[u] = str(folder / n)
+            for u in self._tpdb_candidates(p.get("data") or {}):
+                add("tpdb", u, tried.get(u), files.get(u))
+            links = self._profile_links(ident)
+        else:
+            links = [(ident, b) for b in stashbox.BOXES if (ident, b) in self._perf_sb]
+        for key, box in links:
+            d = (self._perf_sb.get((key, box)) or {}).get("data") or {}
+            tried, src = d.get("tried") or {}, d.get("src") or {}
+            files = {u: str(folder / n) for n, u in src.items() if isinstance(n, str) and re.fullmatch(r"sb-[\w-]+\.webp", n)}
+            for u in d.get("images") or []:
+                add(box, u, tried.get(u), files.get(u))
+        for source, u in self._extra_choice_urls(owner):   # Babepedia's (babepedia_links.py)
+            add(source, u)
+        for pk in self._perf_picks.get(owner, []):
+            add(pk.get("source") or "own", pk["url"])
+        seen: set = set()
+        uniq = []
+        for c in out:
+            if c["id"] not in seen:
+                seen.add(c["id"])
+                v = c["verdict"]
+                c["verdict"] = "failed" if isinstance(v, str) and v.startswith("failed") else v
+                uniq.append(c)
+        return uniq[:MAX_CHOICES]
+
+    def photo_choices(self, owner: str) -> dict:
+        """For the "Choose photos" dialog. Addresses aren't sent: the pictures come through
+        photo_choice_image, by id."""
+        choices = self._photo_choices(owner)
+        picks = self._perf_picks.get(owner, [])
+        self._prune_choice_cache()
+        return {"chosen": owner in self._perf_picks, "max": MAX_PHOTOS,
+                "choices": [{"id": c["id"], "source": c["source"], "verdict": c["verdict"]} for c in choices],
+                "picks": [{"id": choice_id(pk["url"]), "crop": pk.get("crop")} for pk in picks]}
+
+    def _choice_cache(self) -> Path:
+        return self.settings.cache_dir / "photo-choices"
+
+    def _prune_choice_cache(self) -> None:
+        folder = self._choice_cache()
+        if not folder.is_dir():
+            return
+        old = time.time() - CACHE_DAYS * 86400
+        for f in folder.iterdir():
+            try:
+                if CHOICE_NAME.fullmatch(f.name) and f.is_file() and f.stat().st_mtime < old:
+                    f.unlink()
+            except OSError:
+                pass
+
+    async def _choice_bytes(self, c: dict) -> bytes:
+        """A choice's picture: the saved copy, else the cached one, else fetched (safe_fetch)."""
+        from .. import safe_fetch
+        if c["path"]:
+            try:
+                return await asyncio.to_thread(Path(c["path"]).read_bytes)
+            except OSError:
+                pass
+        cached = self._choice_cache() / f"{c['id']}.img"
+        if cached.is_file():
+            try:
+                return await asyncio.to_thread(cached.read_bytes)
+            except OSError:
+                pass
+        if self._choice_sem is None:
+            PhotoPicksMixin._choice_sem = asyncio.Semaphore(FETCHING)
+        async with self._choice_sem:
+            if cached.is_file():
+                return await asyncio.to_thread(cached.read_bytes)
+            try:
+                data = await safe_fetch.fetch_image(c["url"])
+            except safe_fetch.FetchRefused as exc:
+                raise PerformerError(L("{site} didn't send that picture: {problem}",
+                                       site=stashbox.BOXES.get(c["source"], {}).get("label") or SITE_NAMES.get(c["source"], c["source"]),
+                                       problem=str(exc)), 502) from None
+            if not await asyncio.to_thread(picture_type, data):
+                raise PerformerError(L("That isn't a picture the app can read"), 502)
+            try:
+                cached.parent.mkdir(parents=True, exist_ok=True)
+                tmp = cached.with_name(cached.name + ".part")
+                await asyncio.to_thread(tmp.write_bytes, data)
+                os.replace(tmp, cached)
+            except OSError as exc:
+                logger.debug("Photo choice not cached: {}", exc)
+            return data
+
+    async def photo_choice_image(self, owner: str, cid: str) -> tuple[bytes, str]:
+        c = next((c for c in self._photo_choices(owner) if c["id"] == cid), None)
+        if not c:
+            raise PerformerError(L('Photo not found'), 404)
+        data = await self._choice_bytes(c)
+        kind = await asyncio.to_thread(picture_type, data)
+        if not kind:
+            raise PerformerError(L("That isn't a picture the app can read"), 502)
+        return data, kind
+
+    # ---------------------------------------------------------------- choosing
+    async def set_photo_picks(self, owner: str, picks: list[dict], user: str) -> dict:
+        """picks: [{"id", "crop": [x, y, w, h] | None}] in the order shown. Every photo is made
+        first; only then is the choice saved and the photos of an earlier choice deleted -- a
+        picture that can't be fetched changes nothing."""
+        from .. import images
+        if not picks:
+            raise PerformerError(L("Choose at least one photo, or go back to the automatic choice"))
+        if len(picks) > MAX_PHOTOS:
+            raise PerformerError(L("{n} photos at most", n=MAX_PHOTOS))
+        ids = [str(pk.get("id") or "") for pk in picks]
+        if len(set(ids)) != len(ids):
+            raise PerformerError(L("A photo is chosen twice"))
+        async with self._photo_lock():
+            by_id = {c["id"]: c for c in self._photo_choices(owner)}
+            folder = self.settings.own_photos_dir
+            made: list[dict] = []
+            written: list[Path] = []
+            try:
+                for n, pk in enumerate(picks):
+                    c = by_id.get(ids[n])
+                    if not c:
+                        raise PerformerError(L("Photo {n} isn't one of this performer's any more -- open the list again", n=n + 1))
+                    crop = pk.get("crop")
+                    try:
+                        webp = await asyncio.to_thread(images.crop_portrait, await self._choice_bytes(c), crop)
+                    except ValueError as exc:
+                        raise PerformerError(L("Photo {n}: {problem}", n=n + 1, problem=str(exc))) from None
+                    crop_id = hashlib.sha1(json.dumps(crop).encode()).hexdigest()[:8]
+                    name = f"pick-{re.sub(r'[^0-9A-Za-z]', '', owner)[:40]}-{c['id']}-{crop_id}.webp"
+                    dest = folder / name
+                    if not dest.is_file():
+                        folder.mkdir(parents=True, exist_ok=True)
+                        tmp = dest.with_name(name + ".part")
+                        await asyncio.to_thread(tmp.write_bytes, webp)
+                        os.replace(tmp, dest)
+                        written.append(dest)
+                    made.append({"url": c["url"], "source": c["source"], "crop": crop, "file": name})
+            except BaseException:
+                for f in written:          # nothing saved: the new files go again
+                    f.unlink(missing_ok=True)
+                raise
+            old = {pk["file"] for pk in self._perf_picks.get(owner, [])}
+            self.db.set_performer_picks(owner, made, user)
+            self._remove_pick_files(old - {m["file"] for m in made})
+            self._perf_load(force=True)
+        logger.info("Performer {}: {} photos chosen by {}", self._photo_owner_name(owner) or owner, len(made), user)
+        return {"ok": True, "chosen": len(made)}
+
+    async def clear_photo_picks(self, owner: str, user: str) -> dict:
+        """Back to the photos the app chooses (still there: they were kept)."""
+        self._pick_owner(owner)
+        async with self._photo_lock():
+            old = {pk["file"] for pk in self._perf_picks.get(owner, [])}
+            self.db.delete_performer_picks(owner)
+            self._remove_pick_files(old)
+            self._perf_load(force=True)
+        logger.info("Performer {}: back to the automatic photos ({})", self._photo_owner_name(owner) or owner, user)
+        return {"ok": True}
+
+    def _remove_pick_files(self, names) -> None:
+        """Only chosen photos' files (PICK_NAME), only in the own-photos folder."""
+        folder = self.settings.own_photos_dir
+        for n in names:
+            if isinstance(n, str) and PICK_NAME.fullmatch(n):
+                try:
+                    (folder / n).unlink(missing_ok=True)
+                except OSError as exc:
+                    logger.warning("Couldn't delete the photo {}: {}", folder / n, exc)
+
+    async def renew_picks(self, owner: str) -> int:
+        """The photo check (holding _photo_lock): a chosen photo whose file is gone is made again
+        from its address and crop. -> how many. One that can't be fetched now is tried next time."""
+        from .. import images, safe_fetch
+        n = 0
+        for pk in self._perf_picks.get(owner, []):
+            dest = Path(pk["path"])
+            if dest.is_file() or self._shutting_down:
+                continue
+            try:
+                webp = await asyncio.to_thread(images.crop_portrait, await safe_fetch.fetch_image(pk["url"]), pk.get("crop"))
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dest.with_name(dest.name + ".part")
+                await asyncio.to_thread(tmp.write_bytes, webp)
+                os.replace(tmp, dest)
+                n += 1
+            except (safe_fetch.FetchRefused, ValueError, OSError) as exc:
+                logger.info("A chosen photo of {} couldn't be made again: {}", self._photo_owner_name(owner) or owner, exc)
+        return n
+
+
+SITE_NAMES = {"tpdb": "ThePornDB", "fansdb": "FansDB", "stashdb": "StashDB", "babepedia": "Babepedia"}

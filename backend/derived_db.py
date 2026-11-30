@@ -46,6 +46,21 @@ CREATE TABLE IF NOT EXISTS face_refs (
     quality      REAL,
     PRIMARY KEY (performer_id, photo)
 );
+-- 3.15.0: more faces of a performer, from the sites' photos that aren't shown (library_mixins/face_refs.py):
+-- one row per photo address, its face's numbers (the photo itself isn't kept)
+CREATE TABLE IF NOT EXISTS face_site_refs (
+    performer_id TEXT NOT NULL,
+    url_id       TEXT NOT NULL,        -- sha1(url)[:16]
+    source       TEXT NOT NULL,        -- tpdb | fansdb | stashdb | babepedia
+    url          TEXT NOT NULL,
+    version      INTEGER NOT NULL,     -- faces.MODEL_VERSION
+    verdict      TEXT NOT NULL,        -- ok | none | many | blurry | failed:<time>
+    embedding    BLOB,                 -- 128 float32 when ok
+    quality      REAL,
+    sharp        REAL,                 -- how sharp the face is (variance of the Laplacian)
+    checked_at   REAL NOT NULL,
+    PRIMARY KEY (performer_id, url_id)
+);
 -- faces found in a video's pictures (seekbar previews, thumbnail, frames)
 CREATE TABLE IF NOT EXISTS face_detections (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -150,6 +165,35 @@ class DerivedDB:
         self._conn.executemany("DELETE FROM face_refs WHERE performer_id = ? AND photo = ?", list(keys))
         self._conn.commit()
 
+    # ------------------------------------------------------------ faces from more site photos (3.15.0)
+    def face_site_ref_rows(self, performer_id: Optional[str] = None) -> list[dict]:
+        sql = "SELECT performer_id, url_id, source, url, version, verdict, embedding, quality, sharp, checked_at FROM face_site_refs"
+        args: tuple = ()
+        if performer_id is not None:
+            sql += " WHERE performer_id = ?"
+            args = (performer_id,)
+        return [dict(r) for r in self._conn.execute(sql, args)]
+
+    def set_face_site_ref(self, performer_id: str, url_id: str, source: str, url: str, version: int, verdict: str,
+                          embedding: Optional[bytes], quality: Optional[float], sharp: Optional[float], at: float) -> None:
+        self._conn.execute("INSERT OR REPLACE INTO face_site_refs (performer_id, url_id, source, url, version, verdict, embedding, "
+                           "quality, sharp, checked_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           (performer_id, url_id, source, url, version, verdict, embedding, quality, sharp, at))
+        self._conn.commit()
+
+    def delete_face_site_refs(self, performer_id: str, url_ids: Optional[Iterable[str]] = None) -> None:
+        if url_ids is None:
+            self._conn.execute("DELETE FROM face_site_refs WHERE performer_id = ?", (performer_id,))
+        else:
+            self._conn.executemany("DELETE FROM face_site_refs WHERE performer_id = ? AND url_id = ?",
+                                   [(performer_id, u) for u in url_ids])
+        self._conn.commit()
+
+    def face_site_refs_mark(self) -> str:
+        """Changes whenever a usable face is added or removed (Finding faces then compares again)."""
+        r = self._conn.execute("SELECT COUNT(*), COALESCE(MAX(checked_at), 0) FROM face_site_refs WHERE verdict = 'ok'").fetchone()
+        return f"{r[0]}:{r[1]}"
+
     def face_scan_of(self, video_id: str) -> Optional[dict]:
         """3.14.1: when a video was read and how many faces were kept, or None (not read)."""
         r = self._conn.execute("SELECT scanned_at, faces FROM face_scans WHERE video_id = ?", (video_id,)).fetchone()
@@ -209,5 +253,6 @@ class DerivedDB:
     def face_counts(self) -> dict:
         scans = self._conn.execute("SELECT COUNT(*), COALESCE(SUM(faces), 0) FROM face_scans").fetchone()
         refs = self._conn.execute("SELECT COUNT(DISTINCT performer_id) FROM face_refs WHERE embedding IS NOT NULL").fetchone()
+        site = self._conn.execute("SELECT COUNT(*) FROM face_site_refs WHERE verdict = 'ok'").fetchone()   # 3.15.0
         size = self._conn.execute("SELECT COALESCE(SUM(LENGTH(embedding) + COALESCE(LENGTH(crop), 0)), 0) FROM face_detections").fetchone()
-        return {"videos": scans[0], "faces": scans[1], "performers": refs[0], "size": int(size[0] or 0)}
+        return {"videos": scans[0], "faces": scans[1], "performers": refs[0], "size": int(size[0] or 0), "site_faces": site[0]}

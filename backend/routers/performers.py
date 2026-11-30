@@ -5,17 +5,20 @@ admin the review list and the matching actions. See library_mixins/performers.py
 from __future__ import annotations
 
 import asyncio
+import re
 
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
+from loguru import logger
 from pydantic import BaseModel, Field
 
 from ..i18n import L
 from .. import activity, tpdb
 from ..config import save_overrides
 from ..library_manager import library_manager
+from ..spellings import fold
 from ..library_mixins.performers import PerformerError
 from ..security import AuthContext, require_permission
 from ..spellings import spellings
@@ -165,7 +168,19 @@ class StashBoxLink(BaseModel):
 
 @router.post("/api/performers/stashbox/link")
 async def performers_stashbox_link(body: StashBoxLink, user: AuthContext = Depends(_manager)):
-    return await _run(library_manager.stashbox_link(body.name, body.box, body.id, user.username, body.photos))
+    out = await _run(library_manager.stashbox_link(body.name, body.box, body.id, user.username, body.photos))
+    library_manager.note_sb_unlinked(fold(body.name), body.box, False)   # 3.15.0: linked by hand again
+    out["also_linked"] = await _also_linked(body.name, user.username)
+    return out
+
+
+async def _also_linked(name: str, user: str) -> list[str]:
+    """3.15.0: the sites the new link lists, linked too (library_mixins/site_links.py); never fails the request."""
+    try:
+        return await library_manager.auto_link_sites(name, user)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Linking the other sites of '{}' failed: {}", name, exc)
+        return []
 
 
 class StashBoxUnlink(BaseModel):
@@ -179,6 +194,43 @@ def performers_stashbox_unlink(body: StashBoxUnlink, user: AuthContext = Depends
         return library_manager.stashbox_unlink(body.name, body.box)
     except PerformerError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+# ---- 3.15.0 Babepedia (backend/babepedia.py, library_mixins/babepedia_links.py)
+class BabepediaLink(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    url: str = Field(..., min_length=10, max_length=500)
+
+
+@router.post("/api/performers/babepedia/link")
+async def performers_babepedia_link(body: BabepediaLink, user: AuthContext = Depends(_manager)):
+    """Links a name to its Babepedia page; the page is read in the background."""
+    try:
+        return library_manager.babepedia_link(body.name, body.url, user.username)
+    except PerformerError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+@router.post("/api/performers/babepedia/unlink")
+def performers_babepedia_unlink(body: NameBody, user: AuthContext = Depends(_manager)):
+    try:
+        return library_manager.babepedia_unlink(body.name)
+    except PerformerError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+@router.post("/api/performers/babepedia/read")
+async def performers_babepedia_read(body: NameBody, user: AuthContext = Depends(_manager)):
+    """Reads the linked page again now (and fills the photos)."""
+    library_manager._perf_load()
+    key = fold(body.name)
+    row = library_manager._perf_names.get(key) or {}
+    found = library_manager._bp_of(row["performer_id"]) if row.get("status") == "linked" and row.get("performer_id") else None
+    key = found[0] if found else key
+    if key not in library_manager._perf_bp:
+        raise HTTPException(status_code=404, detail=L("Not linked to Babepedia"))
+    status = await library_manager.read_babepedia(key)
+    return {"status": status, "babepedia": library_manager._bp_info([key])}
 
 
 @router.get("/api/performers/overview")
@@ -195,7 +247,8 @@ async def performers_search(q: str = Query(min_length=1), user: AuthContext = De
 @router.post("/api/performers/link")
 async def performers_link(body: LinkBody, user: AuthContext = Depends(_manager)):
     await _run(library_manager.link_performer(body.name, body.tpdb_id))
-    return library_manager.performer_profile(body.name)
+    also = await _also_linked(body.name, user.username)
+    return {**library_manager.performer_profile(body.name), "also_linked": also}
 
 
 @router.post("/api/performers/skip")
@@ -277,6 +330,45 @@ def performers_main_photo(performer_id: str, body: MainPhoto, user: AuthContext 
     except PerformerError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     return {"ok": True}
+
+
+# ---- 3.15.0 choosing the photos yourself (library_mixins/photo_picks.py)
+class PickOne(BaseModel):
+    id: str = Field(..., pattern=r"^[0-9a-f]{16}$")
+    crop: list[float] | None = Field(None, min_length=4, max_length=4)
+
+
+class PicksBody(BaseModel):
+    picks: list[PickOne] = Field(..., min_length=1, max_length=10)
+
+
+@router.get("/api/performers/{performer_id}/photo-choices")
+def performers_photo_choices(performer_id: str, user: AuthContext = Depends(_manager)):
+    """Every photo the sites have for a performer (ids, not addresses) and what you chose."""
+    try:
+        return library_manager.photo_choices(performer_id)
+    except PerformerError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+@router.get("/api/performers/{performer_id}/photo-choices/{choice_id}")
+async def performers_photo_choice(performer_id: str, choice_id: str, user: AuthContext = Depends(_manager)):
+    """One of them: fetched by the server, only from the addresses the sites list for this performer."""
+    if not re.fullmatch(r"[0-9a-f]{16}", choice_id):
+        raise HTTPException(status_code=404, detail=L('Photo not found'))
+    data, kind = await _run(library_manager.photo_choice_image(performer_id, choice_id))
+    return Response(data, media_type=kind, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/api/performers/{performer_id}/photo-choices")
+async def performers_choose_photos(performer_id: str, body: PicksBody, user: AuthContext = Depends(_manager)):
+    return await _run(library_manager.set_photo_picks(performer_id, [p.model_dump() for p in body.picks], user.username))
+
+
+@router.delete("/api/performers/{performer_id}/photo-choices")
+async def performers_auto_photos(performer_id: str, user: AuthContext = Depends(_manager)):
+    """Back to the photos the app chooses."""
+    return await _run(library_manager.clear_photo_picks(performer_id, user.username))
 
 
 @router.post("/api/performers/photos/convert")
