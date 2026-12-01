@@ -116,7 +116,8 @@ class UntrackedFilesMixin:
                 continue
             for dirpath, dirs, names in os.walk(root, onerror=lambda e: errors.append(str(e))):
                 # uploads still being received/checked; 720p playback pieces (deleted when playback stops)
-                dirs[:] = [d for d in dirs if d not in (".incoming", ".transcode")]
+                # 3.16.0: pictures shown while choosing performer photos (deleted when the dialog closes)
+                dirs[:] = [d for d in dirs if d not in (".incoming", ".transcode", ".photo-choices")]
                 if Path(dirpath).name in (storyboard.FOLDER, video_frames.FOLDER):
                     # Seekbar previews (2.21.0) and video frames (3.2.0): only those of videos no longer in the library
                     # (and none being made right now, "<id>.part").

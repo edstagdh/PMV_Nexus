@@ -227,7 +227,7 @@ async def set_cache_dir(payload: DownloadDirRequest, user: AuthContext = Depends
 
 
 class AppFolderRequest(BaseModel):
-    kind: str = Field(..., pattern="^(performer_photos|own_photos|generated)$")
+    kind: str = Field(..., pattern="^(performer_photos|own_photos|generated|backups)$")   # 3.16.0: backups
     new_dir: str = Field("", max_length=1000)   # generated: "" = back into the cache folder
     move_existing: bool = True
 

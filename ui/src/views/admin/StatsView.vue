@@ -9,6 +9,9 @@
 //    themselves (whole history); the other activity counts and watching are
 //    recorded from 2.11.0 on.
 //  - The library now: codecs, resolutions, top tags / performers... (GET /api/stats/live).
+// 3.16.0: two tabs -- "Now" (what's running, every drive with the app's folders on it, the
+// library, performers, faces, songs) and "Over time" (the range charts, free space per drive in
+// the drive's colour, most watched).
 import { t, formatNumber, tn, locale } from "../../lib/i18n.js";
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import Icon from "../../components/Icon.vue";
@@ -17,11 +20,16 @@ import { api } from "../../lib/api.js";
 import { formatBytes, formatUptime } from "../../lib/format.js";
 import { toast } from "../../stores/toast.js";
 
+const VIEWS = [["now", t("Now")], ["time", t("Over time")]];
+const VIEW_KEY = "pmv-stats-view";
+const view = ref((() => { try { return localStorage.getItem(VIEW_KEY) === "time" ? "time" : "now"; } catch { return "now"; } })());
+watch(view, (v) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } if (v === "now") { loadLive(); loadLibrary(); } });
 const RANGES = [["7d", t("7 days")], ["30d", t("30 days")], ["90d", t("90 days")], ["1y", t("Year")], ["all", t("All")]];
 const RANGE_KEY = "pmv-stats-range";
 const range = ref((() => { try { return localStorage.getItem(RANGE_KEY) || "30d"; } catch { return "30d"; } })());
 const hist = ref(null);
 const lib = ref(null);
+const details = ref(null);   // 3.16.0: performers, faces, songs
 const live = ref(null);
 const error = ref("");
 
@@ -33,9 +41,11 @@ async function loadHistory() {
   try { hist.value = await api(`/api/stats/history?range=${range.value}`); error.value = ""; }
   catch (err) { error.value = err.message || t("Could not load the stats"); }
 }
-async function loadLibrary() { try { lib.value = (await api("/api/stats/live")).library; } catch { /* shown as missing */ } }
+async function loadLibrary() {
+  try { const r = await api("/api/stats/live"); lib.value = r.library; details.value = r.details || null; } catch { /* shown as missing */ }
+}
 async function loadLive() {
-  if (document.hidden) return;
+  if (document.hidden || view.value !== "now") return;
   try { live.value = await api("/api/stats/machine"); } catch { /* next tick */ }
 }
 watch(range, (r) => { try { localStorage.setItem(RANGE_KEY, r); } catch { /* private mode */ } loadHistory(); });
@@ -95,8 +105,20 @@ const activitySeries = computed(() => {
   ].filter((s, i) => s.values.some((v) => v) || i === 0);  // downloads always
 });
 const watchSeries = computed(() => (h.value ? [{ name: t("Watched"), values: h.value.watch.seconds, color: C.watch }] : []));
-const diskSeries = computed(() => (h.value?.disk?.length ? [{ name: t("Free space"), values: h.value.disk.map((d) => d.free_bytes), color: C.free }] : []));
-const diskLabels = computed(() => (h.value?.disk || []).map((d) => new Date(d.t * 1000).toISOString().slice(0, 10)));
+// 3.16.0: free space per drive, each in its own colour (the same as in the Drives list)
+const DRIVE_COLORS = ["#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#ec4899", "#14b8a6", "#ef4444", "#64748b"];
+const driveColor = (i) => DRIVE_COLORS[i % DRIVE_COLORS.length];
+const DISK_KEY = "pmv-stats-disk";
+const diskAs = ref((() => { try { return localStorage.getItem(DISK_KEY) === "bytes" ? "bytes" : "percent"; } catch { return "percent"; } })());
+watch(diskAs, (v) => { try { localStorage.setItem(DISK_KEY, v); } catch { /* private mode */ } });
+const driveTimes = computed(() => [...new Set((h.value?.drives || []).flatMap((d) => d.points.map((p) => p.t)))].sort((a, b) => a - b));
+const diskLabels = computed(() => driveTimes.value.map((ts) => new Date(ts * 1000).toISOString().slice(0, 10)));
+const diskSeries = computed(() => (h.value?.drives || []).map((d, i) => {
+  const at = new Map(d.points.map((p) => [p.t, p]));
+  return { name: d.mount || t("Drive {n}", { n: i + 1 }), color: driveColor(i),
+    values: driveTimes.value.map((ts) => { const p = at.get(ts); return p ? (diskAs.value === "bytes" ? p.free_bytes : Math.round((p.free_bytes / p.total_bytes) * 1000) / 10) : null; }) };
+}));
+const fmtDisk = (v) => (diskAs.value === "bytes" ? formatBytes(v) : `${Math.round(v)}%`);
 const fmtCount = (v) => formatNumber(Math.round(v));
 const fmtBytesShort = (v) => formatBytes(v);
 const UNITS = { day: t("per day"), week: t("per week"), month: t("per month") };
@@ -104,14 +126,14 @@ const UNITS = { day: t("per day"), week: t("per week"), month: t("per month") };
 // Live
 const m = computed(() => live.value?.machine || {});
 const sys = computed(() => live.value?.system || {});
-// One line per drive: the download and cache folders share one when they're on the same drive.
-const disks = computed(() => {
-  const out = sys.value.output_dir_disk, cache = sys.value.cache_dir_disk;
-  const list = out && cache && out.device === cache.device ? [[t("Download & cache folders (same drive)"), out]]
-    : [[t("Download folder"), out], [t("Cache folder"), cache]];
-  return list.filter(([, d]) => d).map(([label, d]) => ({ label, d, pct: d.total_bytes ? Math.round((d.used_bytes / d.total_bytes) * 100) : 0,
-    freePct: d.free_percent ?? (d.total_bytes ? Math.round((d.free_bytes / d.total_bytes) * 1000) / 10 : null) }));
-});
+// 3.16.0: every drive with a folder of the app on it, and which folders those are
+const FOLDER_NAMES = { app: t("The app"), database: t("Database and settings"), videos: t("Videos"), cache: t("Cache"),
+  generated: t("Generated files"), performer_photos: t("Performer photos from the sites"), own_photos: t("Your own performer photos"),
+  backups: t("Backups"), logs: t("Logs") };
+const disks = computed(() => (sys.value.drives || []).map((d, i) => {
+  const freePct = d.free_percent ?? (d.total_bytes ? Math.round((d.free_bytes / d.total_bytes) * 1000) / 10 : null);
+  return { d, color: driveColor(i), freePct, pct: freePct == null ? 0 : Math.round(100 - freePct) };   // filled = not free
+}));
 const app = computed(() => m.value.app || null);
 const pct = (v) => (v == null ? "—" : `${v < 10 ? v.toFixed(1) : Math.round(v)}%`);
 const workers = computed(() => Object.entries(sys.value.workers || {}).filter(([, n]) => n));
@@ -126,23 +148,29 @@ function rate(b) {
 const LISTS = [[t("Codecs"), "top_codecs"], [t("Resolutions"), "top_resolutions"], [t("Top tags"), "top_tags"], [t("Top performers"), "top_performers"]];
 const pairs = (v) => (Array.isArray(v) ? v : Object.entries(v || {}));
 const maxOf = (rows) => Math.max(1, ...rows.map(([, n]) => Number(n) || 0));
+// 3.16.0: performers, faces, songs
+const share = (n, total) => (total ? `${Math.round((n / total) * 100)}%` : "—");
+const SITE_ROWS = [["tpdb", "ThePornDB"], ["fansdb", "FansDB"], ["stashdb", "StashDB"], ["babepedia", "Babepedia"], ["none", t("None of them")]];  // i18n-ignore: site names
+const SONG_SOURCES = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
 const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 0 ? t("{size} larger", { size: formatBytes(-b) }) : t("no size change"));
 </script>
 
 <template>
   <div class="page stats">
-    <div class="top">
+    <div class="seg views" role="tablist" :aria-label="$t('Stats')">
+      <button v-for="[k, l] in VIEWS" :key="k" role="tab" :aria-selected="view === k" class="btn" :class="{ 'btn-primary': view === k }" @click="view = k">{{ l }}</button>
+    </div>
+    <div v-if="view === 'time'" class="top">
       <div class="seg" role="tablist" :aria-label="$t('Range')">
         <button v-for="[k, l] in RANGES" :key="k" role="tab" :aria-selected="range === k" class="btn btn-sm" :class="{ 'btn-primary': range === k }" @click="range = k">{{ l }}</button>
       </div>
-      <span class="muted small">{{ $t("Live figures update every 5 s.") }}</span>
       <button class="btn btn-ghost btn-sm" :title="$t('Save today\'s totals and disk space now (also done daily by the Scheduler)')" @click="snapshot">{{ $t("Snapshot now") }}</button>
     </div>
     <p v-if="error" class="error-text">{{ error }}</p>
 
     <!-- Live -->
-    <section class="card panel">
-      <h2><span class="dot" aria-hidden="true" />{{ $t("Right now") }}</h2>
+    <section v-if="view === 'now'" class="card panel">
+      <h2><span class="dot" aria-hidden="true" />{{ $t("Right now") }} <span class="muted small">{{ $t("Live figures update every 5 s.") }}</span></h2>
       <div class="live-grid">
         <!-- Machine total (grey) with this app's part of it (colour) inside the same bar. -->
         <div class="gauge"><span class="k">CPU</span>
@@ -157,11 +185,6 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
         <div class="gauge"><span class="k">{{ $t("App") }}</span><span class="v small-v">{{ $t("running {time}", { time: formatUptime(sys.uptime_seconds) }) }}</span>
           <span class="s">{{ $t("database {size}", { size: formatBytes(sys.database_size_bytes) }) }}<template v-if="app?.self"> · {{ $t("app itself {cpu} CPU, {memory}", { cpu: pct(app.self.cpu_percent), memory: formatBytes(app.self.memory_bytes) }) }}</template></span></div>
       </div>
-      <div v-for="x in disks" :key="x.label" class="disk">
-        <div class="disk-head"><span>{{ x.label }}</span><span class="muted"><strong :class="{ low: x.freePct != null && x.freePct < 15 }">{{ $t("{percent}% free", { percent: x.freePct ?? "—" }) }}</strong>
-          · {{ $t("{done} of {total}", { done: formatBytes(x.d.free_bytes), total: formatBytes(x.d.total_bytes) }) }}</span></div>
-        <div class="meter"><span :class="{ full: x.pct > 90 }" :style="{ width: `${x.pct}%` }" /></div>
-      </div>
       <div class="workers">
         <span v-if="!workers.length" class="muted small">{{ $t("Nothing is being worked on.") }}</span>
         <span v-for="[k, n] in workers" :key="k" class="pill pill-accent">{{ k.replace(/_/g, " ") }}: {{ n === true ? $t("yes") : n }}</span>
@@ -169,7 +192,21 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
       </div>
     </section>
 
+    <!-- 3.16.0: the drives with the app's folders -->
+    <section v-if="view === 'now'" class="card panel">
+      <h2>{{ $t("Drives") }} <span class="muted small">{{ $t("every drive with a folder of the app on it") }}</span></h2>
+      <p v-if="!disks.length" class="muted small">—</p>
+      <div v-for="x in disks" :key="x.d.key" class="disk">
+        <div class="disk-head"><span class="drive"><i :style="{ background: x.color }" aria-hidden="true" /><strong class="mono">{{ x.d.mount }}</strong></span>
+          <span class="muted"><strong :class="{ low: x.freePct != null && x.freePct < 15 }">{{ $t("{percent}% free", { percent: x.freePct ?? "—" }) }}</strong>
+          · {{ $t("{done} of {total}", { done: formatBytes(x.d.free_bytes), total: formatBytes(x.d.total_bytes) }) }}</span></div>
+        <div class="meter"><span :class="{ full: x.pct > 90 }" :style="{ width: `${x.pct}%`, background: x.pct > 90 ? undefined : x.color }" /></div>
+        <div class="folders"><span v-for="f in x.d.folders" :key="f.key" class="pill" :title="f.path">{{ FOLDER_NAMES[f.key] || f.key }}</span></div>
+      </div>
+    </section>
+
     <!-- Range -->
+    <template v-if="view === 'time'">
     <div v-if="!h" class="skeleton" style="height: 14rem; border-radius: var(--radius-lg)" />
     <template v-else>
       <div class="tiles">
@@ -185,9 +222,12 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
         <section class="card panel"><h2>{{ $t("Watching") }} <span class="muted small">{{ UNITS[h.unit] || h.unit }}</span></h2>
           <MiniChart :labels="h.labels" :series="watchSeries" :format="(v) => hours(v)" :x-format="xFmt" />
           <p class="muted small note">{{ $t("Time actually played (not paused or skipped); a play counts after 10 seconds.") }}</p></section>
-        <section class="card panel"><h2>{{ $t("Free disk space") }}</h2>
-          <MiniChart v-if="diskSeries.length" type="line" :labels="diskLabels" :series="diskSeries" :format="fmtBytesShort" :x-format="(l) => l.slice(5)" />
-          <p v-else class="muted small">{{ $t("Recorded by the daily snapshot (Scheduler → Daily stats snapshot) — the chart fills in from tomorrow.") }}</p></section>
+        <section class="card panel"><h2>{{ $t("Free disk space") }}
+          <span class="seg small-seg"><button class="btn btn-sm" :class="{ 'btn-primary': diskAs === 'percent' }" @click="diskAs = 'percent'">%</button>
+            <button class="btn btn-sm" :class="{ 'btn-primary': diskAs === 'bytes' }" @click="diskAs = 'bytes'">GB</button></span></h2>
+          <MiniChart v-if="diskSeries.length" type="line" :labels="diskLabels" :series="diskSeries" :format="fmtDisk" :x-format="(l) => l.slice(5)" />
+          <p v-else class="muted small">{{ $t("Recorded by the daily snapshot (Scheduler → Daily stats snapshot) — the chart fills in from tomorrow.") }}</p>
+          <p class="muted small note">{{ $t("Each drive with a folder of the app on it, in its own colour (Now → Drives says which folders).") }}</p></section>
       </div>
 
       <section class="card panel">
@@ -224,9 +264,10 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
         </div>
       </section>
     </template>
+    </template>
 
     <!-- The library now -->
-    <section v-if="lib" class="card panel">
+    <section v-if="lib && view === 'now'" class="card panel">
       <h2>{{ $t("The library now") }}</h2>
       <div class="tiles">
         <div class="card stat"><span class="k">{{ $t("Re-encodes done") }}</span><span class="v">{{ (lib.cumulative_reencodes_performed || 0).toLocaleString() }}</span>
@@ -247,11 +288,82 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
         </div>
       </div>
     </section>
+
+    <!-- 3.16.0: performers, faces, songs -->
+    <div v-if="details && view === 'now'" class="charts">
+      <section class="card panel">
+        <h2>{{ $t("Performers") }}</h2>
+        <div class="tiles">
+          <div class="card stat"><span class="k">{{ $t("Videos with performers") }}</span><span class="v">{{ formatNumber(details.performers.videos_with) }}</span>
+            <span class="s">{{ share(details.performers.videos_with, details.videos) }}</span></div>
+          <div class="card stat"><span class="k">{{ $t("Videos without") }}</span><span class="v" :class="{ bad: details.performers.videos_without }">{{ formatNumber(details.performers.videos_without) }}</span>
+            <span class="s">{{ share(details.performers.videos_without, details.videos) }}</span></div>
+          <div class="card stat"><span class="k">{{ $t("Performers") }}</span><span class="v">{{ formatNumber(details.performers.people) }}</span>
+            <span class="s">{{ $t("{n} with photos · {chosen} chosen by you", { n: formatNumber(details.performers.with_photos), chosen: formatNumber(details.performers.photos_chosen) }) }}</span></div>
+        </div>
+        <h3>{{ $t("Linked to") }}</h3>
+        <div v-for="[k, label] in SITE_ROWS" :key="k" class="bar-row">
+          <span class="name">{{ label }}</span>
+          <span class="bar"><span :style="{ width: `${(details.performers.sites[k] / Math.max(1, details.performers.people)) * 100}%` }" /></span>
+          <span class="n">{{ formatNumber(details.performers.sites[k]) }} · {{ share(details.performers.sites[k], details.performers.people) }}</span>
+        </div>
+      </section>
+
+      <section class="card panel">
+        <h2>{{ $t("Faces") }}</h2>
+        <p v-if="!details.faces.enabled" class="muted small">{{ $t("Faces is off (Management → Faces). The numbers are from when it was on.") }}</p>
+        <div class="tiles">
+          <div class="card stat"><span class="k">{{ $t("Videos read") }}</span><span class="v">{{ formatNumber(details.faces.videos_read) }}</span>
+            <span class="s">{{ $t("{share} of the videos · {n} faces found", { share: share(details.faces.videos_read, details.videos), n: formatNumber(details.faces.faces_found) }) }}</span></div>
+          <div class="card stat"><span class="k">{{ $t("Right when decided") }}</span><span class="v">{{ details.faces.right_percent == null ? "—" : `${details.faces.right_percent}%` }}</span>
+            <span class="s">{{ $t("approved out of approved + Not them") }}</span></div>
+          <div class="card stat"><span class="k">{{ $t("Performers added") }}</span><span class="v">{{ formatNumber(details.faces.videos_added_to) }}</span>
+            <span class="s">{{ $t("videos a face approval added someone to") }}</span></div>
+        </div>
+        <h3>{{ $t("Suggestions") }}</h3>
+        <div v-for="[label, n, color] in [[$t('Approved by you'), details.faces.approved - details.faces.approved_auto, '#22c55e'], [$t('Approved by the app'), details.faces.approved_auto, '#14b8a6'], [$t('Not them'), details.faces.rejected, '#ef4444'], [$t('Waiting'), details.faces.waiting, '#f59e0b']]" :key="label" class="bar-row">
+          <span class="name">{{ label }}</span>
+          <span class="bar"><span :style="{ width: `${(n / Math.max(1, details.faces.approved + details.faces.rejected + details.faces.waiting)) * 100}%`, background: color }" /></span>
+          <span class="n">{{ formatNumber(n) }}</span>
+        </div>
+        <p class="muted small note">{{ $t("Compared with: {photos} performers' photos, {site} faces learnt from the sites' photos.", { photos: formatNumber(details.faces.performers_with_faces), site: formatNumber(details.faces.site_faces) }) }}</p>
+      </section>
+
+      <section class="card panel">
+        <h2>{{ $t("Songs") }}</h2>
+        <div class="tiles">
+          <div class="card stat"><span class="k">{{ $t("Videos with music listed") }}</span><span class="v">{{ formatNumber(details.songs.videos_with_music) }}</span>
+            <span class="s">{{ $t("{share} · {n} without", { share: share(details.songs.videos_with_music, details.videos), n: formatNumber(details.songs.videos_without_music) }) }}</span></div>
+          <div class="card stat"><span class="k">{{ $t("Videos listened to") }}</span><span class="v">{{ formatNumber(details.songs.videos_listened) }}</span>
+            <span class="s">{{ $t("a song heard in {n} ({share})", { n: formatNumber(details.songs.videos_heard), share: share(details.songs.videos_heard, details.songs.videos_listened) }) }}</span></div>
+          <div class="card stat"><span class="k">{{ $t("Right when decided") }}</span><span class="v">{{ details.songs.right_percent == null ? "—" : `${details.songs.right_percent}%` }}</span>
+            <span class="s">{{ $t("added out of added + dismissed") }}</span></div>
+        </div>
+        <h3>{{ $t("Songs heard: {n}", { n: formatNumber(details.songs.heard) }) }}</h3>
+        <div v-for="[label, n, color] in [[$t('Added to Music'), details.songs.added, '#22c55e'], [$t('Dismissed'), details.songs.dismissed, '#ef4444'], [$t('Waiting'), details.songs.waiting, '#f59e0b']]" :key="label" class="bar-row">
+          <span class="name">{{ label }}</span>
+          <span class="bar"><span :style="{ width: `${(n / Math.max(1, details.songs.heard)) * 100}%`, background: color }" /></span>
+          <span class="n">{{ formatNumber(n) }}</span>
+        </div>
+        <h3 v-if="SONG_SOURCES(details.songs.by_source).length">{{ $t("Heard by") }}</h3>
+        <div v-for="[src, n] in SONG_SOURCES(details.songs.by_source)" :key="src" class="bar-row">
+          <span class="name" :title="src">{{ src || $t("Unknown") }}</span>
+          <span class="bar"><span :style="{ width: `${(n / Math.max(1, details.songs.heard)) * 100}%` }" /></span>
+          <span class="n">{{ formatNumber(n) }} · {{ $t("{n} added", { n: formatNumber(details.songs.added_by_source[src] || 0) }) }}</span>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .top { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.views { margin-bottom: 0.25rem; }
+.small-seg { margin-inline-start: auto; display: inline-flex; gap: 0.25rem; }
+.drive { display: inline-flex; align-items: center; gap: 0.45rem; }
+.drive i { width: 0.7rem; height: 0.7rem; border-radius: 3px; display: inline-block; }
+.folders { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.15rem; }
+.folders .pill { font-size: 0.72rem; }
 .seg { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 .small { font-size: 0.78rem; }
 .panel { padding: 1rem 1.125rem; display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }

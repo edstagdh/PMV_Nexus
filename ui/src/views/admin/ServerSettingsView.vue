@@ -117,7 +117,7 @@ async function load() {
     work.value = { ...s.tasks };
     folders.value = { output: s.download.output_dir, outputMove: true, cache: s.download.cache_dir, cacheMove: true,
       performer_photos: s.download.performer_photos, own_photos: s.download.own_photos,
-      generated: s.download.generated_in_cache ? "" : s.download.generated, appMove: true };
+      generated: s.download.generated_in_cache ? "" : s.download.generated, backups: s.download.backups, appMove: true };
     error.value = "";
   } catch (err) {
     error.value = err.message || t("Could not load the settings");
@@ -157,6 +157,8 @@ const APP_FOLDERS = [
   { key: "performer_photos", label: t("Performer photos from the sites"), help: t("ThePornDB and stash-box photos. They can be downloaded again.") },
   { key: "own_photos", label: t("Your own performer photos"), help: t("Photos you added. They can't be downloaded again, so they're in every backup.") },
   { key: "generated", label: t("Generated files"), help: t("Seekbar previews, video frames and the pieces of a video converted for watching — all made again when missing. Empty = inside the cache folder. A fast drive helps.") },
+  // 3.16.0: the backups folder (was only in config.yaml); "Save to" on the Backups page still picks another place for one backup
+  { key: "backups", label: t("Backups"), help: t("Where backups go (scheduled ones, and the Backups page unless you pick another place). Best on another drive than the library. Moving takes only backup files; the old folder stays listed on the Backups page.") },
 ];
 function appFolderCurrent(key) {
   const d = settings.value?.download || {};
@@ -166,7 +168,8 @@ async function saveAppFolder(key) {
   const dir = (folders.value[key] || "").trim();
   const move = folders.value.appMove;
   const where = dir || t("the cache folder");
-  if (move && !(await askConfirm(t("Move what's there to {folder}?", { folder: `\n${where}` }) + "\n" + t("Nothing is overwritten: a file already there stays in the old folder."), { ok: t("Move") }))) return;
+  const what = key === "backups" ? t("Move the backups there to {folder}?", { folder: `\n${where}` }) : t("Move what's there to {folder}?", { folder: `\n${where}` });
+  if (move && !(await askConfirm(what + "\n" + t("Nothing is overwritten: a file already there stays in the old folder."), { ok: t("Move") }))) return;
   busy.value = key;
   api("/api/settings/app-folder", { method: "POST", body: { kind: key, new_dir: dir, move_existing: move } })
     .then((r) => { toast(move ? t("Folder changed · {n} files moved", { n: r?.moved_files ?? 0 }) + (r?.kept ? " · " + t("{n} left where they were", { n: r.kept }) : "") : t("Folder changed"), { type: r?.failed ? "error" : "success" }); return load(); })

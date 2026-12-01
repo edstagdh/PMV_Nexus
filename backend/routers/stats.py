@@ -18,6 +18,7 @@ def get_live_stats(user: AuthContext = Depends(require_permission("stats.view"))
     return {
         "system": library_manager.compute_system_stats(),
         "library": library_manager.compute_library_stats(),
+        "details": library_manager.compute_library_details(),   # 3.16.0: performers, faces, songs
     }
 
 

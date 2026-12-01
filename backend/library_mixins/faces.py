@@ -36,7 +36,8 @@ from .face_refs import consistent_refs
 
 STATUSES = ("suggested", "approved", "rejected")
 SAME_FACE = 0.85     # two faces of one video this alike are one face shown again: only the better one is kept
-MATCH_VERSION = 2    # 3.13.0: how matches are made changed -> every video is compared again once
+MATCH_VERSION = 3    # 3.13.0: how matches are made changed -> every video is compared again once
+                     # 3.16.0: decided matches whose face was read again get their face back (pictures)
 SORTS = ("score", "performer", "video", "found", "faces", "time")
 
 
@@ -468,6 +469,21 @@ class FacesMixin:
                 row = by_person.get(pid)
                 if row and row["status"] != "suggested" and row["performer_id"] == pid:
                     write.append({**row, "score": m["score"], "support": m["support"], "detection_id": m["detection"]})
+            # 3.16.0: a decided match whose face is gone (the video's pictures were read again: its faces
+            # got new numbers) gets the performer's best face of the video -- also when the performer is
+            # on the video now (an approval added them, so `found` leaves them out). Without this, its
+            # pictures went missing under Approved / Not them.
+            present = {d for d, _e in dets}
+            written = {w["performer_id"] for w in write}
+            lost = [(pid, row) for pid, row in by_person.items()
+                    if row["status"] != "suggested" and row["performer_id"] not in written
+                    and row.get("detection_id") not in present]
+            if lost and dets:
+                best = index.best_matches(dets)
+                for pid, row in lost:
+                    m = best.get(pid) or best.get(row["performer_id"])
+                    if m:
+                        write.append({**row, "score": m["score"], "support": m["support"], "detection_id": m["detection"]})
             for pid, m in good:
                 row = by_person.get(pid)
                 if row and row["status"] != "suggested":

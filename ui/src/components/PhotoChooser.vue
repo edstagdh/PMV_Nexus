@@ -3,9 +3,10 @@
 // to 10 and the part of each to show (the frame is 2:3). Once saved, the app's automatic choice
 // leaves this performer alone; "Back to automatic" returns to it. The pictures come through the
 // server by id (it only fetches the addresses the sites list for this performer).
-// Backend: library_mixins/photo_picks.py.
+// Backend: library_mixins/photo_picks.py. 3.16.0: the pictures fetched to choose from are deleted
+// on the server when the dialog closes; saving deletes the photos the app had chosen by itself.
 import { t } from "../lib/i18n.js";
-import { ref, computed, onMounted, nextTick } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from "vue";
 import ModalDialog from "./ModalDialog.vue";
 import Icon from "./Icon.vue";
 import { api } from "../lib/api.js";
@@ -29,6 +30,9 @@ const src = (id) => `/api/performers/${props.performerId}/photo-choices/${id}`;
 const max = computed(() => data.value?.max || 10);
 const pickedAt = (id) => picks.value.findIndex((p) => p.id === id);
 
+onBeforeUnmount(() => {   // 3.16.0: nothing left behind on the server
+  api(`/api/performers/${props.performerId}/photo-choices/cache`, { method: "DELETE" }).catch(() => {});
+});
 onMounted(async () => {
   try {
     data.value = await api(`/api/performers/${props.performerId}/photo-choices`);
@@ -127,7 +131,7 @@ async function save() {
   finally { saving.value = false; }
 }
 async function automatic() {
-  if (!(await askConfirm(t("Show the photos the app chooses again? The photos you chose are removed."), { ok: t("Back to automatic") }))) return;
+  if (!(await askConfirm(t("Show the photos the app chooses again? The photos you chose are removed, and the app gets its own again (on Tasks)."), { ok: t("Back to automatic") }))) return;
   saving.value = true;
   try {
     await api(`/api/performers/${props.performerId}/photo-choices`, { method: "DELETE" });
@@ -143,7 +147,7 @@ async function automatic() {
     <p v-if="error" class="muted">{{ error }}</p>
     <div v-else-if="!data" class="skeleton" style="height: 12rem" />
     <template v-else>
-      <p class="muted small intro">{{ $t("Pick up to {n} photos from the sites, in the order to show them, and the part of each to show. Once saved, the app no longer changes this performer's photos. Your own photos stay as they are.", { n: max }) }}</p>
+      <p class="muted small intro">{{ $t("Pick up to {n} photos from the sites, in the order to show them, and the part of each to show. Once saved, the app no longer changes this performer's photos, and the ones it had chosen by itself are deleted. Your own photos stay as they are.", { n: max }) }}</p>
 
       <h4 class="sub">{{ $t("Chosen ({n} of {max})", { n: picks.length, max }) }}</h4>
       <p v-if="!picks.length" class="muted small">{{ $t("Nothing chosen yet — click photos below.") }}</p>

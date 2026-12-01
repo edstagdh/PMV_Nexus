@@ -33,7 +33,8 @@ _MAX_PEEK = 64 * 1024
 # Routes that log themselves in more detail (sign-in success/failure).
 _SELF_LOGGED = {"login"}
 # Frequent, routine changes: recorded at DEBUG, so hidden at the default level.
-_QUIET = {"update_my_settings", "report_watch", "report_playing", "save_position", "mark_read", "end_live", "receive_local_upload"}
+_QUIET = {"update_my_settings", "report_watch", "report_playing", "save_position", "mark_read", "end_live", "receive_local_upload",
+          "performers_photo_choices_done"}
 
 # What each change is called in Management -> Logs, by the route's function
 # name. Every changing route has an entry (Tools/check_action_labels.py checks
@@ -147,6 +148,7 @@ _LABELS = {
     "performers_choose_photos": "Choose a performer's photos",
     "performers_auto_photos": "Performer's photos back to automatic",
     "performers_link_sites": "Check the sites' links of every performer",   # 3.15.1
+    "performers_photo_choices_done": "Close Choose photos (its pictures removed)",   # 3.16.0
     # playlists
     "create_playlist": "Create playlist",
     "update_playlist": "Change playlist",

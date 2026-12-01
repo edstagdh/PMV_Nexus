@@ -523,6 +523,9 @@ How it works:
   folder** checks the new one (not one of the app's other folders, not inside the old one; for photos, empty) and saves
   it first, so new files already go there; with **Move what's there** the files follow as a job on Tasks. A file
   that's already in the new folder is never overwritten — the one in the old folder stays where it was.
+  **Backups** (3.16.0) is there too: where backups go (scheduled ones, and the Backups page unless you pick another
+  place there). Moving takes only backup files; the old folder stays listed on the Backups page, with whatever is left
+  in it. Folder paths must be full paths (`G:\PMV\backups`, `/srv/backups`).
 - **Photos as WebP:** photos are saved as WebP (quality 80, at most 1600 pixels on the long side), usually a
   third to two thirds smaller than the JPEG/PNG ThePornDB sends. Photos saved before 2.15.0: **Maintenance →
   Performers → Convert photos to WebP** converts them all once (in the background, on Tasks; it can be stopped
@@ -553,9 +556,13 @@ How it works:
   click a chosen one (or its pencil) to set **the part shown**: drag the 2:3 frame, change its size with the slider or
   the mouse wheel (arrow keys and + / − work too) — a landscape photo can be used this way. **Save** makes them the
   performer's site photos (cropped, saved as WebP in your own-photos folder, so they're in every backup) and from then
-  on the app leaves that performer's photos alone. The button then reads **Photos chosen by you**; **Back to
-  automatic** in it shows what the app chooses again. Your own photos stay as they are. A chosen photo whose file is
-  missing (e.g. a backup restored without photos) is made again from its address by the photo check.
+  on the app leaves that performer's photos alone; the photos it had chosen by itself are deleted (3.16.0). The button
+  then reads **Photos chosen by you**; **Back to automatic** in it removes your choice and the app gets its own photos
+  again (on Tasks: **Getting the photos of …**). Your own photos stay as they are. A chosen photo whose file is
+  missing (e.g. a backup restored without photos) is made again from its address by the photo check. The pictures
+  shown while choosing are kept only while the window is open (in a hidden folder of the cache, deleted when you
+  close it; anything left is removed at the next start). Babepedia's photos are never kept for Faces: only each
+  face's numbers are.
 - **The sites link each other** (3.15.0): a ThePornDB profile often lists the performer's StashDB / FansDB page, and
   those list ThePornDB's (and sometimes Babepedia's). Whenever a performer is linked, with the daily job and at start,
   the app follows those links: the FansDB / StashDB page is linked (when its API key is set), a name not on ThePornDB is
@@ -746,7 +753,7 @@ your account, and the first tab is the one that opens when you come to the page.
 | Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, untracked files |
 | Scheduler | Run jobs on a schedule (every day, every week, every few hours, **one time** at a date and time — it switches itself off after it ran — or cron) or immediately, with run history and live progress. **System** jobs are built in — Daily backup, Weekly backup, Check for updates (daily), Daily duplicate scan, Match & refresh performers (daily) and Daily stats snapshot; they can be changed or disabled, not deleted. Backup jobs have their own options: parts, how many to keep, copy folders, upload to Filester |
 | Backups | Back up and restore the database and settings; **Copies elsewhere** shows where backup jobs copy and upload theirs |
-| Stats | Live CPU / memory (this app and the whole computer) / network / disks with % free; library growth, activity, failures and watching over 7 days … all; the library's make-up |
+| Stats | Two tabs (3.16.0). **Now:** live CPU / memory (this app and the whole computer) / network; **Drives** — every drive with a folder of the app on it (the app, database, videos, cache, generated files, both photo folders, backups, logs), each with its % free and which folders are on it; the library's make-up; **Performers** (videos with and without, linked to which site, with photos), **Faces** (videos read, faces found, approved by you / by the app, Not them, waiting, how often a decided suggestion was right) and **Songs** (videos with and without music, listened to, songs heard / added / dismissed, by Shazam or Gemini). **Over time:** library growth, activity, failures and watching over 7 days … all, free space per drive in its own colour (% or GB), most watched |
 | Logs | Everything the app does and every change made by a user |
 | Tools | Status of FFmpeg, Python packages and other requirements |
 

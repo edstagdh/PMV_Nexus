@@ -731,6 +731,12 @@ class PerformerPhotosMixin:
             raise
         except Exception:  # noqa: BLE001
             logger.exception("Linking the sites to each other failed")
+        try:   # 3.16.0: pictures left from choosing photos (photo_picks.py)
+            await self.prune_choice_caches()
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001
+            logger.exception("Removing pictures left from choosing performer photos failed")
         try:   # 3.15.0: the Babepedia pages due (babepedia_links.py)
             await self.babepedia_all()
         except asyncio.CancelledError:

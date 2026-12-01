@@ -2,6 +2,10 @@
 the sites, your own performer photos, and generated files (seekbar previews, video frames, the
 pieces of a conversion for watching).
 
+3.16.0: the backups folder too (backup.dir; before, only in config.yaml). Moving it moves only
+backup files (backup.BACKUP_NAME_RE, and the parts of split ones); the old folder is remembered
+like a "Save to" folder, so whatever stays there is still listed on the Backups page.
+
 Changing one moves what's there (optional) as a job on Tasks:
 1. the new folder is checked: not one of the app's other folders, not inside the old one or the
    other way round, and -- for photos -- empty (so Untracked files never shows someone else's
@@ -15,13 +19,14 @@ Changing one moves what's there (optional) as a job on Tasks:
 from __future__ import annotations
 
 import asyncio
+import re
 import shutil
 from pathlib import Path
 
 from loguru import logger
 
 from ..i18n import L
-from .. import activity, storyboard, video_frames
+from .. import activity, backup, storyboard, video_frames
 from ..config import ROOT_DIR, save_overrides
 from ..resources import JOB, resources
 
@@ -29,6 +34,7 @@ KINDS = {
     "performer_photos": ("performer_photos_dir", L("Performer photos from the sites")),
     "own_photos": ("own_photos_dir", L("Your own performer photos")),
     "generated": ("generated_dir", L("Generated files (seekbar previews, video frames)")),
+    "backups": ("dir", L("Backups")),          # 3.16.0: config section "backup", not "download"
 }
 
 
@@ -40,13 +46,18 @@ class AppFoldersMixin:
     def app_folders(self) -> dict:
         s = self.settings
         return {"performer_photos": str(s.performer_photos_dir), "own_photos": str(s.own_photos_dir),
-                "generated": str(s.generated_dir), "generated_in_cache": not s.download.generated_dir}
+                "generated": str(s.generated_dir), "generated_in_cache": not s.download.generated_dir,
+                "backups": str(s.backup_dir)}
 
     def _check_new_folder(self, kind: str, old: Path, new: Path) -> None:
         s = self.settings
         if new == old:
             raise ValueError(L("That's the folder already in use"))
-        others = {ROOT_DIR.resolve(), s.library_db_file.parent, s.output_dir, s.backup_dir, s.log_dir}
+        others = {ROOT_DIR.resolve(), s.library_db_file.parent, s.output_dir, s.log_dir}
+        if kind != "backups":
+            others.add(s.backup_dir)
+        if kind == "backups":       # like "Save to" on the Backups page: never inside the videos / cache folders
+            backup.check_destination(s, new)
         if kind != "generated":
             others.add(s.cache_dir)
         if kind != "performer_photos":
@@ -59,7 +70,7 @@ class AppFoldersMixin:
             raise ValueError(L("That's one of the app's other folders -- choose a folder of its own"))
         if _inside(new, old) or _inside(old, new):
             raise ValueError(L("The new folder can't be inside the old one, or the other way round"))
-        if kind != "generated" and new.is_dir() and any(new.iterdir()):
+        if kind not in ("generated", "backups") and new.is_dir() and any(new.iterdir()):
             raise ValueError(L("Choose an empty folder: the photos go there, and only them"))
 
     async def change_app_folder(self, kind: str, new_dir: str, move_existing: bool = True) -> dict:
@@ -67,15 +78,19 @@ class AppFoldersMixin:
             raise ValueError(L("Unknown folder"))
         field, label = KINDS[kind]
         s = self.settings
-        old = {"performer_photos": s.performer_photos_dir, "own_photos": s.own_photos_dir, "generated": s.generated_dir}[kind]
+        old = {"performer_photos": s.performer_photos_dir, "own_photos": s.own_photos_dir, "generated": s.generated_dir,
+               "backups": s.backup_dir}[kind]
         reset = kind == "generated" and (not new_dir.strip() or Path(new_dir).expanduser().resolve() == s.cache_dir)
-        new = s.cache_dir if reset else Path(new_dir).expanduser().resolve()
-        if not new.is_absolute():
+        if not reset and not Path(new_dir.strip()).expanduser().is_absolute():   # 3.16.0: before resolve() made it one
             raise ValueError(L("Give the full path of the folder"))
+        new = s.cache_dir if reset else Path(new_dir).expanduser().resolve()
         self._check_new_folder(kind, old, new)
         new.mkdir(parents=True, exist_ok=True)
         state = {"moved": 0, "kept": 0, "failed": 0}
-        save_overrides(download={field: "" if reset else str(new)})     # new files go there from now on
+        if kind == "backups":
+            save_overrides(backup={field: str(new)})
+        else:
+            save_overrides(download={field: "" if reset else str(new)})     # new files go there from now on
         logger.info("Folder for {} changed: {} -> {}{}", kind, old, new, " (moving what's there)" if move_existing else "")
         if move_existing:
             async with activity.track("move_folder", L("Moving {what} to the new folder", what=label),
@@ -83,8 +98,12 @@ class AppFoldersMixin:
                     resources.use({"cpu", "disk"}, L("Moving {what} to the new folder", what=label), JOB):
                 if kind == "generated":
                     await asyncio.to_thread(self._move_generated, old, new, state)
+                elif kind == "backups":
+                    await asyncio.to_thread(self._move_backups, old, new, state)
                 else:
                     await asyncio.to_thread(self._move_files, old, new, state)
+        if kind == "backups":       # what stays there is still listed on the Backups page
+            await asyncio.to_thread(backup.remember_location, self.settings, old)
         if kind == "performer_photos":
             await asyncio.to_thread(self.relocate_performer_photos)     # points the profiles at the new folder
         elif kind == "own_photos":
@@ -120,6 +139,17 @@ class AppFoldersMixin:
                 old.rmdir()
         except OSError:
             pass
+
+    def _move_backups(self, old: Path, new: Path, state: dict) -> None:
+        """BLOCKING. 3.16.0: only backup files (by name; a split one's parts too) -- nothing else
+        in the old folder is touched, and nothing below it."""
+        if not old.is_dir():
+            return
+        for f in sorted(old.iterdir()):
+            base = f.name
+            m = re.fullmatch(r"(.+\.zip)\.\d{3}", base)
+            if f.is_file() and backup.BACKUP_NAME_RE.match(m.group(1) if m else base):
+                self._move_one(f, new / f.name, state)
 
     def _move_generated(self, old: Path, new: Path, state: dict) -> None:
         """BLOCKING. Each video's seekbar previews and frames (a folder per video); the pieces of a

@@ -4,6 +4,37 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.16.0] - 2026-12-01
+
+### Added
+- **Stats in two tabs.** **Now**: what's running, **Drives** — every drive with a folder of the app on it (the app
+  itself, database, videos, cache, generated files, both performer photo folders, backups, logs), grouped per drive
+  with its free space and which folders are on it —, the library's make-up, and new sections for **Performers**
+  (videos with and without performers, how many are linked to ThePornDB / FansDB / StashDB / Babepedia, with photos),
+  **Faces** (videos read, faces found, approved by you or by the app, Not them, waiting, and how often a decided
+  suggestion was right) and **Songs** (videos with and without music, videos listened to, songs heard, added,
+  dismissed and waiting, by Shazam / Gemini). **Over time**: the charts as before, and free disk space per drive, each
+  in its own colour, as % free or GB (the daily snapshot now records every drive; older snapshots count for the
+  download folder's drive).
+- **Backups folder** in Server Settings → Download → Folders (was only in config.yaml). Moving takes only backup files
+  and never overwrites; the old folder stays listed on the Backups page.
+
+### Changed
+- **Choose photos:** after you save your choice, the photos the app had chosen by itself for that performer (from
+  every site) are deleted; **Back to automatic** gets them again, as a job on Tasks ("Getting the photos of …").
+- The pictures fetched while choosing are kept only while the window is open (a hidden folder of the cache), deleted
+  when you close it; anything left is removed at the next start (on Tasks).
+
+### Fixed
+- **Missing face pictures under Approved / Not them:** when a video's pictures were read again (Find faces, new
+  seekbar previews or frames), the matches you had decided kept pointing at faces the video didn't have any more —
+  approved ones always, because their performer is on the video then. They now get that performer's face in the
+  video; the ones already affected are repaired by a one-time comparison at start (Finding faces, on Tasks).
+- **Untracked files listed the pictures of Choose photos** (`cache\photo-choices`); that folder is removed (only its
+  pictures) at the next start.
+- A relative path for an app folder (performer photos, generated files) is refused instead of being taken relative
+  to wherever the app was started.
+
 ## [3.15.2] - 2026-11-30
 
 ### Fixed

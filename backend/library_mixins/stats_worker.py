@@ -18,10 +18,12 @@ Two distinct things live here:
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import time
 from collections import Counter
+from pathlib import Path
 from typing import Optional
 
 from loguru import logger
@@ -30,6 +32,18 @@ from ..i18n import L
 from ._helpers import parse_filesize_mb
 from ..spellings import spellings
 from .. import activity
+from ..config import ROOT_DIR
+
+
+def _mount_of(p: Path) -> str:
+    """The drive (Windows: "G:\\") or mount point a folder is on."""
+    try:
+        p = p.resolve()
+        while not os.path.ismount(p) and p.parent != p:
+            p = p.parent
+        return str(p)
+    except OSError:
+        return str(p.anchor or p)
 
 try:
     import psutil
@@ -39,8 +53,42 @@ except ImportError:  # pragma: no cover -- see requirements.txt
 
 class StatsWorkerMixin:
 
+    def _app_folder_list(self) -> list[tuple[str, Path]]:
+        """3.16.0: every folder of the app, for the drives on the Stats page."""
+        s = self.settings
+        out = [("app", ROOT_DIR), ("database", s.library_db_file.parent), ("videos", s.output_dir), ("cache", s.cache_dir)]
+        if s.download.generated_dir:
+            out.append(("generated", s.generated_dir))
+        out += [("performer_photos", s.performer_photos_dir), ("own_photos", s.own_photos_dir), ("backups", s.backup_dir),
+                ("logs", s.log_dir)]
+        return out
+
+    def app_drives(self) -> list[dict]:
+        """BLOCKING (stat calls). 3.16.0: the drives the app's folders are on, each once, with the
+        folders on it: [{key (device), mount, total_bytes, used_bytes, free_bytes, free_percent,
+        folders: [{key, path}]}]. A folder not made yet counts for the drive it will be on."""
+        drives: dict = {}
+        for key, path in self._app_folder_list():
+            p = Path(path)
+            while not p.exists() and p.parent != p:
+                p = p.parent
+            try:
+                dev = str(os.stat(p).st_dev)
+                d = drives.get(dev)
+                if d is None:
+                    usage = shutil.disk_usage(p)
+                    d = drives[dev] = {"key": dev, "mount": _mount_of(p), "total_bytes": usage.total, "used_bytes": usage.used,
+                                       "free_bytes": usage.free,
+                                       "free_percent": round(usage.free / usage.total * 100, 1) if usage.total else None,
+                                       "folders": []}
+            except OSError:
+                continue
+            d["folders"].append({"key": key, "path": str(path)})
+        return sorted(drives.values(), key=lambda d: d["mount"].lower())
+
     def compute_system_stats(self) -> dict:
         stats: dict = {"uptime_seconds": round(time.time() - self._start_time, 1)}
+        stats["drives"] = self.app_drives()   # 3.16.0
 
         for label, path in (("output_dir", self.settings.output_dir), ("cache_dir", self.settings.cache_dir)):
             try:
@@ -141,6 +189,63 @@ class StatsWorkerMixin:
             "duplicate_group_count": len(duplicate_groups),
         }
 
+    def compute_library_details(self) -> dict:
+        """3.16.0, Stats -> Now: performers, faces and songs in the library (counts only)."""
+        self._perf_load()
+        done = [i for i in self._items.values() if i.status == "done"]
+        with_perf = sum(1 for i in done if i.performers)
+        # one entry per person: a ThePornDB profile (all its names), else the name
+        people: dict = {}
+        for key, (_name, _videos) in self._library_performer_names().items():
+            row = self._perf_names.get(key) or {}
+            pid = row.get("performer_id") if row.get("status") == "linked" and row.get("performer_id") in self._perf_by_id else None
+            e = people.setdefault(pid or ("n:" + key), {"tpdb": bool(pid), "keys": set(), "pid": pid})
+            e["keys"].add(key)
+        sites = {"tpdb": 0, "fansdb": 0, "stashdb": 0, "babepedia": 0, "none": 0}
+        photos = chosen = 0
+        for owner, e in people.items():
+            keys = set(e["keys"])
+            if e["pid"]:
+                keys |= {k for k, _b in self._profile_links(e["pid"])}
+                keys |= {k for k, r in self._perf_names.items() if r.get("performer_id") == e["pid"]}
+            fans = any((k, "fansdb") in self._perf_sb for k in keys)
+            stash = any((k, "stashdb") in self._perf_sb for k in keys)
+            bp = any(k in self._perf_bp for k in keys)
+            sites["tpdb"] += e["tpdb"]
+            sites["fansdb"] += fans
+            sites["stashdb"] += stash
+            sites["babepedia"] += bp
+            sites["none"] += not (e["tpdb"] or fans or stash or bp)
+            if e["pid"]:
+                p = self._perf_by_id[e["pid"]]
+                photos += bool(self._all_photos(p))
+                chosen += e["pid"] in self._perf_picks
+            else:
+                local = self._local_id(next(iter(e["keys"])))
+                photos += bool(self._local_photos(local))
+                chosen += local in self._perf_picks
+        extra = self.db.stats_face_song_extras()
+        fm = self.db.face_match_counts()
+        fc = self.derived.face_counts()
+        decided = fm["approved"] + fm["rejected"]
+        sc = self.db.song_counts()
+        heard_decided = sc["added"] + sc["dismissed"]
+        return {
+            "videos": len(done),
+            "performers": {"videos_with": with_perf, "videos_without": len(done) - with_perf, "people": len(people),
+                           "sites": sites, "with_photos": photos, "photos_chosen": chosen},
+            "faces": {"enabled": self.settings.faces.enabled, "videos_read": fc["videos"], "faces_found": fc["faces"],
+                      "performers_with_faces": fc["performers"], "site_faces": fc["site_faces"],
+                      "waiting": fm["suggested"], "approved": fm["approved"], "approved_auto": extra["faces_auto_approved"],
+                      "rejected": fm["rejected"], "right_percent": round(fm["approved"] / decided * 100, 1) if decided else None,
+                      "videos_added_to": extra["faces_videos_added"]},
+            "songs": {"videos_listened": sc["scanned"], "videos_heard": extra["songs_videos_heard"],
+                      "heard": sc["pending"] + sc["added"] + sc["dismissed"], "added": sc["added"], "dismissed": sc["dismissed"],
+                      "waiting": sc["pending"], "right_percent": round(sc["added"] / heard_decided * 100, 1) if heard_decided else None,
+                      "videos_with_music": sum(1 for i in done if i.music), "videos_without_music": sum(1 for i in done if not i.music),
+                      "by_source": extra["songs_by_source"], "added_by_source": extra["songs_added_by_source"]},
+        }
+
     async def capture_stats_snapshot(self) -> dict:
         """Computes both System and Library stats right now and persists
         the combined result as one row in stats_snapshots -- this is what
@@ -153,7 +258,7 @@ class StatsWorkerMixin:
         anything, since every input is already in memory or a cheap
         stat() call."""
         async with activity.track("stats_snapshot", L('Saving a stats snapshot')):
-            system = self.compute_system_stats()
+            system = await asyncio.to_thread(self.compute_system_stats)   # 3.16.0: drives may be slow to answer
             library = self.compute_library_stats()
             snapshot = self.db.create_stats_snapshot({"system": system, "library": library})
         logger.info(
@@ -282,12 +387,27 @@ class StatsWorkerMixin:
                 top_videos.append({"id": item_id, "title": item.title, "creator": item.creator,
                                    "seconds": round(secs), "plays": plays_item[item_id]})
 
-        # Disk space over time (from the daily snapshots).
+        # Disk space over time (from the daily snapshots). 3.16.0: per drive -- every drive with a
+        # folder of the app; snapshots from before only have the download folder's drive.
         disk = []
+        drive_points: dict = {}
+        current = {d["key"]: d for d in self.app_drives()}
         for snap in self.db.list_stats_snapshots(since=datetime.combine(start, datetime.min.time()).timestamp(), limit=2000):
-            dd = ((snap.get("system") or {}).get("output_dir_disk")) or {}
+            system = snap.get("system") or {}
+            dd = system.get("output_dir_disk") or {}
             if dd.get("total_bytes"):
                 disk.append({"t": snap["captured_at"], "free_bytes": dd["free_bytes"], "total_bytes": dd["total_bytes"]})
+            drives = system.get("drives")
+            if not drives and dd.get("total_bytes"):
+                drives = [{"key": str(dd.get("device")), "mount": None, **dd}]
+            for d in drives or []:
+                if d.get("total_bytes"):
+                    e = drive_points.setdefault(str(d.get("key")), {"key": str(d.get("key")), "mount": d.get("mount"), "points": []})
+                    e["mount"] = e["mount"] or d.get("mount")
+                    e["points"].append({"t": snap["captured_at"], "free_bytes": d["free_bytes"], "total_bytes": d["total_bytes"]})
+        for k, e in drive_points.items():
+            if k in current:
+                e["mount"] = current[k]["mount"]
 
         return {
             "range": range_key, "unit": unit, "labels": labels, "since": start.isoformat(),
@@ -300,6 +420,7 @@ class StatsWorkerMixin:
             "per_user": sorted(({"user": users.get(uid, "(deleted user)"), "seconds": round(v[0]), "plays": v[1]}
                                 for uid, v in per_user.items()), key=lambda r: -r["seconds"]),
             "disk": disk,
+            "drives": sorted(drive_points.values(), key=lambda e: (e["key"] not in current, (e["mount"] or "~").lower())),
             "counters_since": self.db.get_app_state("stats_daily_since", None),
         }
 

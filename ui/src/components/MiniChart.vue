@@ -54,9 +54,19 @@ const bars = computed(() => {
   }
   return out;
 });
-const lines = computed(() => (props.type === "line" ? props.series.map((s) => ({
-  ...s, d: s.values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v || 0).toFixed(1)}`).join(" "),
-})) : []));
+// 3.16.0: a missing value (null) leaves a gap in a line (e.g. a drive that wasn't there yet); a single point is a dot
+const lines = computed(() => (props.type === "line" ? props.series.map((s) => {
+  let d = "", open = false;
+  const dots = [];
+  s.values.forEach((v, i) => {
+    if (v == null) { open = false; return; }
+    d += `${open ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
+    const prev = s.values[i - 1], next = s.values[i + 1];
+    if (prev == null && next == null) dots.push({ cx: x(i), cy: y(v) });
+    open = true;
+  });
+  return { ...s, d: d.trim(), dots };
+}) : []));
 
 const hover = ref(null);
 const svg = ref(null);
@@ -86,12 +96,13 @@ const empty = computed(() => !props.series.some((s) => s.values.some((v) => v)))
         <g class="xlab"><text v-for="t in xTicks" :key="t.i" :x="x(t.i)" :y="H - 6">{{ xFormat(t.l) }}</text></g>
         <rect v-for="b in bars" :key="b.key" :x="b.x" :y="b.y" :width="b.w" :height="b.h" :fill="b.color" rx="1.5" />
         <path v-for="l in lines" :key="l.name" :d="l.d" :stroke="l.color" fill="none" stroke-width="2" vector-effect="non-scaling-stroke" />
+        <template v-for="l in lines" :key="`${l.name}-dots`"><circle v-for="(c, ci) in l.dots" :key="ci" :cx="c.cx" :cy="c.cy" r="3" :fill="l.color" /></template>
         <line v-if="hover !== null" class="cursor" :x1="x(hover)" :x2="x(hover)" :y1="PAD_T" :y2="PAD_T + plotH" />
       </svg>
       <div v-if="empty" class="none muted">{{ $t("Nothing in this range yet") }}</div>
       <div v-if="hover !== null && !empty" class="tip" :style="{ left: `${(x(hover) / W) * 100}%` }">
         <strong>{{ xFormat(labels[hover], true) }}</strong>
-        <div v-for="s in series" :key="s.name"><i :style="{ background: s.color }" />{{ s.name }}: {{ format(s.values[hover] || 0) }}</div>
+        <template v-for="s in series" :key="s.name"><div v-if="type !== 'line' || s.values[hover] != null"><i :style="{ background: s.color }" />{{ s.name }}: {{ format(s.values[hover] || 0) }}</div></template>
       </div>
     </div>
   </div>

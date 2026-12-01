@@ -212,6 +212,9 @@
  "A smart playlist is filled by its filter; edit the filter instead": [
   "backend/library_mixins/playlists.py"
  ],
+ "a song heard in {n} ({share})": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "A source needs a key": [
   "backend/sources/__init__.py"
  ],
@@ -456,11 +459,17 @@
  "added": [
   "backend/activity.py"
  ],
+ "added out of added + dismissed": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "added so far": [
   "ui/src/views/admin/SongsView.vue"
  ],
  "Added to Favorites": [
   "ui/src/components/FavoriteButton.vue"
+ ],
+ "Added to Music": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Added to the library": [
   "ui/src/views/SettingsView.vue"
@@ -799,6 +808,15 @@
  "approved by itself": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Approved by the app": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
+ "Approved by you": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
+ "approved out of approved + Not them": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Are you sure?": [
   "ui/src/stores/confirm.js"
  ],
@@ -1038,8 +1056,11 @@
   "backend/library_mixins/system_worker.py"
  ],
  "Backups": [
+  "backend/library_mixins/app_folders.py",
   "ui/src/lib/portalTabs.js",
-  "ui/src/views/admin/BackupsView.vue"
+  "ui/src/views/admin/BackupsView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Backups saved to another folder are listed and can be tested and restored like the others; only the backups folder keeps just the newest ones.": [
   "ui/src/views/admin/BackupsView.vue"
@@ -1176,12 +1197,14 @@
   "ui/src/views/PlaylistsView.vue",
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Cache": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "cache": [
   "ui/src/views/admin/BackupsView.vue"
  ],
  "Cache folder": [
-  "ui/src/views/admin/ServerSettingsView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "can be added": [
   "ui/src/views/admin/MaintenanceView.vue"
@@ -1593,6 +1616,9 @@
  ],
  "Compare with at most": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Compared with: {photos} performers' photos, {site} faces learnt from the sites' photos.": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Compares every downloaded video with its site's current data (PMVHaven, PornTubeAI and HMVHaven, with the same API key) and updates tags, performers, music, rating, description and site stats. Videos the site no longer returns are marked 💀 removed. Files and file names are never changed, and title changes on the site are only reported. Your own edits are kept. Preview first; to run it regularly, add a “Sync library with PMVHaven” job on the {link1}.": [
   "ui/src/components/admin/SiteSyncPanel.vue"
@@ -2240,7 +2266,8 @@
   "ui/src/views/admin/BackupsView.vue"
  ],
  "Database and settings": [
-  "ui/src/views/admin/SchedulerView.vue"
+  "ui/src/views/admin/SchedulerView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "database {size}": [
   "ui/src/views/admin/StatsView.vue"
@@ -2444,6 +2471,9 @@
   "ui/src/components/songs/SongSuggestion.vue",
   "ui/src/views/admin/SongsView.vue"
  ],
+ "Dismissed": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Document not found": [
   "backend/routers/system.py"
  ],
@@ -2483,9 +2513,6 @@
   "ui/src/views/admin/BackupsView.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
- "Download & cache folders (same drive)": [
-  "ui/src/views/admin/StatsView.vue"
- ],
  "Download again": [
   "ui/src/components/admin/FileCheckPanel.vue",
   "ui/src/views/VideoView.vue"
@@ -2501,8 +2528,7 @@
   "backend/library_mixins/download_worker.py"
  ],
  "Download folder": [
-  "ui/src/views/admin/ServerSettingsView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Download funscripts when available": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -2615,8 +2641,12 @@
  "Drag to turn it — any direction, all the way round. Right-drag (two fingers on a phone) moves it.": [
   "ui/src/views/WallView.vue"
  ],
+ "Drive {n}": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Drives": [
-  "ui/src/components/admin/FolderPicker.vue"
+  "ui/src/components/admin/FolderPicker.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Drives / root": [
   "ui/src/components/admin/FolderPicker.vue"
@@ -2703,6 +2733,9 @@
  ],
  "Each dot is a performer; a line means they share videos — the thicker, the more. “Shared videos at least” hides the weaker lines.": [
   "ui/src/views/WallView.vue"
+ ],
+ "Each drive with a folder of the app on it, in its own colour (Now → Drives says which folders).": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Each label is a tag; a line means they're on the same videos — the thicker, the more. “Shared videos at least” hides the weaker lines.": [
   "ui/src/views/WallView.vue"
@@ -2846,6 +2879,9 @@
  "Every day": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "every drive with a folder of the app on it": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Every few hours": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -2955,7 +2991,8 @@
  ],
  "Faces": [
   "ui/src/lib/portalTabs.js",
-  "ui/src/views/SettingsView.vue"
+  "ui/src/views/SettingsView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Faces compares videos with {photos} of their photos and {site} faces learnt from the sites' other photos.": [
   "ui/src/components/faces/FaceVideos.vue"
@@ -2974,6 +3011,9 @@
  ],
  "faces in the video that look like them": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Faces is off (Management → Faces). The numbers are from when it was on.": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Faces is off (Server Settings permission needed to switch it on).": [
   "ui/src/views/admin/FacesView.vue"
@@ -3088,6 +3128,9 @@
  ],
  "Fetch the profile again (fills only what is still empty)": [
   "ui/src/components/StashBoxPanel.vue"
+ ],
+ "Fetching and checking the sites' photos": [
+  "backend/library_mixins/photo_picks.py"
  ],
  "Fetching details from PMVHaven…": [
   "ui/src/views/TasksView.vue"
@@ -3408,9 +3451,6 @@
  "Free disk space": [
   "ui/src/views/admin/StatsView.vue"
  ],
- "Free space": [
-  "ui/src/views/admin/StatsView.vue"
- ],
  "Free, no key. Best for well-known songs.": [
   "ui/src/components/songs/SongMethodPicker.vue"
  ],
@@ -3489,7 +3529,8 @@
   "ui/src/components/admin/CredentialsPanel.vue"
  ],
  "Generated files": [
-  "ui/src/views/admin/ServerSettingsView.vue"
+  "ui/src/views/admin/ServerSettingsView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Generated files (seekbar previews, video frames)": [
   "backend/library_mixins/app_folders.py"
@@ -3505,6 +3546,9 @@
  ],
  "Get languages from GitHub": [
   "ui/src/components/LanguageSettings.vue"
+ ],
+ "Getting the photos of {name}": [
+  "backend/library_mixins/photo_picks.py"
  ],
  "GitHub answered {status}": [
   "backend/routers/i18n.py"
@@ -3593,6 +3637,9 @@
  ],
  "Hear this one": [
   "ui/src/components/CompareDialog.vue"
+ ],
+ "Heard by": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Heard in one sample only — check it": [
   "ui/src/components/songs/SongSuggestion.vue"
@@ -4221,6 +4268,9 @@
  "linked by hand": [
   "ui/src/views/PerformerView.vue"
  ],
+ "Linked to": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Linked to Babepedia — reading the page…": [
   "ui/src/components/BabepediaPanel.vue"
  ],
@@ -4320,7 +4370,8 @@
  "Logs": [
   "backend/permissions.py",
   "ui/src/lib/portalTabs.js",
-  "ui/src/views/admin/LogsView.vue"
+  "ui/src/views/admin/LogsView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Longest": [
   "ui/src/components/DurationRange.vue"
@@ -4710,6 +4761,9 @@
  ],
  "Move later": [
   "ui/src/components/PhotoChooser.vue"
+ ],
+ "Move the backups there to {folder}?": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Move the existing cache files to {folder}?": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -5218,6 +5272,9 @@
  "None of the site's frames could be downloaded": [
   "backend/video_frames.py"
  ],
+ "None of them": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "None yet.": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -5384,7 +5441,8 @@
  ],
  "Not them": [
   "ui/src/components/faces/FacesOnVideo.vue",
-  "ui/src/views/admin/FacesView.vue"
+  "ui/src/views/admin/FacesView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Not them ({n})": [
   "ui/src/views/admin/FacesView.vue"
@@ -5480,6 +5538,9 @@
  ],
  "Notifications, {n} unread problems": [
   "ui/src/components/NotificationBell.vue"
+ ],
+ "Now": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Now: {percent}% free ({gb} GB) on {path}": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -5839,6 +5900,9 @@
  "Over the direct connection. 1 is safest; more than 2 most likely gets downloads refused or slowed by the site. To download more at once, split them with a proxy (Proxy tab).": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Over time": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Overall": [
   "ui/src/components/JobList.vue"
  ],
@@ -5972,7 +6036,8 @@
  "Performer not found": [
   "backend/library_mixins/babepedia_links.py",
   "backend/library_mixins/performers.py",
-  "backend/library_mixins/photo_picks.py"
+  "backend/library_mixins/photo_picks.py",
+  "backend/routers/performers.py"
  ],
  "Performer or video…": [
   "ui/src/views/admin/FacesView.vue"
@@ -5985,7 +6050,8 @@
  ],
  "Performer photos from the sites": [
   "backend/library_mixins/app_folders.py",
-  "ui/src/views/admin/ServerSettingsView.vue"
+  "ui/src/views/admin/ServerSettingsView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Performer profiles come from ThePornDB (API key in the {link1} tab). Matching status and names waiting for a pick: {link2}.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -6017,6 +6083,9 @@
  ],
  "Performers (ThePornDB)": [
   "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "Performers added": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Performers or Tags at the top: what the dots are.": [
   "ui/src/views/WallView.vue"
@@ -6103,7 +6172,7 @@
  "Pick the right profile for “{name}”": [
   "ui/src/views/PerformerView.vue"
  ],
- "Pick up to {n} photos from the sites, in the order to show them, and the part of each to show. Once saved, the app no longer changes this performer's photos. Your own photos stay as they are.": [
+ "Pick up to {n} photos from the sites, in the order to show them, and the part of each to show. Once saved, the app no longer changes this performer's photos, and the ones it had chosen by itself are deleted. Your own photos stay as they are.": [
   "ui/src/components/PhotoChooser.vue"
  ],
  "Pick videos to add them to playlists": [
@@ -6866,6 +6935,9 @@
  "Removing old backups made before updates": [
   "backend/library_mixins/system_worker.py"
  ],
+ "Removing pictures left from choosing performer photos": [
+  "backend/library_mixins/photo_picks.py"
+ ],
  "Removing…": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -7097,6 +7169,9 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Right now": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
+ "Right when decided": [
   "ui/src/views/admin/StatsView.vue"
  ],
  "Role": [
@@ -7689,7 +7764,7 @@
  "Show the A-B button": [
   "ui/src/views/SettingsView.vue"
  ],
- "Show the photos the app chooses again? The photos you chose are removed.": [
+ "Show the photos the app chooses again? The photos you chose are removed, and the app gets its own again (on Tasks).": [
   "ui/src/components/PhotoChooser.vue"
  ],
  "Show the picture it was found in": [
@@ -7900,7 +7975,8 @@
  ],
  "Songs": [
   "backend/permissions.py",
-  "ui/src/lib/portalTabs.js"
+  "ui/src/lib/portalTabs.js",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "songs": [
   "backend/activity.py"
@@ -7916,6 +7992,9 @@
  ],
  "Songs heard in videos, waiting for you. {b1} puts one in the video's Music (you can fix its name first); {b2} hides it for that video for good. Songs heard in two or more samples are the surest. A single video: {b3} in its ⋮ menu.": [
   "ui/src/views/admin/SongsView.vue"
+ ],
+ "Songs heard: {n}": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "songs waiting ({n} videos)": [
   "ui/src/views/admin/SongsView.vue"
@@ -8013,7 +8092,8 @@
  ],
  "Stats": [
   "backend/permissions.py",
-  "ui/src/lib/portalTabs.js"
+  "ui/src/lib/portalTabs.js",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Status": [
   "ui/src/views/admin/UsersView.vue"
@@ -8108,6 +8188,9 @@
  ],
  "Suggest from a score of": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Suggestions": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "suggestions per video (the best ones)": [
   "ui/src/views/admin/FacesView.vue"
@@ -8393,6 +8476,9 @@
  ],
  "The admin role always has every permission": [
   "backend/routers/users.py"
+ ],
+ "The app": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "The app detected {keys}:": [
   "ui/src/components/PanicKeysSetting.vue"
@@ -9645,6 +9731,9 @@
  "Videos ({n})": [
   "ui/src/views/PerformerView.vue"
  ],
+ "videos a face approval added someone to": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Videos already being converted for watching: {n} -- try again when one stops, or play the original": [
   "backend/transcode.py"
  ],
@@ -9672,6 +9761,12 @@
  "Videos in the library": [
   "ui/src/views/PerformerView.vue"
  ],
+ "Videos listened to": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
+ "Videos read": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "videos read": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -9693,8 +9788,17 @@
  "Videos with any of these are left out. A word alone: anywhere. field:word: only there (tag:, performer:, title:, creator:, music:, description:, codec:). “Two words” together; * as in the search.": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "Videos with music listed": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
+ "Videos with performers": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "Videos with the same footage, found by comparing frames. A time jumps there in this video.": [
   "ui/src/views/VideoView.vue"
+ ],
+ "Videos without": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "videos without music": [
   "ui/src/views/admin/SongsView.vue"
@@ -9759,7 +9863,8 @@
  ],
  "Waiting": [
   "ui/src/components/JobList.vue",
-  "ui/src/views/TasksView.vue"
+  "ui/src/views/TasksView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Waiting ({n})": [
   "ui/src/views/admin/FacesView.vue"
@@ -9876,6 +9981,9 @@
  ],
  "When zoomed in": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Where backups go (scheduled ones, and the Backups page unless you pick another place). Best on another drive than the library. Moving takes only backup files; the old folder stays listed on the Backups page.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Where the videos are saved.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -10067,7 +10175,8 @@
  ],
  "Your own performer photos": [
   "backend/library_mixins/app_folders.py",
-  "ui/src/views/admin/ServerSettingsView.vue"
+  "ui/src/views/admin/ServerSettingsView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Your own picture": [
   "ui/src/components/playlists/CoverDialog.vue"
@@ -10308,6 +10417,9 @@
  "{n} (default)": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "{n} added": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "{n} after a settings change": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -10431,6 +10543,9 @@
  "{n} performers: {photos} photos read, {learnt} faces learnt": [
   "backend/library_mixins/face_refs.py"
  ],
+ "{n} photos": [
+  "backend/library_mixins/photo_picks.py"
+ ],
  "{n} photos at most": [
   "backend/library_mixins/photo_picks.py"
  ],
@@ -10452,6 +10567,7 @@
   "ui/src/components/admin/PerformersPanel.vue"
  ],
  "{n} removed": [
+  "backend/library_mixins/photo_picks.py",
   "backend/library_mixins/system_worker.py"
  ],
  "{n} s": [
@@ -10536,6 +10652,9 @@
  "{n} with a problem": [
   "ui/src/components/admin/FileCheckPanel.vue"
  ],
+ "{n} with photos · {chosen} chosen by you": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
  "{n} without seekbar previews": [
   "ui/src/components/admin/SharedScenesPanel.vue"
  ],
@@ -10590,6 +10709,12 @@
  ],
  "{relinked} found so far": [
   "backend/library_mixins/item_extras.py"
+ ],
+ "{share} of the videos · {n} faces found": [
+  "ui/src/views/admin/StatsView.vue"
+ ],
+ "{share} · {n} without": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "{site} answered without usable details for this video.": [
   "backend/sources/pmv_platform.py"

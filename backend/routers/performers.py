@@ -375,6 +375,14 @@ async def performers_choose_photos(performer_id: str, body: PicksBody, user: Aut
     return await _run(library_manager.set_photo_picks(performer_id, [p.model_dump() for p in body.picks], user.username))
 
 
+@router.delete("/api/performers/{performer_id}/photo-choices/cache")
+async def performers_photo_choices_done(performer_id: str, user: AuthContext = Depends(_manager)):
+    """3.16.0: the dialog was closed -- the pictures fetched to choose from are deleted."""
+    if not re.fullmatch(r"[0-9A-Za-z]{1,64}", performer_id):
+        raise HTTPException(status_code=404, detail=L('Performer not found'))
+    return {"removed": await library_manager.clear_choice_cache(performer_id)}
+
+
 @router.delete("/api/performers/{performer_id}/photo-choices")
 async def performers_auto_photos(performer_id: str, user: AuthContext = Depends(_manager)):
     """Back to the photos the app chooses."""

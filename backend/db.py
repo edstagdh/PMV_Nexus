@@ -1236,6 +1236,18 @@ class LibraryDB:
         return {"pending": row["pending"] or 0, "pending_videos": row["videos"] or 0, "added": row["added"] or 0,
                 "dismissed": row["dismissed"] or 0, "scanned": scanned}
 
+    def stats_face_song_extras(self) -> dict:
+        """3.16.0, Stats: approvals made by the app itself, videos a face approval added someone
+        to, videos with a song heard, songs by where they were heard."""
+        f = self._conn.execute("SELECT COALESCE(SUM(status = 'approved' AND auto = 1), 0), "
+                               "COUNT(DISTINCT CASE WHEN applied = 1 THEN video_id END) FROM face_matches").fetchone()
+        heard = self._conn.execute("SELECT COUNT(DISTINCT item_id) FROM song_suggestions").fetchone()[0]
+        sources = {r[0] or "": r[1] for r in self._conn.execute("SELECT source, COUNT(*) FROM song_suggestions GROUP BY source")}
+        added_by = {r[0] or "": r[1] for r in self._conn.execute(
+            "SELECT source, COUNT(*) FROM song_suggestions WHERE status = 'added' GROUP BY source")}
+        return {"faces_auto_approved": f[0] or 0, "faces_videos_added": f[1] or 0, "songs_videos_heard": heard or 0,
+                "songs_by_source": sources, "songs_added_by_source": added_by}
+
     # ------------------------------------------------------- ignored issues
     def is_issue_ignored(self, issue_type: str, item_ids: list[str]) -> bool:
         key = _ignored_issue_key(issue_type, item_ids)
