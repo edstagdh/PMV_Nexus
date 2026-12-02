@@ -1,9 +1,9 @@
 """Posts a release's notes to a Discord channel (the Release workflow, after publishing).
 
-The notes are the same as the GitHub Release's (every CHANGELOG section since the previous
-release tag), cut into messages of at most LIMIT characters -- Discord's limit is 2000 -- at line
-breaks: a heading starts a new message when the current one is more than half full, a code block
-cut in two is closed and opened again, and a line longer than a message is cut at a space.
+ONE message: the title with the release's link, then the notes -- the same as the GitHub
+Release's (every CHANGELOG section since the previous release tag). When they don't fit in
+Discord's 2000 characters, they're cut at a line break (between list items, never right after a
+heading; a code block cut off is closed) and the message ends with "…" and a link to the full notes on the releases page.
 
 Where it posts (first one set wins; nothing set = skipped, exit 0):
   - secret DISCORD_RELEASE_WEBHOOK: a channel webhook's URL (Channel settings -> Integrations ->
@@ -31,52 +31,45 @@ LIMIT = 2000
 API = "https://discord.com/api/v10"
 SUPPRESS_EMBEDS = 4
 FENCE = re.compile(r"^\s*```(.*)$")
+ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")    # a list item's first line
 
 
-def _cut_long_line(line: str, room: int) -> list[str]:
-    """A line longer than a message: cut at the last space before the limit (else hard)."""
-    out = []
-    while len(line) > room:
-        at = line.rfind(" ", 0, room)
-        at = at if at > room // 2 else room
-        out.append(line[:at].rstrip())
-        line = line[at:].lstrip()
-    out.append(line)
-    return out
-
-
-def split_messages(text: str, limit: int = LIMIT) -> list[str]:
-    """Cuts markdown into messages of at most `limit` characters each (see the module doc)."""
-    room = limit - 8                       # space for closing / reopening a code block
-    lines: list[str] = []
-    for line in text.replace("\r\n", "\n").split("\n"):
-        lines += _cut_long_line(line, room) if len(line) > room else [line]
-    messages: list[str] = []
-    cur: list[str] = []
+def one_message(head: str, notes: str, url: str = "", limit: int = LIMIT) -> str:
+    """The message: head + notes, cut to `limit` characters (see the module doc)."""
+    text = (head.rstrip("\n") + "\n\n" + notes.replace("\r\n", "\n").strip()).strip()
+    if len(text) <= limit:
+        return text
+    more = f"\n\n… **The rest of this release's notes:** <{url}>" if url else "\n\n…"
+    room = limit - len(more) - len("\n```")
+    kept: list[str] = []
     size = 0
-    fence = None                           # the opening line of the code block we're in, if any
-
-    def flush() -> None:
-        nonlocal cur, size
-        body = "\n".join(cur).strip("\n")
-        if fence is not None:
-            body += "\n```"
-        if body.strip():
-            messages.append(body)
-        cur = [fence] if fence is not None else []
-        size = len(fence) + 1 if fence is not None else 0
-
-    for line in lines:
-        heading = line.startswith("#") and fence is None
-        if cur and (size + len(line) + 1 > room or (heading and size > room // 2)):
-            flush()
-        cur.append(line)
+    fence = False
+    lines = text.split("\n")
+    for n, line in enumerate(lines):
+        if size + len(line) + 1 > room:
+            if not kept:                                      # one huge first line: cut it at a space
+                cut = line[:room].rsplit(" ", 1)[0] or line[:room]
+                kept.append(cut)
+            elif line.startswith((" ", "\t")) and line.strip() and not fence:
+                # the next line goes on with a list item: leave that whole item out, not half of it
+                start = len(kept)
+                while start > 0 and kept[start - 1].startswith((" ", "\t")) and kept[start - 1].strip():
+                    start -= 1
+                if start > 0 and ITEM.match(kept[start - 1]) and start - 1 > 2:
+                    del kept[start - 1:]
+            break
+        kept.append(line)
         size += len(line) + 1
-        m = FENCE.match(line)
-        if m:
-            fence = None if fence is not None else line.strip()
-    flush()
-    return messages
+        if FENCE.match(line):
+            fence = not fence
+    while kept and (not kept[-1].strip() or (kept[-1].startswith("#") and not fence) or kept[-1].strip() == "---"):
+        if FENCE.match(kept[-1]):
+            fence = not fence
+        kept.pop()                                            # no heading / blank line / rule left hanging at the end
+    body = "\n".join(kept)
+    if fence:
+        body += "\n```"
+    return body + more
 
 
 def _post(url: str, payload: dict, headers: dict, tries: int = 6) -> None:
@@ -120,11 +113,10 @@ def main(argv=None) -> int:
         pass
     with open(a.notes, encoding="utf-8-sig") as f:
         notes = f.read().strip()
-    head = f"# 📦 PMV Nexus {a.version}\n" + (f"**Download and full notes:** <{a.url}>\n" if a.url else "")
-    messages = split_messages(head + "\n" + notes)
+    head = f"# 📦 PMV Nexus {a.version}\n" + (f"**Download and full notes:** <{a.url}>" if a.url else "")
+    message = one_message(head, notes, a.url)
     if a.dry_run:
-        for n, m in enumerate(messages, 1):
-            print(f"----- message {n}/{len(messages)} ({len(m)} characters)\n{m}")
+        print(f"----- the Discord message ({len(message)} of {LIMIT} characters)\n{message}")
         return 0
     hook = os.environ.get("DISCORD_RELEASE_WEBHOOK", "").strip()
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
@@ -143,11 +135,8 @@ def main(argv=None) -> int:
         print("Discord release notes aren't set up (DISCORD_RELEASE_WEBHOOK, or DISCORD_BOT_TOKEN + "
               "DISCORD_RELEASE_CHANNEL_ID); skipped.")
         return 0
-    for n, m in enumerate(messages, 1):
-        _post(url, {"content": m, "allowed_mentions": {"parse": []}, "flags": SUPPRESS_EMBEDS}, headers)
-        print(f"Posted message {n}/{len(messages)} ({len(m)} characters)")
-        if n < len(messages):
-            time.sleep(1.2)                # in order, and well under Discord's 5 per 5 s
+    _post(url, {"content": message, "allowed_mentions": {"parse": []}, "flags": SUPPRESS_EMBEDS}, headers)
+    print(f"Posted the release notes ({len(message)} characters{', cut' if len(head) + len(notes) + 2 > LIMIT else ''})")
     return 0
 
 

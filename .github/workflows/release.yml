@@ -157,8 +157,8 @@ jobs:
             -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body)) | Out-Null
           Write-Host "Discord channel renamed to: 📦 Latest: v$env:APP_VERSION"
 
-      # The release notes as messages in a Discord channel -- several when they're longer than Discord's 2000
-      # characters (.github/scripts/discord_release.py). Needs the repository secret DISCORD_RELEASE_WEBHOOK (a
+      # The release notes as ONE message in a Discord channel -- cut, with a link to the full notes on the
+      # releases page, when they're longer than Discord's 2000 characters (.github/scripts/discord_release.py). Needs the repository secret DISCORD_RELEASE_WEBHOOK (a
       # channel webhook's URL), or DISCORD_BOT_TOKEN + the repository variable DISCORD_RELEASE_CHANNEL_ID (the bot
       # needs View Channel + Send Messages there); skipped when neither is set. Never fails the release.
       - name: Post the release notes on Discord
@@ -173,8 +173,8 @@ jobs:
           python .github/scripts/discord_release.py --notes "$env:RUNNER_TEMP/notes.md" --version "$env:APP_VERSION"
           --url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/v$env:APP_VERSION"
 
-      # A test build (Run workflow) shows the Discord messages it would post, without posting them.
-      - name: Preview the Discord release messages
+      # A test build (Run workflow) shows the Discord message it would post, without posting it.
+      - name: Preview the Discord release message
         if: github.ref_type != 'tag'
         shell: pwsh
         run: python .github/scripts/discord_release.py --notes "$env:RUNNER_TEMP/notes.md" --version "$env:APP_VERSION" --dry-run
