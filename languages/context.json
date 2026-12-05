@@ -10779,7 +10779,7 @@
   "ui/src/views/PerformersView.vue",
   "ui/src/views/UploadView.vue"
  ],
- "{n} performers checked: {removed} photos removed (landscape, the same as another, or more than one face), {added} added": [
+ "{n} performers checked ({rules} not checked by the current photo rules yet, {untried} with site photos not tried yet or due again, {chosen} with a chosen photo to make again): {removed} photos removed (landscape, the same as another, or more than one face), {added} added": [
   "backend/library_mixins/performer_photos.py"
  ],
  "{n} performers looked at: nothing new to link": [

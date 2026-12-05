@@ -4,7 +4,7 @@
   "name": "English",
   "native": "English",
   "direction": "ltr",
-  "version": "3.17.1"
+  "version": "3.17.2"
  },
  "messages": {
   " (thorough)": " (thorough)",
@@ -3479,7 +3479,7 @@
    "one": "{n} performer",
    "other": "{n} performers"
   },
-  "{n} performers checked: {removed} photos removed (landscape, the same as another, or more than one face), {added} added": "{n} performers checked: {removed} photos removed (landscape, the same as another, or more than one face), {added} added",
+  "{n} performers checked ({rules} not checked by the current photo rules yet, {untried} with site photos not tried yet or due again, {chosen} with a chosen photo to make again): {removed} photos removed (landscape, the same as another, or more than one face), {added} added": "{n} performers checked ({rules} not checked by the current photo rules yet, {untried} with site photos not tried yet or due again, {chosen} with a chosen photo to make again): {removed} photos removed (landscape, the same as another, or more than one face), {added} added",
   "{n} performers looked at: nothing new to link": "{n} performers looked at: nothing new to link",
   "{n} performers looked at: {made} linked": "{n} performers looked at: {made} linked",
   "{n} performers: {photos} photos read, {learnt} faces learnt": "{n} performers: {photos} photos read, {learnt} faces learnt",

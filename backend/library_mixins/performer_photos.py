@@ -661,69 +661,80 @@ class PerformerPhotosMixin:
             return st
 
     # ---------------------------------------------------------------- what needs doing
-    def _profile_needs_photos(self, p: dict) -> bool:
-        """Not checked by these rules yet, or room left and a site photo not tried yet.
-        3.15.0: photos you chose -- only when one's file is missing."""
+    def _profile_needs_photos(self, p: dict) -> str:
+        """Why the profile's photos are checked ("" = they aren't): "rules" -- not checked by these
+        rules yet; "untried" -- room left and a site photo not tried yet (or a failed one's week is
+        over); "chosen" (3.15.0) -- photos you chose, one's file is missing and can be fetched again."""
         if p["id"] in self._perf_picks:
-            return self._picks_missing(p["id"])
+            return "chosen" if self._picks_missing(p["id"]) else ""
         if (p.get("photo_info") or {}).get("rule") != RULE:
-            return True
+            return "rules"
         if any(((self._perf_sb.get(kb) or {}).get("data") or {}).get("rule") != RULE for kb in self._profile_links(p["id"])):
-            return True
+            return "rules"
         bp = self._bp_of(p["id"])   # 3.15.0
         if bp and (bp[1].get("data") or {}).get("rule") != RULE and self._bp_urls(bp[1], display=True):
-            return True
+            return "rules"
         if len(self._site_photos(p)) >= MAX_PHOTOS:
-            return False
+            return ""
         tried = (p.get("photo_info") or {}).get("tried") or {}
         if any(_open(tried.get(u)) for u in self._tpdb_candidates(p.get("data") or {})):
-            return True
+            return "untried"
         for kb in self._profile_links(p["id"]):
             d = (self._perf_sb.get(kb) or {}).get("data") or {}
             if any(_open((d.get("tried") or {}).get(u)) for u in d.get("images") or []):
-                return True
+                return "untried"
         if bp and any(_open(((bp[1].get("data") or {}).get("tried") or {}).get(u)) for u in self._bp_urls(bp[1], display=True)):
-            return True
-        return False
+            return "untried"
+        return ""
 
-    def _local_keys_with_site_photos(self) -> list[str]:
-        """Performers not on ThePornDB with a FansDB / StashDB link not checked by these rules yet,
-        or with room and a photo not tried yet."""
-        out = []
+    def _local_keys_with_site_photos(self) -> list[tuple[str, str]]:
+        """(name key, why) of performers not on ThePornDB with a FansDB / StashDB / Babepedia link
+        not checked by these rules yet, or with room and a photo not tried yet (see _profile_needs_photos)."""
+        out: dict[str, str] = {}
         linked = {k for k, r in self._perf_names.items() if r.get("status") == "linked" and r.get("performer_id") in self._perf_by_id}
         for (key, _box), r in self._perf_sb.items():
             if key in linked or key in out:
                 continue
             if self._local_id(key) in self._perf_picks:   # 3.15.0: chosen by you
                 if self._picks_missing(self._local_id(key)):
-                    out.append(key)
+                    out[key] = "chosen"
                 continue
             d = r.get("data") or {}
             site = sum(1 for c in self._perf_custom.get(self._local_id(key), []) if (c.get("created_by") or "") in SITE_LABELS)
-            if d.get("rule") != RULE or (site < MAX_PHOTOS and any(_open((d.get("tried") or {}).get(u)) for u in d.get("images") or [])):
-                out.append(key)
+            if d.get("rule") != RULE:
+                out[key] = "rules"
+            elif site < MAX_PHOTOS and any(_open((d.get("tried") or {}).get(u)) for u in d.get("images") or []):
+                out[key] = "untried"
         for key, r in self._perf_bp.items():   # 3.15.0: Babepedia, the same way
             if key in linked or key in out or self._local_id(key) in self._perf_picks:
                 continue
             d, urls = r.get("data") or {}, self._bp_urls(r, display=True)
             site = sum(1 for c in self._perf_custom.get(self._local_id(key), []) if (c.get("created_by") or "") in SITE_LABELS)
-            if urls and (d.get("rule") != RULE or (site < MAX_PHOTOS and any(_open((d.get("tried") or {}).get(u)) for u in urls))):
-                out.append(key)
-        return out
+            if urls and d.get("rule") != RULE:
+                out[key] = "rules"
+            elif urls and site < MAX_PHOTOS and any(_open((d.get("tried") or {}).get(u)) for u in urls):
+                out[key] = "untried"
+        return list(out.items())
 
     async def fill_all_performer_photos(self, *, title: Optional[str] = None) -> int:
         """Every profile / performer that needs it (see above). Shown on Tasks (3.15.1: always;
         inside the daily job, as its step), stoppable; what's done is kept. -> how many changed."""
         title = title or L("Checking performer photos")
         self._perf_load()
-        todo = [("p", p["id"], p["name"]) for p in self._perf_by_id.values() if self._profile_needs_photos(p)]
-        todo += [("l", k, (self._perf_local.get(k) or {}).get("name") or k) for k in self._local_keys_with_site_photos()]
+        todo = [("p", p["id"], p["name"], why) for p in self._perf_by_id.values() if (why := self._profile_needs_photos(p))]
+        todo += [("l", k, (self._perf_local.get(k) or {}).get("name") or k, why) for k, why in self._local_keys_with_site_photos()]
         if not todo:
             return 0
+        # 3.17.2: why each one is checked, on Tasks and in the log (user: "why does it run every start?")
+        why: dict[str, list[str]] = {"rules": [], "untried": [], "chosen": []}
+        for _kind, _ident, name, reason in todo:
+            why[reason].append(name)
+        logger.info("Performer photos to check: {} ({})", len(todo), "; ".join(
+            f"{reason}: {len(names)} -- {', '.join(names[:10])}{' ...' if len(names) > 10 else ''}" for reason, names in why.items() if names))
         st = {"done": 0, "changed": 0, "removed": 0, "added": 0, "name": ""}
 
         async def run() -> None:
-            for kind, ident, name in todo:
+            for kind, ident, name, _why in todo:
                 if self._shutting_down:
                     break
                 st["name"] = name
@@ -743,8 +754,11 @@ class PerformerPhotosMixin:
                                                     "detail": st["name"]}) as act:
             await run()
             if act.kind == "performer_photos_check":   # not inside the daily job's own entry
-                act.summary = L("{n} performers checked: {removed} photos removed (landscape, the same as another, or more than one face), {added} added",
-                                n=st["done"], removed=st["removed"], added=st["added"])
+                act.summary = L("{n} performers checked ({rules} not checked by the current photo rules yet, {untried} with "
+                                "site photos not tried yet or due again, {chosen} with a chosen photo to make again): {removed} photos "
+                                "removed (landscape, the same as another, or more than one face), {added} added",
+                                n=st["done"], rules=len(why["rules"]), untried=len(why["untried"]), chosen=len(why["chosen"]),
+                                removed=st["removed"], added=st["added"])
         if st["removed"] or st["added"]:
             logger.info("Performer photos: {} checked, {} removed, {} added", st["done"], st["removed"], st["added"])
         return st["changed"]

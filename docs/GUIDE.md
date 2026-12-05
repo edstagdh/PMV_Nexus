@@ -713,7 +713,11 @@ How it works:
     Tasks, can be stopped; it carries on at the next start): landscape and square photos, duplicates and photos with
     two faces are removed, and the gaps are filled from the sites' other photos. Photos you added yourself are never
     removed by this. Later, **Match & refresh performers** fills gaps (e.g. after a site link). The first start of
-    3.17.1 checks them once more and looks again at the photos left out as not portrait, keeping the square ones.
+    3.17.1 checks them once more and looks again at the photos left out as not portrait, keeping the square ones. At
+    other starts it runs only for performers with something to do: not checked by the current rules yet (also when a
+    check was stopped or the app closed halfway -- it carries on), site photos not tried yet (new links, or a failed
+    download's week is over), or a chosen photo whose file is missing (one that can't be downloaded waits a week). Its
+    summary on Tasks counts each reason; the log names the performers.
   - **Details:** when two or three sites are linked, each detail shows what most of them say — birthday, died,
     ethnicity, hair, eyes, height, measurements, cup size, enhanced, tattoos, piercings, career start and end — e.g.
     "34H-27-42" from two sites wins over "34H-42-27" from one, "H" over "34H". A tie goes to ThePornDB, then FansDB.

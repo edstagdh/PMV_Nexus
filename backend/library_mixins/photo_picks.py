@@ -99,7 +99,10 @@ class PhotoPicksMixin:
         return [Path(pk["path"]) for picks in self._perf_picks.values() for pk in picks]
 
     def _picks_missing(self, owner: str) -> bool:
-        return any(not Path(pk["path"]).is_file() for pk in self._perf_picks.get(owner, []))
+        """A chosen photo's file is gone and it may be made again now (3.17.2: one that couldn't be
+        fetched waits a week, like the sites' photos -- it made the photo check run at every start)."""
+        from .performer_photos import skip
+        return any(not Path(pk["path"]).is_file() and not skip(pk.get("failed")) for pk in self._perf_picks.get(owner, []))
 
     def _move_picks(self, from_owner: str, to_owner: str) -> None:
         """A name that got its ThePornDB profile: what you chose for it goes with it (after the
@@ -440,10 +443,13 @@ class PhotoPicksMixin:
         """The photo check (holding _photo_lock): a chosen photo whose file is gone is made again
         from its address and crop. -> how many. One that can't be fetched now is tried next time."""
         from .. import images, safe_fetch
+        from .performer_photos import failed, skip
         n = 0
-        for pk in self._perf_picks.get(owner, []):
+        picks = self._perf_picks.get(owner, [])
+        before = [pk.get("failed") for pk in picks]
+        for pk in picks:
             dest = Path(pk["path"])
-            if dest.is_file() or self._shutting_down:
+            if dest.is_file() or self._shutting_down or skip(pk.get("failed")):
                 continue
             try:
                 webp = await asyncio.to_thread(images.crop_portrait, await safe_fetch.fetch_image(pk["url"]), pk.get("crop"))
@@ -451,9 +457,14 @@ class PhotoPicksMixin:
                 tmp = dest.with_name(dest.name + ".part")
                 await asyncio.to_thread(tmp.write_bytes, webp)
                 os.replace(tmp, dest)
+                pk.pop("failed", None)
                 n += 1
             except (safe_fetch.FetchRefused, ValueError, OSError) as exc:
-                logger.info("A chosen photo of {} couldn't be made again: {}", self._photo_owner_name(owner) or owner, exc)
+                pk["failed"] = failed()   # 3.17.2: tried again in a week (was: at every photo check)
+                logger.info("A chosen photo of {} couldn't be made again (tried again in a week): {}",
+                            self._photo_owner_name(owner) or owner, exc)
+        if [pk.get("failed") for pk in picks] != before:
+            self.db.set_performer_picks_list(owner, [{k: v for k, v in pk.items() if k != "path"} for pk in picks])
         return n
 
 

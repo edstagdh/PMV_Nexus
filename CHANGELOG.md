@@ -4,6 +4,16 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.2] - 2026-12-06
+
+### Fixed
+- **"Checking performer photos" ran at every start** for a performer whose chosen photo (Choose photos) had lost
+  its file while the site no longer gives that photo: it was tried again each time. Now it's tried again a week
+  later, like the sites' photos.
+- The check now says why it runs: its Tasks summary counts the performers not checked by the current photo rules yet,
+  those with site photos not tried yet (or a failed one's week is over) and those with a chosen photo to make again;
+  the log lists their names.
+
 ## [3.17.1] - 2026-12-06
 
 ### Added

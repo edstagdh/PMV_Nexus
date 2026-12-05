@@ -1021,6 +1021,11 @@ class LibraryDB:
         self._conn.commit()
         self._note_change([f"performer:{owner}", "performers"])
 
+    def set_performer_picks_list(self, owner: str, picks: list[dict]) -> None:
+        """3.17.2: the list only (who chose them and when stay) -- the photo check's notes on it."""
+        self._conn.execute("UPDATE performer_picks SET picks = ? WHERE owner = ?", (json.dumps(picks), owner))
+        self._conn.commit()
+
     def delete_performer_picks(self, owner: str) -> bool:
         n = self._conn.execute("DELETE FROM performer_picks WHERE owner = ?", (owner,)).rowcount
         self._conn.commit()
