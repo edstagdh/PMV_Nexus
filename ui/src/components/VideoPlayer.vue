@@ -17,6 +17,7 @@ import { reportPlaying } from "../lib/nowPlaying.js";
 import { trackPosition } from "../lib/watchPosition.js";
 import { startLive, wantsLive, setWantsLive } from "../lib/livePlayback.js";
 import { toast } from "../stores/toast.js";
+import { formatDuration } from "../lib/format.js";
 import { session } from "../stores/session.js";
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
 import "../lib/pmvSkin.js";
@@ -53,6 +54,56 @@ let nextBtns = [];
 let live = null;          // the running conversion ({ stop, height }) or null
 let liveToken = 0;        // ignores a conversion that finished starting after the source changed
 let fellBack = false;     // already switched to converting because the original didn't play
+let loadSeq = 0;          // 3.17.0: a load's one-time handlers do nothing once another source was loaded
+
+// ---- 3.17.0: stuck playback. Playing (not paused) but the time hasn't moved for STALL_MS:
+// load the same video again where it was (a fresh request: a connection the browser left
+// hanging is dropped); twice, then a playlist moves on to the next video.
+const STALL_MS = 12000;
+const STALL_EVERY = 2000;
+let stall = { at: -1, since: 0, tries: 0, good: 0 };
+let stallTimer = null;
+function resetStall() { stall = { at: -1, since: Date.now(), tries: 0, good: 0 }; }
+function checkStall() {
+  const v = videoEl.value;
+  const now = Date.now();
+  if (!v || live || v.paused || v.ended || !v.getAttribute("src")) {   // not meant to be playing
+    stall.at = -1; stall.since = now;
+    return;
+  }
+  if (v.currentTime !== stall.at) {          // moving
+    if (stall.at >= 0 && v.currentTime > stall.at) stall.good += STALL_EVERY;
+    if (stall.good > 30000) stall.tries = 0;  // half a minute of playing again: start counting afresh
+    stall.at = v.currentTime; stall.since = now;
+    return;
+  }
+  // not moving: a seek gets twice as long before it counts as stuck
+  if (now - stall.since < (v.seeking ? STALL_MS * 2 : STALL_MS)) return;
+  recoverStall(v);
+}
+function recoverStall(v) {
+  const at = v.currentTime || 0;
+  stall.tries += 1; stall.good = 0; stall.since = Date.now();
+  console.warn(`[player] stuck at ${at.toFixed(1)} s for ${STALL_MS / 1000} s (readyState ${v.readyState}, networkState ${v.networkState}); try ${stall.tries}`);
+  if (stall.tries > 2) {
+    if (props.queueActive && props.hasNext) {
+      toast(t("This video kept getting stuck — playing the next one"), { type: "warning" });
+      emit("next");
+    } else {
+      toast(t("This video keeps getting stuck. Reload the page, or try the 720p version from the ⚙ menu."), { type: "error", timeout: 10000 });
+      v.pause();
+    }
+    return;
+  }
+  const base = props.src || "";
+  const fresh = `${base}${base.includes("?") ? "&" : "?"}retry=${Date.now()}`;
+  const seq = ++loadSeq;
+  v.src = fresh;
+  v.load();
+  v.addEventListener("loadedmetadata", () => { if (seq === loadSeq) v.currentTime = at; }, { once: true });
+  v.addEventListener("canplay", () => { if (seq === loadSeq) v.play().catch(() => {}); }, { once: true });
+  toast(t("Playback got stuck — loaded the video again at {time}", { time: formatDuration(at) }), { type: "warning" });
+}
 // A-B repeat (2.18.0, shown when turned on in My Settings): first click marks A,
 // second marks B (then A..B plays over and over), third click clears it.
 let abBtn = null;
@@ -246,6 +297,8 @@ function setStoryboard(v) {
 function load(src) {
   const v = videoEl.value;
   if (!v || !src) return;
+  const seq = ++loadSeq;
+  resetStall();
   // Playlist moving on in fullscreen on a phone: turn the screen for the next video
   // now, from its known size, so it doesn't swing to portrait while it loads (2.19.0).
   lockOrientation(shapeOf(props.shape) || wantedShape);
@@ -264,6 +317,7 @@ function load(src) {
   const mobile = window.matchMedia("(max-width: 64rem)").matches;
   const saved = parseFloat(localStorage.getItem(VOLUME_KEY));
   v.addEventListener("loadedmetadata", () => {
+    if (seq !== loadSeq) return;   // an older load's handler (that source was replaced before it loaded)
     // Starting volume (3.2.0, My Settings -> Video page): the one this browser last used, or
     // always the set one; a browser that never changed it starts at the set one (default 10 %).
     // Phones play at full volume and use their own volume buttons.
@@ -280,12 +334,14 @@ function load(src) {
     const at = props.resumeAt;
     const converted = props.itemId && wantsLive(); // the converted stream starts at `at` by itself
     v.addEventListener("loadedmetadata", () => {
+      if (seq !== loadSeq) return;
       if (!converted) v.currentTime = Math.min(at, Math.max(0, (v.duration || at) - 1));
       emit("resumed", at);
     }, { once: true });
   }
   if (props.autoplay) {
     v.addEventListener("canplay", () => {
+      if (seq !== loadSeq) return;
       v.play().catch(() => { /* the browser blocked autoplay: the play button still works */ });
       emit("autoplayed");
     }, { once: true });
@@ -470,6 +526,7 @@ onMounted(async () => {
   stopReport = reportPlaying(v, () => props.itemId); // Currently Playing (just the video, never who)
   stopPosition = trackPosition(v, () => props.itemId, () => props.duration); // my place in it (2.24.0)
   load(props.src);
+  stallTimer = setInterval(checkStall, STALL_EVERY);
   emit("ready", v);
 });
 watch(() => props.src, (src) => load(src));
@@ -480,6 +537,7 @@ watch(() => session.prefs.abRepeat, (on) => { if (!on) clearAb(); else renderAb(
 watch(() => props.globalKeys, (on) => skinEl.value?.setGlobalHotkeys?.(on));
 defineExpose({ video: () => videoEl.value });
 onBeforeUnmount(() => {
+  clearInterval(stallTimer);
   screen.orientation?.removeEventListener?.("change", onScreenTurned);
   relockTimers.forEach(clearTimeout);
   document.removeEventListener("fullscreenchange", onFullscreenChange);

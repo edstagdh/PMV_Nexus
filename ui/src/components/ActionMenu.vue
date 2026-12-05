@@ -6,12 +6,15 @@ import { ref, computed, nextTick, onBeforeUnmount } from "vue";
 import Icon from "./Icon.vue";
 import { itemActions } from "../lib/actions.js";
 
-const props = defineProps({ item: Object, context: { type: String, default: "library" }, extra: { type: Array, default: () => [] } });
+// list (3.17.0): these actions only, for menus that aren't a video's (a playlist's)
+const props = defineProps({ item: Object, context: { type: String, default: "library" }, extra: { type: Array, default: () => [] },
+  list: { type: Array, default: null } });
 const open = ref(false);
 const btn = ref(null);
 const menu = ref(null);
 const pos = ref({ top: 0, left: 0 });
 const actions = computed(() => {
+  if (props.list) return props.list;
   const base = itemActions(props.item, { context: props.context });
   if (!props.extra.length) return base;
   return [...props.extra, ...base.map((a, i) => (i === 0 ? { ...a, divider: true } : a))];

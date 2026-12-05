@@ -331,7 +331,8 @@ class PerformersMixin:
         # the performer-photos folder, kept in the link's row), FansDB first
         folder = self.performer_photos_dir()
         sb_photos: dict[str, list[str]] = {}
-        for (key, box), r in sorted(sb.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        rank = {s: i for i, s in enumerate(self.site_order())}   # 3.17.0: in the set order (was FansDB first)
+        for (key, box), r in sorted(sb.items(), key=lambda kv: (rank.get(kv[0][1], 9), kv[0][0])):
             nrow = names.get(key)
             pid = nrow.get("performer_id") if nrow and nrow.get("status") == "linked" else None
             if pid not in by_id:
@@ -411,10 +412,10 @@ class PerformersMixin:
         return next((j for j in self.db.list_scheduled_jobs() if j.get("system_key") == JOB_KEY), None)
 
     async def run_performer_sync(self) -> dict:
-        """Scheduler job: look up new performer names on ThePornDB, refresh
-        profiles older than refresh_days, fetch missing photos."""
-        if not tpdb.configured():
-            raise PerformerError(L('No ThePornDB API key -- add it in Server Settings -> Credentials'))
+        """Scheduler job: look up new performer names on ThePornDB, FansDB and StashDB (3.17.0: every
+        site with a key, site_matching.py), refresh profiles older than refresh_days, fetch missing photos."""
+        if not any(self.site_configured(s) for s in ("tpdb", "fansdb", "stashdb")):
+            raise PerformerError(L('No ThePornDB, FansDB or StashDB API key -- add one in Server Settings -> Credentials'))
         if self._perf_running:
             raise JobBlockedError(L('Performer matching is already running'))
         self._perf_running = True
@@ -424,8 +425,13 @@ class PerformersMixin:
             async with activity.track(JOB_KEY, L('Matching performers'), progress=lambda: dict(self._perf_step),
                                       stop=True) as act:
                 self._perf_load()
-                result = {"matched": await self.match_new_performers(), "refreshed": await self.refresh_stale_performers(),
+                tp = tpdb.configured()
+                result = {"matched": await self.match_new_performers() if tp else 0,
+                          "refreshed": await self.refresh_stale_performers() if tp else 0,
                           "linked": await self.auto_link_all(),               # 3.15.0: the sites list each other (site_links.py)
+                          # 3.17.0: FansDB / StashDB by name too, and their links read again like ThePornDB's
+                          "matched_elsewhere": sum((await self.match_sites_by_name()).values()),
+                          "refreshed_elsewhere": await self.refresh_stale_site_links(),
                           "babepedia": await self.babepedia_all(),            # 3.15.0: pages due (babepedia_links.py)
                           "photos": await self.fill_all_performer_photos(),   # 3.14.0: all three sites (performer_photos.py)
                           "faces": await self.learn_faces_from_sites()}       # 3.15.0 (face_refs.py)
@@ -624,6 +630,7 @@ class PerformersMixin:
                 out["local"] = self._local_info(key, lib[key][0])
             out["stashbox"] = self._stashbox_links([key])
             out["stashbox_sites"] = stashbox.boxes()
+            out["sites"] = self.site_states(key)       # 3.17.0: the three sites the same way (site_matching.py)
             out["babepedia"] = self._bp_info([key])   # 3.15.0
             out["babepedia_found"] = None if out["babepedia"] else self._bp_suggestion([key])   # 3.15.1
             return out
@@ -660,6 +667,7 @@ class PerformersMixin:
         keys = [r["name_key"] for r in names] or [key]
         out["stashbox"] = self._stashbox_links(keys)
         out["stashbox_sites"] = stashbox.boxes()
+        out["sites"] = self.site_states(key)       # 3.17.0 (site_matching.py)
         out["babepedia"] = self._bp_info(keys)   # 3.15.0 (babepedia_links.py)
         out["babepedia_found"] = None if out["babepedia"] else self._bp_suggestion(keys)   # 3.15.1
         known = set(out["performer"]["links"].values())
@@ -686,22 +694,24 @@ class PerformersMixin:
     def _profile_extras(self, p: dict) -> dict:
         """3.14.0: a profile's details -- ThePornDB's, with FansDB's and StashDB's (their links to
         any of its names) voting on each one (pick_value); what only they give fills the gaps."""
-        extras = dict((p.get("data") or {}).get("extras") or {})
+        tp = dict((p.get("data") or {}).get("extras") or {})
         links = self._profile_links(p["id"])
         if not links:
-            return extras
-        sites = []
+            return tp
+        by_site = {"tpdb": tp}
         for kb in links:
             d = dict(((self._perf_sb.get(kb) or {}).get("data") or {}).get("details") or {})
             if isinstance(d.get("height"), int):
                 d["height"] = f"{d['height']} cm"
-            sites.append(d)
+            by_site[kb[1]] = d
+        ordered = [by_site[s] for s in self.site_order() if s in by_site]   # 3.17.0: the set order breaks ties
+        extras = dict(tp)
         for k in VOTED:
-            extras[k] = pick_value(k, [extras.get(k)] + [d.get(k) for d in sites])
-        for d in sites:                      # the rest: ThePornDB's, else the first site's
-            for k, v in d.items():
-                if k not in ("links", "aliases", "disambiguation") and extras.get(k) in (None, "") and v not in (None, "", []):
-                    extras[k] = v
+            extras[k] = pick_value(k, [d.get(k) for d in ordered])
+        for k in {k for d in ordered for k in d} - set(VOTED) - {"links", "aliases", "disambiguation"}:
+            v = next((d.get(k) for d in ordered if d.get(k) not in (None, "", [])), None)   # the first site in the order that has it
+            if v is not None:
+                extras[k] = v
         return extras
 
     # ---------------------------------------------------------------- photos as WebP (2.15.0)
@@ -714,9 +724,20 @@ class PerformersMixin:
         3.15.0: the photos you chose instead, when you did (photo_picks.py)."""
         if p["id"] in self._perf_picks:
             return self._picked_paths(p["id"])
-        own = self._photos_of(p)
-        own = own + self._perf_sb_photos.get(p["id"], [])[:max(0, MAX_PHOTOS - len(own))]
+        own = [f for _s, f in self._site_segments(p)]
         return own + self._perf_bp_photos.get(p["id"], [])[:max(0, MAX_PHOTOS - len(own))]   # 3.15.0: Babepedia's last
+
+    def _site_segments(self, p: dict) -> list[tuple[str, str]]:
+        """(site, photo) of ThePornDB / FansDB / StashDB, in the set site order (3.17.0; was always
+        ThePornDB first), MAX_PHOTOS at most."""
+        segs: dict = {"tpdb": [("tpdb", f) for f in self._photos_of(p)]}
+        for f in self._perf_sb_photos.get(p["id"], []):
+            box = "fansdb" if Path(f).name.startswith("sb-fansdb-") else "stashdb"
+            segs.setdefault(box, []).append((box, f))
+        out: list = []
+        for site in self.site_order():
+            out += segs.get(site, [])
+        return out[:MAX_PHOTOS]
 
     def _all_photos(self, p: dict) -> list[str]:
         """What the profile shows, in order (2.16.0): a photo added by hand marked
@@ -1134,9 +1155,14 @@ class PerformersMixin:
     def performers_browse(self) -> list[dict]:
         """Performers page: everyone in the finished videos, one entry per person
         (names linked to the same ThePornDB profile together). The page sorts them,
-        profiles first."""
+        profiles first. 3.17.0: "sites" -- the profiles they're matched to (tpdb, stashdb,
+        fansdb; any one makes them "matched", as not everyone is on every site and not every
+        install has every site's key)."""
         self._perf_load()
         lib = self._library_performer_names()
+        boxes: dict[str, set] = {}
+        for (key, box) in self._perf_sb:
+            boxes.setdefault(key, set()).add(box)
         people: dict[str, dict] = {}
         for key, (name, videos) in lib.items():
             row = self._perf_names.get(key)
@@ -1148,14 +1174,16 @@ class PerformersMixin:
                     e = people[p["id"]] = {
                         "name": p["name"], "link": name, "linked": True, "videos": 0, "names": 0, "gender": self._gender_of(p),
                         "photo": f"/api/performers/{p['id']}/photo?v={self._photo_version(p)}" if photos else None, "_best": -1,
-                        **self._browse_details(p)}
+                        "_sites": {"tpdb"}, **self._browse_details(p)}
                 e["videos"] += videos
                 e["names"] += 1
+                e["_sites"] |= boxes.get(key, set())
                 if videos > e["_best"]:  # link with the name most of the videos use
                     e["link"], e["_best"] = name, videos
             else:
                 info = self._local_info(key, name)
                 people[info["id"]] = {"name": name, "link": name, "linked": False, "videos": videos, "names": 1,
+                                      "_sites": set(boxes.get(key, set())),
                                       "gender": info["gender"], "photo": info["photo"],
                                       "status": row["status"] if row else "unchecked",
                                       # 3.9.0: what was typed in on their page (age, hair, cup...), if anything
@@ -1163,8 +1191,11 @@ class PerformersMixin:
                                       # the gender set on their page (else not known)
                                       "gender_label": None if info["gender"] == "unknown" else info["gender"].title()}
         out = list(people.values())
+        order = {"tpdb": 0, "stashdb": 1, "fansdb": 2}
         for e in out:
             e.pop("_best", None)
+            e["sites"] = sorted(e.pop("_sites"), key=lambda b: order.get(b, 9))
+            e["matched"] = bool(e["sites"])
         return out
 
     def performer_wall(self, user_id: Optional[str] = None) -> dict:
@@ -1380,6 +1411,8 @@ class PerformersMixin:
                 review.append({"name": name, "videos": videos, "candidates": row.get("candidates") or []})
         review.sort(key=lambda r: -r["videos"])
         return {"configured": tpdb.configured(), "counts": counts, "total": len(lib), "review": review,
+                "sites": self.sites_overview(),          # 3.17.0: every site the same way (site_matching.py)
+                "any_configured": any(self.site_configured(s) for s in ("tpdb", "fansdb", "stashdb")),
                 "photos_to_convert": self.performer_photos_to_convert(),
                 "links_running": self.link_pass_running(),   # 3.15.1 (site_links.py)
                 "profiles": len(self._perf_by_id), "busy": self._perf_busy, "error": self._perf_last_error,

@@ -26,6 +26,10 @@ const FIELDS = [
   { key: "flags", label: t("Content flags"), chip: "", placeholder: t("Add a flag…") },
 ];
 const edits = props.item.user_edits || {};
+// 3.17.0: single values kept from an upload with a PMVHaven link -- only "use the site's" here
+const KEPT = [["description", t("Description")], ["upload_date", t("Upload date")]].filter(([k]) => k in edits);
+const resetKept = ref(new Set());
+function useSiteKept(k) { const r = new Set(resetKept.value); r.has(k) ? r.delete(k) : r.add(k); resetKept.value = r; }
 const initial = {
   creators: [...(props.item.creators || [])],
   performers: sortNames(props.item.performers || []),
@@ -64,6 +68,7 @@ async function save() {
     if (reset.value.has(key)) body[key] = null;
     else if (JSON.stringify(values.value[key]) !== JSON.stringify(initial[key])) body[key] = values.value[key];
   }
+  for (const k of resetKept.value) body[k] = null;
   if (!Object.keys(body).length) { emit("close"); return; }
   busy.value = true;
   error.value = "";
@@ -97,6 +102,13 @@ async function save() {
                 @update:model-value="onChange(f.key, $event)" />
     </div>
     </div>
+    <div v-for="[k, label] in KEPT" :key="k" class="kept">
+      <span class="field-label">{{ label }}</span>
+      <span class="edited">{{ $t("yours") }}</span>
+      <span class="muted small value">{{ (edits[k] || [])[0] || "—" }}</span>
+      <button type="button" class="btn btn-ghost btn-sm" @click="useSiteKept(k)">{{ resetKept.has(k) ? $t("Keep mine") : $t("Use the site's") }}</button>
+      <span v-if="resetKept.has(k)" class="muted small">{{ $t("will use the site's on save") }}</span>
+    </div>
     <p v-if="error" class="error">{{ error }}</p>
     <template #footer>
       <button class="btn" @click="emit('close')">{{ $t("Cancel") }}</button>
@@ -115,4 +127,6 @@ async function save() {
 .edited { font-size: 0.7rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 0.05rem 0.4rem; border-radius: 0.25rem; }
 .small { font-size: 0.78rem; }
 .error { color: var(--danger); font-size: 0.84rem; }
+.kept { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+.kept .value { flex: 1; min-width: 10rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

@@ -5,6 +5,8 @@ import { ref } from "vue";
 import ModalDialog from "../ModalDialog.vue";
 import { api } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
+import { useRouter } from "vue-router";
+import { takenBy, askOpenExisting } from "../../lib/playlistNames.js";
 
 const props = defineProps({ playlist: Object }); // absent = create a new (manual) playlist
 const emit = defineEmits(["close", "saved"]);
@@ -14,6 +16,7 @@ const form = ref({
   visibility: props.playlist?.visibility || "private",
 });
 const busy = ref(false);
+const router = useRouter();
 const error = ref("");
 
 async function save() {
@@ -28,6 +31,11 @@ async function save() {
     emit("saved", p);
   } catch (err) {
     error.value = err.message || t("Could not save");
+    const existing = takenBy(err);   // 3.17.0: the name is taken
+    if (existing && !props.playlist && await askOpenExisting(existing)) {
+      emit("close");
+      router.push({ name: "playlist", params: { id: existing.id } });
+    }
   } finally {
     busy.value = false;
   }

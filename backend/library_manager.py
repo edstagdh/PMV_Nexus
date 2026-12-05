@@ -51,6 +51,9 @@ from .library_mixins.face_refs import FaceRefsMixin
 from .library_mixins.site_links import SiteLinksMixin
 from .library_mixins.photo_picks import PhotoPicksMixin
 from .library_mixins.babepedia_links import BabepediaMixin
+from .library_mixins.tech_check import TechCheckMixin
+from .library_mixins.upload_link import UploadLinkMixin
+from .library_mixins.site_matching import SiteMatchingMixin
 
 
 class LibraryManager(
@@ -91,6 +94,9 @@ class LibraryManager(
     SiteLinksMixin,
     PhotoPicksMixin,
     BabepediaMixin,
+    TechCheckMixin,
+    UploadLinkMixin,
+    SiteMatchingMixin,
 ):
     """Composes every mixin above into the one class the rest of the app
     uses. Method resolution order (MRO) only matters if two mixins define

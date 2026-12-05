@@ -18,7 +18,7 @@ from .. import activity
 from .. import media_tools
 from .. import storyboard, video_frames
 from ..media_tools import convert_preview_for_browser, generate_thumbnail, is_browser_playable
-from ..models import EDITABLE_DETAIL_FIELDS, EDITABLE_ITEM_FIELDS, LibraryItem
+from ..models import EDITABLE_DETAIL_FIELDS, EDITABLE_ITEM_FIELDS, SCALAR_EDIT_FIELDS, LibraryItem
 from .. import sources
 from ._helpers import extract_tags_performers_music_from_meta_dict, safe_name, video_base_name
 
@@ -630,6 +630,14 @@ class ItemExtrasMixin:
             if not item:
                 raise ValueError(L('Not found'))
             for field, value in changes.items():
+                if field in SCALAR_EDIT_FIELDS:
+                    # 3.17.0: a value kept from an upload -- only "use the site's" here
+                    if value is None and field in item.user_edits:
+                        item.user_edits.pop(field, None)
+                        site = item.site_values.pop(field, None)
+                        if site is not None:   # the site's own value ([] = it has none)
+                            setattr(item, field, site[0] if site else ("" if field == "description" else None))
+                    continue
                 if field not in EDITABLE_DETAIL_FIELDS:
                     continue
                 if value is None:

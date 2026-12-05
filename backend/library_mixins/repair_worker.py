@@ -20,7 +20,7 @@ from ._helpers import extract_tags_performers_music_from_meta_dict, is_broken_fi
 
 
 class RepairWorkerMixin:
-    _bulk_repair_ids: set = set()  # queued by Repair/Update all (no per-video "done" notifications)
+    _bulk_repair_ids: set = set()  # queued by Repair / update all (no per-video "done" notifications)
 
     def request_repair(self, video_id: str) -> LibraryItem:
         item = self._items.get(video_id)
@@ -81,7 +81,7 @@ class RepairWorkerMixin:
         return count
 
     def start_guarded_repair_all(self, max_concurrent: int = 1) -> int:
-        """Entry point for the Admin Portal's "Repair/Update all" button
+        """Entry point for the Admin Portal's "Repair / update all" button
         (see routers/settings.py) -- same as request_repair_all() above,
         but mutually exclusive with any other INVASIVE operation already
         running (e.g. a duplicate scan) via CoreMixin.
@@ -204,9 +204,9 @@ class RepairWorkerMixin:
                             it.repair_error = None
                             it.touch()
                             self.db.save_item(it)
-                    logger.info("Repair/Update cancelled by user for {}", video_id)
+                    logger.info("Repair / update cancelled by user for {}", video_id)
                 else:
-                    logger.info("Repair/Update cancelled for {} (removed while in progress)", video_id)
+                    logger.info("Repair / update cancelled for {} (removed while in progress)", video_id)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("Repair failed for {}", video_id)
                 async with self._lock:
@@ -217,7 +217,7 @@ class RepairWorkerMixin:
                 self._active_repair_tasks.pop(video_id, None)
 
     async def _set_repair_progress(self, item: LibraryItem, label: str) -> None:
-        logger.debug("Repair/Update progress for {}: {}", item.id, label)
+        logger.debug("Repair / update progress for {}: {}", item.id, label)
         async with self._lock:
             # If this item was removed mid-repair (see remove()/
             # _cancel_in_flight()), don't resurrect its row with a
@@ -241,21 +241,21 @@ class RepairWorkerMixin:
             )
             item.touch()
             self.db.save_item(item)
-        # During "Repair/Update all" only failures are announced (not 60 "done"s).
+        # During "Repair / update all" only failures are announced (not 60 "done"s).
         bulk = item.id in self._bulk_repair_ids
         stats_store.bump("repairs" if status == "done" else "repair_failures" if status == "failed" else "")
         self._bulk_repair_ids.discard(item.id)
         if status == "failed":
-            notify("repair", "error", L('Repair/Update failed: {title}', title=title_of(item)), body=(error or "")[:300],
+            notify("repair", "error", L('Repair / update failed: {title}', title=title_of(item)), body=(error or "")[:300],
                    link=video_link(item), user_id=item.added_by)
         elif not bulk and status == "done":
             notify("repair", "success", L('Repaired/updated {title}', title=title_of(item)), body=item.repair_progress_label,
                    link=video_link(item), user_id=item.added_by)
         if status == "failed":
-            logger.warning("Repair/Update failed for {} ({}): {}", item.id, item.title or item.video_path, error)
+            logger.warning("Repair / update failed for {} ({}): {}", item.id, item.title or item.video_path, error)
         else:
             logger.info(
-                "Repair/Update finished for {} ({}): {}",
+                "Repair / update finished for {} ({}): {}",
                 item.id, item.title or item.video_path,
                 f"fixed [{', '.join(fixed)}]" if fixed else "nothing needed fixing",
             )
@@ -285,7 +285,7 @@ class RepairWorkerMixin:
         even when nothing on disk is broken -- that data can change on
         PMVHaven's side after the initial download (a rating shifts as
         more people vote, a tag gets added or removed, a description gets
-        edited), and Repair/Update is now the mechanism for picking that
+        edited), and Repair / update is now the mechanism for picking that
         up. (Previously this only re-fetched metadata when something was
         ALSO locally broken, so an item with intact files but stale
         tags/rating never got refreshed.) The actual thumbnail/preview
@@ -301,7 +301,7 @@ class RepairWorkerMixin:
         live status. Never touches the main video file -- if that's
         missing/corrupt, this reports it as an error rather than silently
         re-downloading it."""
-        logger.info("Repair/Update starting for {} ({})", item.id, item.title or item.video_path)
+        logger.info("Repair / update starting for {} ({})", item.id, item.title or item.video_path)
 
         async with self._lock:
             item.repair_status = "running"
@@ -313,7 +313,7 @@ class RepairWorkerMixin:
         video_path = Path(item.video_path)
         if not video_path.exists() or video_path.stat().st_size == 0:
             logger.warning(
-                "Repair/Update for {}: video file missing or 0 bytes at {} -- aborting, this needs a manual re-download",
+                "Repair / update for {}: video file missing or 0 bytes at {} -- aborting, this needs a manual re-download",
                 item.id, video_path,
             )
             await self._finish_repair(
@@ -338,7 +338,7 @@ class RepairWorkerMixin:
         # broken/missing before this run -- logged at INFO (not DEBUG)
         # even though the individual fix steps below are more granular.
         logger.info(
-            "Repair/Update check for {} ({}): thumbnail={} preview={} metadata={} tags_missing={} "
+            "Repair / update check for {} ({}): thumbnail={} preview={} metadata={} tags_missing={} "
             "technical_details_incomplete={} ratings_missing={} timeline_thumbnails_missing={}",
             item.id, item.title or item.video_path,
             "broken" if thumb_broken else "ok",
@@ -373,14 +373,14 @@ class RepairWorkerMixin:
                         json.dumps(existing_meta_dict, indent=2, ensure_ascii=False), encoding="utf-8"
                     )
                     logger.info(
-                        "Repair/Update for {}: synced {} timeline thumbnail(s) from the database into the "
+                        "Repair / update for {}: synced {} timeline thumbnail(s) from the database into the "
                         "metadata JSON file on disk (no PMVHaven fetch needed)",
                         item.id, len(item.timeline_thumbnails),
                     )
                     fixed.append("timeline thumbnails (metadata file)")
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
-                        "Repair/Update: could not sync timeline thumbnails into metadata JSON for {}: {}", item.id, exc
+                        "Repair / update: could not sync timeline thumbnails into metadata JSON for {}: {}", item.id, exc
                     )
 
         # Local-only fix: technical details can always be regenerated
@@ -388,17 +388,12 @@ class RepairWorkerMixin:
         # deliberately NOT part of this check/regen -- it's PMVHaven's own
         # site rating, not something MediaInfo/ffmpeg can read off the
         # file, so it's refreshed via the metadata re-fetch below instead.
-        if not (item.tech_codec and item.tech_resolution and item.tech_filesize and item.tech_duration):
-            logger.info("Repair/Update for {}: regenerating technical details from the video file", item.id)
-            await self._set_repair_progress(item, "Reading technical details\u2026")
-            tech_info = media_tools.get_technical_info(str(video_path))
-            async with self._lock:
-                item.tech_codec = tech_info.get("Video Codec") or item.tech_codec
-                item.tech_resolution = tech_info.get("Resolution") or item.tech_resolution
-                item.tech_filesize = tech_info.get("File Size") or item.tech_filesize
-                item.tech_duration = tech_info.get("Duration") or item.tech_duration
-                item.touch()
-                self.db.save_item(item)
+        # 3.17.0: ALWAYS re-read and compared (before: only when one was missing), so details
+        # that describe another file -- a re-encoded video's original, after a restore from an
+        # older backup -- are corrected too (tech_check.TechCheckMixin.fix_tech_details).
+        await self._set_repair_progress(item, "Reading technical details\u2026")
+        if await self.fix_tech_details(item):
+            logger.info("Repair / update for {}: technical details corrected from the video file", item.id)
             fixed.append("technical details")
 
         # Recomputes the local phash only when actually needed. Three cases:
@@ -439,9 +434,9 @@ class RepairWorkerMixin:
                     item.local_phash_source_size = current_size
                     item.touch()
                     self.db.save_item(item)
-                logger.debug("Repair/Update for {}: backfilled phash fingerprint (existing phash trusted, not recomputed)", item.id)
+                logger.debug("Repair / update for {}: backfilled phash fingerprint (existing phash trusted, not recomputed)", item.id)
             elif needs_phash:
-                logger.info("Repair/Update for {}: computing a local phash for duplicate detection", item.id)
+                logger.info("Repair / update for {}: computing a local phash for duplicate detection", item.id)
                 await self._set_repair_progress(item, "Computing perceptual hash\u2026")
                 local_phash = await asyncio.to_thread(media_tools.generate_stash_phash, str(video_path))
                 if local_phash:
@@ -455,9 +450,9 @@ class RepairWorkerMixin:
                         self.db.save_item(item)
                     fixed.append("perceptual hash")
                 else:
-                    logger.warning("Repair/Update for {}: could not compute a local phash", item.id)
+                    logger.warning("Repair / update for {}: could not compute a local phash", item.id)
             else:
-                logger.debug("Repair/Update for {}: file unchanged since last phash computation -- skipping", item.id)
+                logger.debug("Repair / update for {}: file unchanged since last phash computation -- skipping", item.id)
 
         # Uploaded from the computer: nothing to fetch, remake what's missing.
         if item.site == "local":
@@ -469,16 +464,16 @@ class RepairWorkerMixin:
         # ---- ALWAYS re-fetch metadata from PMVHaven -- this is the main
         # behavior change: no longer gated behind "something is locally
         # broken". Ratings/tags/description can change on PMVHaven's side
-        # at any time after the initial download, so every Repair/Update
+        # at any time after the initial download, so every Repair / update
         # run checks for that, regardless of whether anything was broken.
         await self._set_repair_progress(item, "Re-fetching metadata from PMVHaven\u2026")
-        logger.info("Repair/Update for {}: re-fetching metadata for {}", item.id, item.url)
+        logger.info("Repair / update for {}: re-fetching metadata for {}", item.id, item.url)
         meta = None
         raw_json = None
         try:  # 2.30.0: from the video's source (backend/sources)
             meta, raw_json = await sources.get(item.site).details(item, need_file=False)
         except Exception as exc:  # noqa: BLE001
-            logger.warning("Repair/Update for {}: could not re-fetch metadata: {}", item.id, exc)
+            logger.warning("Repair / update for {}: could not re-fetch metadata: {}", item.id, exc)
             if isinstance(exc, sources.VideoGone) and item.site_status != "removed":
                 # 3.12.1: the site said clearly that it's gone (not "couldn't reach it"): marked
                 # gone from the site (💀), like Sync with PMVHaven does. Only a flag -- no file is
@@ -489,7 +484,7 @@ class RepairWorkerMixin:
                         item.site_synced_at = time.time()
                         item.touch()
                         self.db.save_item(item)
-                logger.info("Repair/Update for {}: marked as gone from {} ({})", item.id, item.site, item.title)
+                logger.info("Repair / update for {}: marked as gone from {} ({})", item.id, item.site, item.title)
                 fixed.append("marked as gone from the site")
             if item.site_status == "removed":
                 # 3.10.0: gone from the site (e.g. added back from an untracked file): what's
@@ -510,7 +505,7 @@ class RepairWorkerMixin:
                     item.site_synced_at = time.time()
                     item.touch()
                     self.db.save_item(item)
-            logger.info("Repair/Update for {}: the site has it again -- no longer marked as gone", item.id)
+            logger.info("Repair / update for {}: the site has it again -- no longer marked as gone", item.id)
             fixed.append("found on the site again")
 
         # Same directory/naming the original download used -- keyed off the
@@ -538,7 +533,7 @@ class RepairWorkerMixin:
         if timeline_missing and meta.timeline_thumbnails:
             await self._set_repair_progress(item, "Saving timeline thumbnails\u2026")
             logger.info(
-                "Repair/Update for {}: backfilling {} timeline thumbnail(s)",
+                "Repair / update for {}: backfilling {} timeline thumbnail(s)",
                 item.id, len(meta.timeline_thumbnails),
             )
             async with self._lock:
@@ -547,7 +542,7 @@ class RepairWorkerMixin:
                 self.db.save_item(item)
             fixed.append("timeline thumbnails")
         elif timeline_missing:
-            logger.warning("Repair/Update for {}: the site's API has no timeline thumbnails for it", item.id)
+            logger.warning("Repair / update for {}: the site's API has no timeline thumbnails for it", item.id)
 
         # ---- thumbnail: only re-downloaded/regenerated if actually broken
         # -- PMVHaven's copy first, local frame-grab fallback
@@ -555,7 +550,7 @@ class RepairWorkerMixin:
             got_remote = False
             if meta.thumbnail_url:
                 await self._set_repair_progress(item, "Re-downloading thumbnail\u2026")
-                logger.info("Repair/Update for {}: re-downloading thumbnail from PMVHaven", item.id)
+                logger.info("Repair / update for {}: re-downloading thumbnail from PMVHaven", item.id)
                 thumb_ext = meta.thumbnail_url.rsplit(".", 1)[-1].split("?")[0].lower()
                 if thumb_ext not in ("jpg", "jpeg", "png", "webp"):
                     thumb_ext = "jpg"
@@ -571,14 +566,14 @@ class RepairWorkerMixin:
                         fixed.append("thumbnail")
                         got_remote = True
                 except Exception as exc:  # noqa: BLE001
-                    logger.warning("Repair/Update: remote thumbnail fetch failed for {}: {}", item.id, exc)
+                    logger.warning("Repair / update: remote thumbnail fetch failed for {}: {}", item.id, exc)
 
             if not got_remote:
                 # PMVHaven's own thumbnail was missing or itself broken --
                 # fall back to grabbing a frame from the downloaded video.
                 await self._set_repair_progress(item, "Generating thumbnail locally (ffmpeg)\u2026")
                 logger.info(
-                    "Repair/Update for {}: PMVHaven's thumbnail unavailable/broken -- generating one locally with ffmpeg",
+                    "Repair / update for {}: PMVHaven's thumbnail unavailable/broken -- generating one locally with ffmpeg",
                     item.id,
                 )
                 local_thumb_path = cache_creator_dir / f"{base_name}.jpg"
@@ -593,7 +588,7 @@ class RepairWorkerMixin:
                         self.db.save_item(item)
                     fixed.append("thumbnail (generated locally)")
                 else:
-                    logger.warning("Repair/Update for {}: local thumbnail generation also failed", item.id)
+                    logger.warning("Repair / update for {}: local thumbnail generation also failed", item.id)
 
         # ---- preview: only re-downloaded/regenerated if actually broken
         # -- PMVHaven's copy first, local scrub-clip fallback
@@ -601,7 +596,7 @@ class RepairWorkerMixin:
             got_remote = False
             if meta.preview_url:
                 await self._set_repair_progress(item, "Re-downloading preview clip\u2026")
-                logger.info("Repair/Update for {}: re-downloading preview clip from PMVHaven", item.id)
+                logger.info("Repair / update for {}: re-downloading preview clip from PMVHaven", item.id)
                 preview_path = cache_creator_dir / f"{base_name}_preview.mp4"
                 try:
                     await sources.get(item.site).download(meta.preview_url, preview_path)
@@ -614,14 +609,14 @@ class RepairWorkerMixin:
                         fixed.append("preview clip")
                         got_remote = True
                 except Exception as exc:  # noqa: BLE001
-                    logger.warning("Repair/Update: remote preview fetch failed for {}: {}", item.id, exc)
+                    logger.warning("Repair / update: remote preview fetch failed for {}: {}", item.id, exc)
 
             if not got_remote:
                 # PMVHaven's own preview was missing or itself broken --
                 # generate a sped-up scrub-through clip locally instead.
                 await self._set_repair_progress(item, "Generating preview locally (ffmpeg)\u2026")
                 logger.info(
-                    "Repair/Update for {}: PMVHaven's preview unavailable/broken -- generating one locally with ffmpeg",
+                    "Repair / update for {}: PMVHaven's preview unavailable/broken -- generating one locally with ffmpeg",
                     item.id,
                 )
                 local_preview_path = cache_creator_dir / f"{base_name}_preview.mp4"
@@ -644,16 +639,16 @@ class RepairWorkerMixin:
                         self.db.save_item(item)
                     fixed.append("preview clip (generated locally)")
                 else:
-                    logger.warning("Repair/Update for {}: local preview generation also failed", item.id)
+                    logger.warning("Repair / update for {}: local preview generation also failed", item.id)
 
         # ---- metadata json / tags / performers / music / description /
         # ratings -- ALWAYS refreshed now (meta is always fresh, fetched
         # above), unlike before when this only ran if something was
         # locally broken. Only reported in `fixed` if something actually
-        # changed, so a Repair/Update run that finds nothing new upstream
+        # changed, so a Repair / update run that finds nothing new upstream
         # doesn't misleadingly say "Fixed: metadata" every single time.
         await self._set_repair_progress(item, "Refreshing metadata\u2026")
-        logger.info("Repair/Update for {}: refreshing metadata JSON / tags / performers / ratings", item.id)
+        logger.info("Repair / update for {}: refreshing metadata JSON / tags / performers / ratings", item.id)
         # 3.11.1: the video's own details file when it has one (its name can differ from the
         # video's, e.g. downloaded while the site had no uploader name: "unknown/- <date> - ...").
         # A new name here left the old file behind as "untracked".
@@ -692,7 +687,7 @@ class RepairWorkerMixin:
             new_ratings = meta.rating_percent or item.ratings
             # Compare against what was already on the item before this run
             # -- this is what decides whether to report "metadata" as
-            # something this Repair/Update actually fixed/changed, versus
+            # something this Repair / update actually fixed/changed, versus
             # a routine check that confirmed everything's still current.
             metadata_changed = (
                     meta_broken
@@ -715,6 +710,6 @@ class RepairWorkerMixin:
             if metadata_changed:
                 fixed.append("metadata")
         except Exception as exc:  # noqa: BLE001
-            logger.opt(exception=exc).warning("Repair/Update: metadata write failed for {}: {}", item.id, exc)
+            logger.opt(exception=exc).warning("Repair / update: metadata write failed for {}: {}", item.id, exc)
 
         await self._finish_repair(item, "done", fixed=fixed)

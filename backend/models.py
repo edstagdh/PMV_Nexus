@@ -19,6 +19,9 @@ class DownloadDirRequest(BaseModel):
 # metadata file, so they are kept in user_edits alone).
 EDITABLE_ITEM_FIELDS = ("tags", "performers", "music", "creators")  # creators: 3.6.0
 EDITABLE_DETAIL_FIELDS = (*EDITABLE_ITEM_FIELDS, "flags")
+# 3.17.0: single values the uploader chose over the site's (Upload page, with a PMVHaven
+# link), kept in user_edits as a one-item list; only "use the site's" (reset) edits them later.
+SCALAR_EDIT_FIELDS = ("description", "upload_date")
 
 
 class LibraryItem(BaseModel):
@@ -259,6 +262,14 @@ class LibraryItem(BaseModel):
                 # aside, then put the user's edit back.
                 self.site_values[field] = list(current)
                 setattr(self, field, list(self.user_edits[field]))
+        for field in SCALAR_EDIT_FIELDS:
+            if field not in self.user_edits:
+                continue
+            kept = (self.user_edits[field] or [None])[0]
+            current = getattr(self, field)
+            if current != kept:
+                self.site_values[field] = [current] if current else []
+                setattr(self, field, kept)
 
     def creators_or_uploader(self) -> list[str]:
         """Who made it (3.6.0): the creators when known, else the uploader."""
@@ -470,6 +481,9 @@ class ItemDetailsRequest(BaseModel):
     music: Optional[list[str]] = None
     creators: Optional[list[str]] = None  # 3.6.0: who made it (the uploader stays as it is)
     flags: Optional[list[str]] = None
+    # 3.17.0: null only -- drops the value kept from an upload and uses the site's
+    description: Optional[list[str]] = None
+    upload_date: Optional[list[str]] = None
 
 
 class ResolveRepairRequest(BaseModel):

@@ -298,6 +298,16 @@ async function redoFramesPicked() {
     toast(t("Queued {n} · skipped {s}", { n: formatNumber(r.queued), s: formatNumber(r.skipped_count) }), { type: "success" });
   } catch (err) { toast(err.message, { type: "error" }); }
 }
+// 3.17.0: Find faces in the picked videos (one scan, on Tasks; Management -> Faces on)
+async function findFacesPicked() {
+  try {
+    const r = await api("/api/bulk/faces", { method: "POST", body: { ids: [...picked.value] } });
+    const msg = r.started ? t("Finding faces in {n} videos — follow it on Tasks", { n: formatNumber(r.queued) })
+      : r.queued ? t("Finding faces in {n} videos right after the scan that's running", { n: formatNumber(r.queued) })
+        : t("None of these videos is downloaded");
+    toast(r.skipped_count ? `${msg} · ${t("skipped {s}", { s: formatNumber(r.skipped_count) })}` : msg, { type: r.queued ? "success" : "warning" });
+  } catch (err) { toast(err.message, { type: "error" }); }
+}
 function endSelect() { selectMode.value = false; picked.value = new Set(); }
 </script>
 
@@ -407,6 +417,7 @@ function endSelect() { selectMode.value = false; picked.value = new Set(); }
           <button class="btn btn-sm" :disabled="!picked.size" @click="bulkAction = 'repair'"><Icon name="wrench" :size="15" />{{ $t("Repair / update") }}</button>
           <button v-if="featureOn('reencode')" class="btn btn-sm" :disabled="!picked.size" @click="bulkAction = 'reencode'"><Icon name="cpu" :size="15" />{{ $t("Re-encode…") }}</button>
         </template>
+        <button v-if="hasPermission('performers.manage') && live.summary?.faces" class="btn btn-sm" :disabled="!picked.size" @click="findFacesPicked"><Icon name="user" :size="15" />{{ $t("Find faces") }}</button>
         <button v-if="canBulkEdit" class="btn btn-sm" :disabled="!picked.size" @click="redoFramesPicked"><Icon name="image" :size="15" />{{ $t("Redo Frames") }}</button>
         <button v-for="a in extensionActions('bulk')" :key="a.id" class="btn btn-sm" :disabled="!picked.size"
                 @click="openDialog('extension', { ids: [...picked] }, { action: a })"><Icon :name="a.icon || 'plus'" :size="15" />{{ a.label }}</button>

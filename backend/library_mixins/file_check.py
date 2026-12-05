@@ -304,7 +304,7 @@ class FileCheckMixin:
         if item.site_status == "removed":
             raise ValueError(L("The site doesn't have this video any more"))
         if file_state(item.video_path) is None and not replace_damaged and item.status != "failed":
-            raise ValueError(L("Its file is there -- use Repair / Update, or Check video files (thorough)"))
+            raise ValueError(L("Its file is there -- use Repair / update, or Check video files (thorough)"))
         await self._queue_redownload(item)
         return item.model_dump()
 

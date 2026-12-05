@@ -30,7 +30,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     "videos.upload": (L("Videos"), L("Upload videos"), L("Upload videos from their computer")),
     "videos.edit": (L("Videos"), L("Edit details"), L("Edit details, rename, thumbnails, previews, bulk edit")),
     "videos.delete": (L("Videos"), L("Remove videos"), L("Remove videos from the library (and delete their files)")),
-    "videos.maintain": (L("Videos"), L("Re-encode & repair"), L("Re-encode, repair/update one video or all of them")),
+    "videos.maintain": (L("Videos"), L("Re-encode & repair"), L("Re-encode, repair / update one video or all of them")),
     "names.manage": (L("Library care"), L("Names"), L("Rename and merge tags / performers / music, spellings")),
     "performers.manage": (L("Library care"), L("Performers"), L("Link performers to ThePornDB, split names, run matching")),
     "duplicates.manage": (L("Library care"), L("Duplicates"), L("Duplicate scan, merge and ignore duplicates")),

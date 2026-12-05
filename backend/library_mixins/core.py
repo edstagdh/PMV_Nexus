@@ -1239,7 +1239,7 @@ class CoreMixin:
         uvicorn logged "Shutting down" -- the Python process doesn't
         actually exit until every thread in its default thread pool
         (asyncio.to_thread) finishes naturally, which meant a large batch
-        operation (e.g. "Repair/Update all 2000+ items") could keep
+        operation (e.g. "Repair / update all 2000+ items") could keep
         grinding through the queue well after the server appeared to
         have stopped.
 

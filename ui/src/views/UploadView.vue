@@ -8,6 +8,9 @@
 //     with the codec picked here (ConvertStep), unless Server Settings say to
 //     do that automatically. Only then is it added to the library;
 //  3. choose the thumbnail (ThumbnailStep) and 4. the preview clips (PreviewStep).
+// 3.17.0: three ways to give the details (mode): typed here; a PMVHaven link (the site's
+// details: a video you downloaded before, brought in as the site's video); or a link plus your
+// own details, where the single values that differ are reviewed first (ConflictReview).
 import { t } from "../lib/i18n.js";
 import { askConfirm } from "../stores/confirm.js";
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
@@ -16,6 +19,7 @@ import TagInput from "../components/TagInput.vue";
 import ConvertStep from "../components/upload/ConvertStep.vue";
 import ThumbnailStep from "../components/upload/ThumbnailStep.vue";
 import PreviewStep from "../components/upload/PreviewStep.vue";
+import ConflictReview from "../components/upload/ConflictReview.vue";
 import { api, qs } from "../lib/api.js";
 import { formatBytes } from "../lib/format.js";
 import { toast } from "../stores/toast.js";
@@ -41,6 +45,34 @@ const result = ref(null);
 let xhr = null;
 let uploadId = null;
 
+// ---- 3.17.0: details from a PMVHaven link ----
+const mode = ref("manual");          // manual | link | link_details
+const link = ref("");
+const found = ref(null);             // POST /api/library/local/link: the site's details
+const looking = ref(false);
+const linkError = ref("");
+const conflicts = ref(null);         // shown in ConflictReview
+const resolutions = ref({});
+const linked = computed(() => mode.value !== "manual");
+async function lookUp() {
+  if (!link.value.trim()) return;
+  looking.value = true; linkError.value = ""; found.value = null; resolutions.value = {};
+  try { found.value = await api("/api/library/local/link", { method: "POST", body: { link: link.value.trim() } }); }
+  catch (err) { linkError.value = err.message || t("Couldn't look up that link"); }
+  finally { looking.value = false; }
+}
+function linkChanged() { found.value = null; linkError.value = ""; resolutions.value = {}; }
+function setMode(m) {
+  if (m === mode.value) return;
+  // a title made from the file name would always differ from the site's
+  if (m !== "manual" && file.value && form.value.title === titleFromName(file.value)) form.value.title = "";
+  if (m === "manual" && file.value && !form.value.title) form.value.title = titleFromName(file.value);
+  mode.value = m;
+  resolutions.value = {};
+}
+const titleFromName = (f) => f.name.replace(/\.[^.]+$/, "").replace(/[_.]+/g, " ").trim();
+const siteText = (d) => [d.creator, d.upload_date].filter(Boolean).join(" · ");
+
 onMounted(async () => {
   try { creators.value = (await api(`/api/library/suggest?${qs({ field: "creators", q: "", limit: 500 })}`)).items.map((i) => i.value); } catch { /* no suggestions */ }
 });
@@ -60,7 +92,7 @@ function choose(f) {
     return;
   }
   file.value = f;
-  if (!form.value.title) form.value.title = f.name.replace(/\.[^.]+$/, "").replace(/[_.]+/g, " ").trim();
+  if (!form.value.title && !linked.value) form.value.title = titleFromName(f);
   error.value = "";
 }
 function onDrop(e) { dragOver.value = false; choose(e.dataTransfer?.files?.[0]); }
@@ -72,16 +104,29 @@ const eta = computed(() => {
   const s = Math.round((total - loaded) / speed);
   return s > 90 ? t("{n} min left", { n: Math.round(s / 60) }) : t("{n} s left", { n: s });
 });
-const canSend = computed(() => file.value && form.value.title.trim() && state.value !== "uploading");
+const canSend = computed(() => file.value && state.value !== "uploading"
+  && (linked.value ? !!found.value : form.value.title.trim()));
 
 async function upload() {
   if (!canSend.value) return;
   error.value = "";
   const f = file.value;
+  if (mode.value === "link_details") {
+    // the server compares your details with the site's; differences are decided first
+    try {
+      const r = await api("/api/library/local/link", { method: "POST", body: { link: link.value.trim(), title: form.value.title,
+        creator: form.value.creator, upload_date: form.value.upload_date || null, description: form.value.description } });
+      found.value = r;
+      const open = r.conflicts.filter((c) => !["mine", "site"].includes(resolutions.value[c.field]));
+      if (open.length) { conflicts.value = r.conflicts; return; }
+    } catch (err) { error.value = err.message || t("Couldn't look up that link"); return; }
+  }
   try {
     ({ upload_id: uploadId } = await api("/api/library/local", {
       method: "POST",
-      body: { ...form.value, upload_date: form.value.upload_date || null, filename: f.name, size: f.size },
+      body: { ...form.value, upload_date: form.value.upload_date || null, filename: f.name, size: f.size,
+              mode: mode.value, link: linked.value ? link.value.trim() : "", resolutions: mode.value === "link_details" ? resolutions.value : {},
+              modified: f.lastModified || null },
     }));
   } catch (err) { error.value = err.message || t("The upload couldn't start"); return; }
 
@@ -159,9 +204,11 @@ const stepLabel = computed(() => ({
 }[status.value?.state] || t("Working…")));
 
 function cancel() { xhr?.abort(); }
+function resolved(picks) { resolutions.value = picks; conflicts.value = null; upload(); }
 function another() {
   file.value = null; form.value = emptyForm(); state.value = "idle"; result.value = null; error.value = "";
   status.value = null; plan.value = null; uploadId = null;
+  link.value = ""; found.value = null; linkError.value = ""; resolutions.value = {};
 }
 
 // Leaving the page mid-upload would cancel it: ask first.
@@ -175,7 +222,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
     <header class="page-head">
       <div>
         <h1>{{ $t("Upload") }}</h1>
-        <p>{{ $t("Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. Uploaded videos aren't linked to PMVHaven, so they're never synced with it.") }}</p>
+        <p>{{ $t("Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app.") }}</p>
       </div>
     </header>
 
@@ -218,8 +265,35 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
       </label>
 
       <div class="form-row">
+        <span class="label">{{ $t("Details") }}</span>
+        <div class="seg" role="radiogroup" :aria-label="$t('Details')">
+          <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'manual'" :class="{ active: mode === 'manual' }" @click="setMode('manual')">{{ $t("Type them") }}</button>
+          <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'link'" :class="{ active: mode === 'link' }" @click="setMode('link')">{{ $t("From a PMVHaven link") }}</button>
+          <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'link_details'" :class="{ active: mode === 'link_details' }" @click="setMode('link_details')">{{ $t("PMVHaven link + my details") }}</button>
+        </div>
+      </div>
+      <template v-if="linked">
+        <div class="form-row">
+          <label class="label" for="up-link">{{ $t("PMVHaven link") }}<small>{{ $t("The page of the video this file is.") }}</small></label>
+          <div class="link-row">
+            <input id="up-link" v-model="link" class="input" maxlength="500" placeholder="https://pmvhaven.com/video/…" @input="linkChanged" @keydown.enter.prevent="lookUp">  <!-- i18n-ignore: an address -->
+            <button class="btn btn-sm" type="button" :disabled="looking || !link.trim()" @click="lookUp"><Icon name="search" :size="15" />{{ looking ? $t("Looking up…") : $t("Look up") }}</button>
+          </div>
+        </div>
+        <p v-if="linkError" class="error-text">{{ linkError }}</p>
+        <div v-if="found" class="site-box">
+          <div class="site-head"><strong>{{ found.details.title }}</strong><span class="muted small">{{ siteText(found.details) }}</span></div>
+          <p v-if="found.details.description" class="site-desc muted small">{{ found.details.description }}</p>
+          <p class="muted small">{{ [$tn("{n} performer", "{n} performers", found.details.performers.length), $tn("{n} tag", "{n} tags", found.details.tags.length), $tn("{n} song", "{n} songs", found.details.music.length)].join(" · ") }}
+            · <a :href="found.url" target="_blank" rel="noopener noreferrer">{{ found.site_label }}</a></p>
+          <p v-if="mode === 'link_details'" class="muted small">{{ $t("Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use PMVHaven’s.") }}</p>
+        </div>
+      </template>
+
+      <template v-if="mode !== 'link'">
+      <div class="form-row">
         <label class="label" for="up-title">{{ $t("Title") }}</label>
-        <input id="up-title" v-model="form.title" class="input" maxlength="300" required>
+        <input id="up-title" v-model="form.title" class="input" maxlength="300" :required="mode === 'manual'">
       </div>
       <div class="form-row">
         <label class="label" for="up-creator">{{ $t("Creator") }}<small>{{ $t("Also the folder it's saved in.") }}</small></label>
@@ -238,6 +312,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
       <div class="form-row"><span class="label">{{ $t("Tags") }}</span><TagInput keep-open show-all v-model="form.tags" field="tags" chip-class="chip-tag" :placeholder="$t('Type a tag…')" /></div>
       <div class="form-row"><span class="label">{{ $t("Music") }}</span><TagInput keep-open show-all v-model="form.music" field="music" chip-class="chip-music" :placeholder="$t('Song — Artist')" /></div>
       <div class="form-row"><span class="label">{{ $t("Content flags") }}</span><TagInput keep-open show-all v-model="form.flags" field="flags" :placeholder="$t('e.g. Explicit content')" /></div>
+      </template>
 
       <div v-if="state === 'uploading'" class="progress-box">
         <div class="bar"><div :style="{ width: `${percent}%` }" /></div>
@@ -250,10 +325,18 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
         <button v-if="state === 'uploading'" class="btn" type="button" @click="cancel">{{ $t("Cancel") }}</button>
       </div>
     </form>
+    <ConflictReview v-if="conflicts" :conflicts="conflicts" :resolutions="resolutions" @close="conflicts = null" @resolved="resolved" />
   </div>
 </template>
 
 <style scoped>
+.seg { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.link-row { display: flex; gap: 0.375rem; flex: 1; min-width: 0; }
+.link-row .input { flex: 1; min-width: 0; }
+.site-box { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.625rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.site-box p { margin: 0; }
+.site-head { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+.site-desc { white-space: pre-line; max-height: 4.5rem; overflow: hidden; }
 .checks { list-style: none; margin: 0.25rem 0 0.5rem; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.84rem; }
 .drop { display: flex; align-items: center; gap: 1rem; padding: 1.25rem; border: 2px dashed var(--border-strong); border-radius: var(--radius-lg);
   cursor: pointer; font-size: 0.9rem; transition: border-color 0.15s, background 0.15s; }

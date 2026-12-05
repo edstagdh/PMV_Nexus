@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from ..i18n import L
 from ..hardening import scrub_item
 from ..library_manager import library_manager
+from ..i18n import TranslatingJSONResponse
 from ..library_mixins.playlists import PlaylistError
 from ..security import AuthContext, require_permission
 
@@ -48,6 +49,8 @@ def _run(fn, *args, **kwargs):
     try:
         return fn(*args, **kwargs)
     except PlaylistError as exc:
+        if exc.existing:   # 3.17.0: the name is taken -- the page offers that playlist
+            return TranslatingJSONResponse(status_code=exc.status, content={"detail": exc.args[0], "existing": exc.existing})
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
 
@@ -56,10 +59,17 @@ def list_playlists(user: AuthContext = Depends(_viewer)):
     return {"playlists": _run(library_manager.list_playlists, user)}
 
 
+def _scrubbed(out, user):
+    """A playlist answer without server paths (3.17.0: create / update too, like GET)."""
+    if isinstance(out, dict) and "items" in out:
+        out["items"] = library_manager.with_watch([scrub_item(i, user) for i in out.get("items") or []], user)
+    return out
+
+
 @router.post("/api/playlists")
 def create_playlist(body: PlaylistCreate, user: AuthContext = Depends(_viewer)):
-    return _run(library_manager.create_playlist, user, body.name, body.description, body.visibility,
-                body.kind, body.smart_query, body.item_ids)
+    return _scrubbed(_run(library_manager.create_playlist, user, body.name, body.description, body.visibility,
+                          body.kind, body.smart_query, body.item_ids), user)
 
 
 @router.get("/api/playlists/for-item/{item_id}")
@@ -92,15 +102,13 @@ def set_favorite(body: FavoriteToggle, user: AuthContext = Depends(_viewer)):
 
 @router.get("/api/playlists/{playlist_id}")
 def get_playlist(playlist_id: str, user: AuthContext = Depends(_viewer)):
-    out = _run(library_manager.get_playlist, playlist_id, user)
-    out["items"] = library_manager.with_watch([scrub_item(i, user) for i in out.get("items") or []], user)  # no server paths; my place in each
-    return out
+    return _scrubbed(_run(library_manager.get_playlist, playlist_id, user), user)  # no server paths; my place in each
 
 
 @router.patch("/api/playlists/{playlist_id}")
 def update_playlist(playlist_id: str, body: PlaylistUpdate, user: AuthContext = Depends(_viewer)):
-    return _run(library_manager.update_playlist, playlist_id, user, body.name, body.description,
-                body.visibility, body.smart_query)
+    return _scrubbed(_run(library_manager.update_playlist, playlist_id, user, body.name, body.description,
+                          body.visibility, body.smart_query), user)
 
 
 @router.delete("/api/playlists/{playlist_id}")

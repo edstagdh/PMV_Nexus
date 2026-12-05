@@ -323,9 +323,6 @@
  "Add a description, performers, tags or music by hand.": [
   "ui/src/views/VideoView.vue"
  ],
- "Add a FansDB or StashDB API key in Server Settings → Credentials to search them.": [
-  "ui/src/components/StashBoxPanel.vue"
- ],
  "Add a flag…": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
@@ -341,10 +338,16 @@
  "Add a tag…": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
- "Add a ThePornDB API key in Server Settings → Credentials to see profiles.": [
+ "Add a ThePornDB, FansDB or StashDB API key in Server Settings → Credentials first": [
+  "backend/routers/performers.py"
+ ],
+ "Add a ThePornDB, FansDB or StashDB API key in {link1}.": [
+  "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "Add a ThePornDB, StashDB or FansDB API key in Server Settings → Credentials to match performers to profiles.": [
   "ui/src/views/PerformerView.vue"
  ],
- "Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. Uploaded videos aren't linked to PMVHaven, so they're never synced with it.": [
+ "Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app.": [
   "ui/src/views/UploadView.vue"
  ],
  "Add all": [
@@ -383,12 +386,6 @@
  "Add the Filester API key under Server Settings → Credentials → Filester first.": [
   "backend/backup_jobs.py"
  ],
- "Add the ThePornDB API key in Server Settings → Credentials first": [
-  "backend/routers/performers.py"
- ],
- "Add the ThePornDB API key in {link1}.": [
-  "ui/src/components/admin/PerformersPanel.vue"
- ],
  "Add to Favorites": [
   "ui/src/components/FavoriteButton.vue"
  ],
@@ -413,6 +410,9 @@
  ],
  "Add to your favourite performers (♥ on their badges; Library → sort Favourite performers)": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "Add to “{name}”": [
+  "ui/src/lib/playlistNames.js"
  ],
  "Add video": [
   "ui/src/components/AddVideoDialog.vue"
@@ -584,6 +584,9 @@
  "All cores": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "All its videos together": [
+  "ui/src/views/PlaylistsView.vue"
+ ],
  "All kinds": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -648,9 +651,6 @@
  "Also learn their face from the sites' other photos (only photos with one sharp face; the photos aren't kept)": [
   "ui/src/views/admin/FacesView.vue"
  ],
- "Also save their photos (portrait ones, up to 10 from the sites)": [
-  "ui/src/components/StashBoxPanel.vue"
- ],
  "Also the app's other folders: performer photos (from the sites and your own), playlist covers, and the Generated files folder when it has its own — files there that no performer, playlist or video uses.": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -671,8 +671,7 @@
   "ui/src/views/WallView.vue"
  ],
  "Also: {names}": [
-  "ui/src/components/PerformerPicker.vue",
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "Always": [
   "ui/src/views/SettingsView.vue"
@@ -961,6 +960,9 @@
  "Babepedia has no such page": [
   "backend/babepedia.py"
  ],
+ "Babepedia link…": [
+  "ui/src/views/PerformerView.vue"
+ ],
  "Babepedia page": [
   "ui/src/components/BabepediaPanel.vue"
  ],
@@ -977,6 +979,7 @@
   "backend/babepedia.py"
  ],
  "Back": [
+  "ui/src/components/upload/ConflictReview.vue",
   "ui/src/components/upload/PreviewStep.vue",
   "ui/src/views/WallView.vue"
  ],
@@ -1275,7 +1278,7 @@
   "ui/src/lib/actions.js",
   "ui/src/views/TasksView.vue"
  ],
- "Cancel the repair/update in progress for “{title}”?": [
+ "Cancel the repair / update in progress for “{title}”?": [
   "ui/src/lib/actions.js"
  ],
  "Cancel the restore": [
@@ -1375,6 +1378,12 @@
   "ui/src/components/admin/FileCheckPanel.vue",
   "ui/src/views/HelpView.vue"
  ],
+ "Check technical details": [
+  "ui/src/views/admin/MaintenanceView.vue"
+ ],
+ "Check the details": [
+  "ui/src/views/admin/MaintenanceView.vue"
+ ],
  "Check the file first": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -1438,8 +1447,14 @@
  "Checking the sites' links — follow it on Tasks": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
+ "Checking the technical details — follow it on Tasks": [
+  "ui/src/views/admin/MaintenanceView.vue"
+ ],
  "Checking the video files — follow it on Tasks": [
   "ui/src/components/admin/FileCheckPanel.vue"
+ ],
+ "Checking the videos' technical details": [
+  "backend/library_mixins/tech_check.py"
  ],
  "Checking thoroughly": [
   "backend/library_mixins/file_check.py"
@@ -1492,11 +1507,17 @@
  "Choose at least one photo, or go back to the automatic choice": [
   "backend/library_mixins/photo_picks.py"
  ],
+ "Choose between your details and PMVHaven's first: {fields}": [
+  "backend/library_mixins/upload_link.py"
+ ],
  "Choose photos": [
   "ui/src/views/PerformerView.vue"
  ],
  "Choose photos of {name}": [
   "ui/src/components/PhotoChooser.vue"
+ ],
+ "Choose which one to keep for each. What you keep instead of PMVHaven’s stays when the video is synced or repaired (description and upload date can be set back to the site’s from Edit details).": [
+  "ui/src/components/upload/ConflictReview.vue"
  ],
  "Chosen ({n} of {max})": [
   "ui/src/components/PhotoChooser.vue"
@@ -1548,6 +1569,7 @@
   "ui/src/components/dialogs/SongsDialog.vue",
   "ui/src/components/dialogs/ThumbnailDialog.vue",
   "ui/src/components/playlists/CoverDialog.vue",
+  "ui/src/lib/playlistNames.js",
   "ui/src/views/PlaylistView.vue",
   "ui/src/views/WallView.vue",
   "ui/src/views/admin/BackupsView.vue",
@@ -1824,7 +1846,8 @@
   "ui/src/views/admin/MaintenanceView.vue"
  ],
  "Could not delete it": [
-  "ui/src/views/PlaylistView.vue"
+  "ui/src/views/PlaylistView.vue",
+  "ui/src/views/PlaylistsView.vue"
  ],
  "Could not delete the account": [
   "ui/src/views/SettingsView.vue"
@@ -1849,8 +1872,7 @@
  ],
  "Could not link": [
   "ui/src/components/BabepediaPanel.vue",
-  "ui/src/components/PerformerPicker.vue",
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "Could not load": [
   "ui/src/components/dialogs/SongsDialog.vue"
@@ -1893,6 +1915,9 @@
  ],
  "Could not load the photos": [
   "ui/src/components/PhotoChooser.vue"
+ ],
+ "Could not load the playlist": [
+  "ui/src/views/PlaylistsView.vue"
  ],
  "Could not load the playlists": [
   "ui/src/views/PlaylistsView.vue"
@@ -1966,15 +1991,13 @@
  "Could not read the sync status": [
   "ui/src/components/admin/SiteSyncPanel.vue"
  ],
- "Could not refresh": [
-  "ui/src/views/PerformerView.vue"
- ],
  "Could not remove": [
   "ui/src/components/admin/CredentialsPanel.vue",
   "ui/src/views/admin/DuplicatesView.vue"
  ],
  "Could not remove it": [
   "ui/src/components/PerformerPhotos.vue",
+  "ui/src/components/PlayQueue.vue",
   "ui/src/components/dialogs/RemoveDialog.vue",
   "ui/src/views/PlaylistView.vue"
  ],
@@ -2037,6 +2060,9 @@
   "ui/src/views/admin/FacesView.vue",
   "ui/src/views/admin/SongsView.vue"
  ],
+ "Could not start the check": [
+  "ui/src/views/admin/MaintenanceView.vue"
+ ],
  "Could not start the conversion": [
   "ui/src/views/UploadView.vue"
  ],
@@ -2086,6 +2112,9 @@
  "Couldn't load the re-encode settings": [
   "ui/src/components/dialogs/ReencodeDialog.vue"
  ],
+ "Couldn't look up that link": [
+  "ui/src/views/UploadView.vue"
+ ],
  "Couldn't reach GitHub": [
   "ui/src/components/LanguageSettings.vue"
  ],
@@ -2109,7 +2138,8 @@
   "ui/src/components/playlists/CoverDialog.vue"
  ],
  "Cover…": [
-  "ui/src/views/PlaylistView.vue"
+  "ui/src/views/PlaylistView.vue",
+  "ui/src/views/PlaylistsView.vue"
  ],
  "CPU": [
   "ui/src/views/TasksView.vue"
@@ -2161,6 +2191,7 @@
  ],
  "Creator": [
   "ui/src/components/VideoTable.vue",
+  "ui/src/components/upload/ConflictReview.vue",
   "ui/src/views/LibraryView.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue"
@@ -2326,6 +2357,7 @@
   "ui/src/components/NotificationBell.vue",
   "ui/src/components/admin/AccessPanel.vue",
   "ui/src/views/PlaylistView.vue",
+  "ui/src/views/PlaylistsView.vue",
   "ui/src/views/admin/BackupsView.vue",
   "ui/src/views/admin/MaintenanceView.vue",
   "ui/src/views/admin/SchedulerView.vue",
@@ -2356,7 +2388,8 @@
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "Delete the playlist “{name}”? The videos themselves stay in the library.": [
-  "ui/src/views/PlaylistView.vue"
+  "ui/src/views/PlaylistView.vue",
+  "ui/src/views/PlaylistsView.vue"
  ],
  "Delete the role “{name}”?": [
   "ui/src/components/admin/AccessPanel.vue"
@@ -2403,7 +2436,9 @@
  ],
  "Description": [
   "ui/src/components/admin/AccessPanel.vue",
+  "ui/src/components/dialogs/EditDetailsDialog.vue",
   "ui/src/components/dialogs/PlaylistEditDialog.vue",
+  "ui/src/components/upload/ConflictReview.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
   "ui/src/views/VideoView.vue",
@@ -2416,7 +2451,8 @@
   "ui/src/components/SearchHelp.vue"
  ],
  "Details": [
-  "ui/src/components/PerformerDetailsForm.vue"
+  "ui/src/components/PerformerDetailsForm.vue",
+  "ui/src/views/UploadView.vue"
  ],
  "Details come from ThePornDB; performers without a detail are hidden while it's filtered on.": [
   "ui/src/views/PerformersView.vue"
@@ -2743,7 +2779,7 @@
  "Each one waits a little longer first. 0: give up after the first.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
- "Each performer name in your library is matched once to a ThePornDB profile (kept by its id), for the performer's profile page: photo, details, bio, aliases and similar performers. Clear matches link by themselves; names that could be several people wait here for you to pick. Options:": [
+ "Each performer name in your library is looked up on every site you have an API key for — ThePornDB, FansDB and StashDB, the same way — for the performer's profile page: photos, details, bio and aliases. Clear matches link by themselves; names that could be several people wait here for you to pick, per site. Not everyone is on every site. Options and the order of the sites:": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
  "Each Scheduler run": [
@@ -2771,6 +2807,9 @@
  ],
  "Edit job": [
   "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Edit name and details…": [
+  "ui/src/views/PlaylistsView.vue"
  ],
  "Edit playlist": [
   "ui/src/components/dialogs/PlaylistEditDialog.vue"
@@ -3077,12 +3116,6 @@
  "FansDB": [
   "backend/secrets_store.py"
  ],
- "FansDB / StashDB": [
-  "ui/src/components/StashBoxPanel.vue"
- ],
- "FansDB / StashDB / Babepedia": [
-  "ui/src/views/PerformerView.vue"
- ],
  "faster": [
   "ui/src/lib/panic.js"
  ],
@@ -3125,9 +3158,6 @@
  "Female": [
   "ui/src/stores/performerBadges.js",
   "ui/src/views/PerformerView.vue"
- ],
- "Fetch the profile again (fills only what is still empty)": [
-  "ui/src/components/StashBoxPanel.vue"
  ],
  "Fetching and checking the sites' photos": [
   "backend/library_mixins/photo_picks.py"
@@ -3271,16 +3301,14 @@
   "ui/src/views/admin/NamesView.vue"
  ],
  "Find faces": [
-  "ui/src/lib/actions.js"
+  "ui/src/lib/actions.js",
+  "ui/src/views/LibraryView.vue"
  ],
  "Find faces now": [
   "ui/src/views/admin/FacesView.vue"
  ],
  "Find now": [
   "ui/src/components/admin/SharedScenesPanel.vue"
- ],
- "Find on ThePornDB": [
-  "ui/src/views/PerformerView.vue"
  ],
  "Find one of your playlists…": [
   "ui/src/components/dialogs/PlaylistDialog.vue"
@@ -3320,6 +3348,12 @@
  "Finding faces in this video…": [
   "ui/src/components/faces/FacesOnVideo.vue"
  ],
+ "Finding faces in {n} videos right after the scan that's running": [
+  "ui/src/views/LibraryView.vue"
+ ],
+ "Finding faces in {n} videos — follow it on Tasks": [
+  "ui/src/views/LibraryView.vue"
+ ],
  "Finding faces — follow it on Tasks": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -3337,6 +3371,9 @@
  ],
  "Finds videos with every word you type, in any order; matches parts of words and ignores case ({example} finds “AVC”, “H264-AVC”…). {star} stands for any letters within one tag or name. Start with a field name and a colon to search just that field.": [
   "ui/src/components/SearchHelp.vue"
+ ],
+ "Find…": [
+  "ui/src/components/SitesPanel.vue"
  ],
  "Fingerprint check (VirusTotal)": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -3367,6 +3404,9 @@
  ],
  "Fly: ↑ ↓ forward and back, ← → sideways": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Fold the playlist up": [
+  "ui/src/components/PlayQueue.vue"
  ],
  "Folder": [
   "ui/src/views/admin/MaintenanceView.vue"
@@ -3459,6 +3499,9 @@
  ],
  "from a file": [
   "ui/src/components/LanguageSettings.vue"
+ ],
+ "From a PMVHaven link": [
+  "ui/src/views/UploadView.vue"
  ],
  "from GitHub": [
   "ui/src/components/LanguageSettings.vue"
@@ -3575,7 +3618,11 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Go": [
+  "ui/src/components/PageNav.vue",
   "ui/src/components/admin/FolderPicker.vue"
+ ],
+ "Go to page (1–{n})": [
+  "ui/src/components/PageNav.vue"
  ],
  "go to the end": [
   "ui/src/lib/panic.js"
@@ -3745,7 +3792,7 @@
  "How long it takes": [
   "ui/src/views/SettingsView.vue"
  ],
- "How long to wait for an answer before trying again. Its search can take a while when it's busy.": [
+ "How long to wait for ThePornDB's, FansDB's or StashDB's answer before trying again. A search can take a while when a site is busy.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "How many of this job's backups stay — in the backups folder, in each copy folder and on Filester. Older ones of this job are deleted; nothing else is.": [
@@ -3792,6 +3839,9 @@
  ],
  "In its Music now": [
   "ui/src/components/dialogs/SongsDialog.vue"
+ ],
+ "In its order": [
+  "ui/src/views/SettingsView.vue"
  ],
  "In the library": [
   "ui/src/views/WallView.vue"
@@ -3947,7 +3997,7 @@
  "Item {id} not found": [
   "backend/library_mixins/issues.py"
  ],
- "Its file is there -- use Repair / Update, or Check video files (thorough)": [
+ "Its file is there -- use Repair / update, or Check video files (thorough)": [
   "backend/library_mixins/file_check.py"
  ],
  "Its file is used if it's still in the download folder; otherwise it's downloaded again (only if the site still has it).": [
@@ -4015,6 +4065,9 @@
  ],
  "Keep it": [
   "ui/src/components/dialogs/RemoveDialog.vue"
+ ],
+ "Keep mine": [
+  "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
  "Keep open": [
   "ui/src/views/SettingsView.vue"
@@ -4173,14 +4226,11 @@
  "left": [
   "backend/activity.py"
  ],
+ "Left alone": [
+  "ui/src/components/SitesPanel.vue"
+ ],
  "Left out": [
   "ui/src/views/WallView.vue"
- ],
- "Left without a ThePornDB profile.": [
-  "ui/src/views/PerformerView.vue"
- ],
- "Left “{name}” alone": [
-  "ui/src/components/PerformerPicker.vue"
  ],
  "Length": [
   "ui/src/views/SettingsView.vue",
@@ -4241,6 +4291,9 @@
  "Link": [
   "ui/src/components/BabepediaPanel.vue"
  ],
+ "Link Babepedia…": [
+  "ui/src/views/PerformerView.vue"
+ ],
  "Link back ({n})": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -4274,11 +4327,8 @@
  "Linked to Babepedia — reading the page…": [
   "ui/src/components/BabepediaPanel.vue"
  ],
- "Linked to {site}": [
-  "ui/src/components/StashBoxPanel.vue"
- ],
- "Linked to {site}: {n} details filled in, {p} photos saved": [
-  "ui/src/components/StashBoxPanel.vue"
+ "Linked to {site} -- unlink it instead": [
+  "backend/library_mixins/site_matching.py"
  ],
  "Linked {n} files back to their videos": [
   "ui/src/views/admin/MaintenanceView.vue"
@@ -4291,8 +4341,7 @@
  ],
  "Linking…": [
   "ui/src/components/BabepediaPanel.vue",
-  "ui/src/components/PerformerPicker.vue",
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "Links": [
   "ui/src/components/PerformerDetailsForm.vue"
@@ -4385,6 +4434,9 @@
  "Look for performers' faces in this video now": [
   "ui/src/lib/actions.js"
  ],
+ "Look up": [
+  "ui/src/views/UploadView.vue"
+ ],
  "Look up the names not found before again": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
@@ -4396,6 +4448,12 @@
  ],
  "Looking up new names on ThePornDB": [
   "backend/library_mixins/performers.py"
+ ],
+ "Looking up new names on {site}": [
+  "backend/library_mixins/site_matching.py"
+ ],
+ "Looking up…": [
+  "ui/src/views/UploadView.vue"
  ],
  "Looks": [
   "ui/src/views/SettingsView.vue"
@@ -4581,8 +4639,14 @@
  "Match now": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
+ "Matched": [
+  "ui/src/views/PerformersView.vue"
+ ],
  "matched": [
   "backend/activity.py"
+ ],
+ "Matched: {sites}": [
+  "ui/src/views/PerformerView.vue"
  ],
  "Matches per page": [
   "ui/src/views/SettingsView.vue"
@@ -4658,6 +4722,9 @@
  "Min": [
   "ui/src/components/FilterPanel.vue",
   "ui/src/views/PerformersView.vue"
+ ],
+ "Mine": [
+  "ui/src/components/upload/ConflictReview.vue"
  ],
  "Mini player": [
   "ui/src/components/PlayerHost.vue"
@@ -4748,7 +4815,8 @@
   "ui/src/components/CompareDialog.vue"
  ],
  "Move down": [
-  "ui/src/views/PlaylistView.vue"
+  "ui/src/views/PlaylistView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Move down in the download queue": [
   "ui/src/views/TasksView.vue"
@@ -4778,7 +4846,8 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Move up": [
-  "ui/src/views/PlaylistView.vue"
+  "ui/src/views/PlaylistView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Move up in the download queue": [
   "ui/src/views/TasksView.vue"
@@ -4869,9 +4938,6 @@
  ],
  "Name this view…": [
   "ui/src/components/SavedSearches.vue"
- ],
- "Name to search": [
-  "ui/src/components/StashBoxPanel.vue"
  ],
  "Name, e.g. Instagram": [
   "ui/src/components/PerformerDetailsForm.vue"
@@ -5017,6 +5083,9 @@
   "ui/src/components/VideoPlayer.vue",
   "ui/src/lib/pmvSkin.js"
  ],
+ "Next:": [
+  "ui/src/components/PlayQueue.vue"
+ ],
  "Next: preview clip": [
   "ui/src/components/upload/ThumbnailStep.vue"
  ],
@@ -5042,6 +5111,12 @@
  ],
  "No antivirus found on the server (Microsoft Defender on Windows, or ClamAV).": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "no API key": [
+  "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "No API key (Server Settings → Credentials)": [
+  "ui/src/components/SitesPanel.vue"
  ],
  "No API key saved yet": [
   "backend/routers/credentials.py",
@@ -5202,14 +5277,8 @@
  "No ThePornDB API key (Server Settings → Credentials → ThePornDB)": [
   "backend/tpdb.py"
  ],
- "No ThePornDB API key -- add it in Server Settings -> Credentials": [
+ "No ThePornDB, FansDB or StashDB API key -- add one in Server Settings -> Credentials": [
   "backend/library_mixins/performers.py"
- ],
- "No ThePornDB API key saved yet.": [
-  "ui/src/views/admin/ServerSettingsView.vue"
- ],
- "No ThePornDB profile for this name": [
-  "ui/src/components/PerformerPicker.vue"
  ],
  "No thumbnail": [
   "ui/src/components/VideoThumb.vue"
@@ -5245,7 +5314,11 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "No {site} API key (Server Settings → Credentials → {site})": [
+  "backend/library_mixins/site_matching.py",
   "backend/stashbox.py"
+ ],
+ "No {site} profile for this name: leave it alone there": [
+  "ui/src/components/SitePicker.vue"
  ],
  "No — this site has its own account": [
   "ui/src/components/admin/CredentialsPanel.vue"
@@ -5274,6 +5347,9 @@
  ],
  "None of them": [
   "ui/src/views/admin/StatsView.vue"
+ ],
+ "None of these videos is downloaded": [
+  "ui/src/views/LibraryView.vue"
  ],
  "None yet.": [
   "ui/src/views/admin/FacesView.vue"
@@ -5350,7 +5426,8 @@
   "backend/routers/faces.py",
   "backend/routers/library.py",
   "backend/routers/performers.py",
-  "backend/routers/system.py"
+  "backend/routers/system.py",
+  "ui/src/components/SitesPanel.vue"
  ],
  "not found": [
   "ui/src/views/HelpView.vue"
@@ -5360,9 +5437,6 @@
  ],
  "Not found on ThePornDB": [
   "backend/tpdb.py"
- ],
- "Not found on ThePornDB.": [
-  "ui/src/views/PerformerView.vue"
  ],
  "Not found on {site}": [
   "backend/stashbox.py"
@@ -5390,17 +5464,26 @@
  "Not linked to that site": [
   "backend/library_mixins/performers.py"
  ],
+ "Not linked to {site}": [
+  "backend/library_mixins/site_matching.py"
+ ],
  "Not listened to yet.": [
   "ui/src/components/dialogs/SongsDialog.vue"
  ],
- "Not looked up on ThePornDB yet.": [
+ "Not looked up yet": [
+  "ui/src/components/SitesPanel.vue"
+ ],
+ "Not matched": [
+  "ui/src/views/PerformersView.vue"
+ ],
+ "Not matched to a profile yet (ThePornDB, StashDB or FansDB).": [
   "ui/src/views/PerformerView.vue"
  ],
  "not on the site any more": [
   "ui/src/components/admin/FileCheckPanel.vue"
  ],
- "Not on ThePornDB": [
-  "ui/src/views/PerformersView.vue"
+ "Not on {site}": [
+  "ui/src/components/SitePicker.vue"
  ],
  "Not password-protected — set a backup password below.": [
   "ui/src/views/admin/BackupsView.vue"
@@ -5480,11 +5563,8 @@
  "Nothing chosen yet — click photos below.": [
   "ui/src/components/PhotoChooser.vue"
  ],
- "Nothing found on ThePornDB.": [
-  "ui/src/components/PerformerPicker.vue"
- ],
  "Nothing found on {site}.": [
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "Nothing in this range yet": [
   "ui/src/components/MiniChart.vue"
@@ -5604,9 +5684,6 @@
  ],
  "On The Wall": [
   "ui/src/views/PerformerView.vue"
- ],
- "On ThePornDB": [
-  "ui/src/views/PerformersView.vue"
  ],
  "On this site the browser doesn't act on these keys (outside text fields).": [
   "ui/src/components/PanicKeysSetting.vue"
@@ -5780,6 +5857,7 @@
   "ui/src/components/NotificationBell.vue"
  ],
  "Open it": [
+  "ui/src/lib/playlistNames.js",
   "ui/src/views/UploadView.vue"
  ],
  "Open it in a new tab": [
@@ -5798,11 +5876,9 @@
  "Open Logs": [
   "ui/src/components/NotificationBell.vue"
  ],
- "Open on ThePornDB": [
-  "ui/src/components/PerformerPicker.vue"
- ],
  "Open on {site}": [
-  "ui/src/components/StashBoxPanel.vue",
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/SitesPanel.vue",
   "ui/src/lib/actions.js"
  ],
  "Open Songs": [
@@ -5813,6 +5889,9 @@
  ],
  "Open the app in the browser. Off: it only starts — its icon appears by the clock (click it to open the app).": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Open the playlist": [
+  "ui/src/views/PlaylistsView.vue"
  ],
  "Open the video": [
   "ui/src/components/NotificationBell.vue",
@@ -5876,6 +5955,9 @@
  "order changed": [
   "ui/src/components/admin/SiteSyncPanel.vue"
  ],
+ "Order of the sites": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Orientation": [
   "ui/src/components/FilterPanel.vue"
  ],
@@ -5914,6 +5996,9 @@
  ],
  "Own settings": [
   "backend/permissions.py"
+ ],
+ "Page": [
+  "ui/src/components/PageNav.vue"
  ],
  "Page not found": [
   "ui/src/router.js",
@@ -5967,6 +6052,10 @@
  ],
  "Password rules": [
   "ui/src/components/PasswordChecklist.vue"
+ ],
+ "Paste the video's PMVHaven link": [
+  "backend/library_mixins/local_upload.py",
+  "backend/library_mixins/upload_link.py"
  ],
  "Paste their Babepedia page to use its photos (for faces, and to fill up to 10 photos after the other sites). Only that page and its galleries are read.": [
   "ui/src/components/BabepediaPanel.vue"
@@ -6053,7 +6142,7 @@
   "ui/src/views/admin/ServerSettingsView.vue",
   "ui/src/views/admin/StatsView.vue"
  ],
- "Performer profiles come from ThePornDB (API key in the {link1} tab). Matching status and names waiting for a pick: {link2}.": [
+ "Performer profiles come from ThePornDB, FansDB and StashDB — each one you have an API key for (the {link1} tab), all matched the same way. Matching status and names waiting for a pick: {link2}.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "performer: {values}": [
@@ -6081,7 +6170,7 @@
  "Performers (also model:)": [
   "ui/src/components/SearchHelp.vue"
  ],
- "Performers (ThePornDB)": [
+ "Performers (ThePornDB, FansDB, StashDB)": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
  "Performers added": [
@@ -6166,11 +6255,14 @@
   "ui/src/components/PerformerPhotos.vue",
   "ui/src/components/playlists/CoverDialog.vue"
  ],
+ "Pick a profile": [
+  "backend/routers/performers.py"
+ ],
+ "Pick another name": [
+  "ui/src/lib/playlistNames.js"
+ ],
  "Pick one of the playlist's videos": [
   "backend/library_mixins/playlists.py"
- ],
- "Pick the right profile for “{name}”": [
-  "ui/src/views/PerformerView.vue"
  ],
  "Pick up to {n} photos from the sites, in the order to show them, and the part of each to show. Once saved, the app no longer changes this performer's photos, and the ones it had chosen by itself are deleted. Your own photos stay as they are.": [
   "ui/src/components/PhotoChooser.vue"
@@ -6189,6 +6281,9 @@
  ],
  "Picks: {how}": [
   "ui/src/views/WallView.vue"
+ ],
+ "Pick…": [
+  "ui/src/components/SitesPanel.vue"
  ],
  "Picture detail": [
   "ui/src/views/SettingsView.vue"
@@ -6233,6 +6328,18 @@
  "Play from here: {title}": [
   "ui/src/views/PlaylistView.vue"
  ],
+ "Play in order": [
+  "ui/src/views/PlaylistsView.vue"
+ ],
+ "Play it": [
+  "ui/src/views/PlaylistsView.vue"
+ ],
+ "Play it shuffled": [
+  "ui/src/views/PlaylistsView.vue"
+ ],
+ "Play shuffled": [
+  "ui/src/views/PlaylistsView.vue"
+ ],
  "Play the next video when one ends": [
   "ui/src/components/PlayQueue.vue"
  ],
@@ -6241,6 +6348,12 @@
  ],
  "Play videos": [
   "backend/permissions.py"
+ ],
+ "Playback got stuck — loaded the video again at {time}": [
+  "ui/src/components/VideoPlayer.vue"
+ ],
+ "Playing a playlist": [
+  "ui/src/views/SettingsView.vue"
  ],
  "Playing converted to {height}p — click for the original": [
   "ui/src/components/VideoPlayer.vue"
@@ -6253,6 +6366,10 @@
  ],
  "Playlist cover": [
   "ui/src/components/playlists/CoverDialog.vue"
+ ],
+ "Playlist deleted": [
+  "ui/src/views/PlaylistView.vue",
+  "ui/src/views/PlaylistsView.vue"
  ],
  "Playlist from this view ({n} videos)": [
   "ui/src/components/dialogs/PlaylistDialog.vue"
@@ -6316,6 +6433,18 @@
  ],
  "PMVHaven API": [
   "backend/secrets_store.py"
+ ],
+ "PMVHaven couldn't be reached -- try again later": [
+  "backend/library_mixins/upload_link.py"
+ ],
+ "PMVHaven has no title for this video -- add one with your details": [
+  "backend/library_mixins/upload_link.py"
+ ],
+ "PMVHaven link": [
+  "ui/src/views/UploadView.vue"
+ ],
+ "PMVHaven link + my details": [
+  "ui/src/views/UploadView.vue"
  ],
  "PMVHaven rejected the API key -- check Server Settings → Credentials": [
   "backend/pmv_api.py"
@@ -6426,8 +6555,8 @@
  "Profile": [
   "ui/src/views/WallView.vue"
  ],
- "Profile refreshed": [
-  "ui/src/views/PerformerView.vue"
+ "Profiles on the sites": [
+  "ui/src/components/SitesPanel.vue"
  ],
  "Programs": [
   "ui/src/views/admin/ToolsView.vue"
@@ -6611,7 +6740,7 @@
  "Re-encode queued": [
   "ui/src/lib/format.js"
  ],
- "Re-encode, repair/update one video or all of them": [
+ "Re-encode, repair / update one video or all of them": [
   "backend/permissions.py"
  ],
  "Re-encoded {title}": [
@@ -6687,6 +6816,9 @@
  "Read the pictures of every video again? It takes a while; your decisions stay as they are.": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Read the profile again": [
+  "ui/src/components/SitesPanel.vue"
+ ],
  "Read the seekbar previews": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -6742,6 +6874,9 @@
  "Reading…": [
   "ui/src/components/BabepediaPanel.vue"
  ],
+ "Reads every video's codec, resolution, file size and duration from the file again and corrects the ones the library has wrong — for example a re-encoded video's original details after a restore from an older backup. Nothing is fetched from the site and the files are only read. It also runs by itself after every backup, and Repair / update does it for the videos it repairs.": [
+  "ui/src/views/admin/MaintenanceView.vue"
+ ],
  "Reads the file through and decodes three short parts (a few seconds to a minute). A damaged file isn't re-encoded: it's reported, and the original stays. Re-encoding it a third time anyway uses the repair mode.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -6768,8 +6903,7 @@
   "ui/src/views/LibraryView.vue"
  ],
  "Refresh": [
-  "ui/src/components/StashBoxPanel.vue",
-  "ui/src/views/PerformerView.vue",
+  "ui/src/components/SitesPanel.vue",
   "ui/src/views/admin/LogsView.vue"
  ],
  "Refresh profiles every": [
@@ -6781,9 +6915,11 @@
  "Refreshing profiles": [
   "backend/library_mixins/performers.py"
  ],
+ "Refreshing {site} profiles": [
+  "backend/library_mixins/site_matching.py"
+ ],
  "Refreshing…": [
-  "ui/src/components/StashBoxPanel.vue",
-  "ui/src/views/PerformerView.vue"
+  "ui/src/components/SitesPanel.vue"
  ],
  "Refused: {detail}. It was deleted.": [
   "backend/library_mixins/local_upload.py"
@@ -6850,6 +6986,7 @@
   "ui/src/lib/actions.js"
  ],
  "Remove from this playlist": [
+  "ui/src/components/PlayQueue.vue",
   "ui/src/views/PlaylistView.vue"
  ],
  "Remove from your favourite performers": [
@@ -6927,6 +7064,7 @@
   "ui/src/components/dialogs/RemoveDialog.vue"
  ],
  "Removed from {name}": [
+  "ui/src/components/PlayQueue.vue",
   "ui/src/components/dialogs/PlaylistDialog.vue"
  ],
  "Removes your account and settings for good and signs you out. The library is not affected.": [
@@ -6978,13 +7116,23 @@
  ],
  "Repair / update": [
   "ui/src/components/dialogs/BulkActionDialog.vue",
+  "ui/src/lib/actions.js",
   "ui/src/views/LibraryView.vue"
+ ],
+ "Repair / update all": [
+  "ui/src/views/admin/MaintenanceView.vue"
  ],
  "Repair / update everything": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
- "Repair all": [
-  "ui/src/views/admin/MaintenanceView.vue"
+ "Repair / update failed: {title}": [
+  "backend/library_mixins/repair_worker.py"
+ ],
+ "Repair / update fetches them from the site; you can also add them by hand.": [
+  "ui/src/views/VideoView.vue"
+ ],
+ "Repair / update queued": [
+  "ui/src/lib/actions.js"
  ],
  "Repair cancelled": [
   "ui/src/lib/actions.js"
@@ -6998,18 +7146,6 @@
  ],
  "Repair queued": [
   "ui/src/lib/format.js"
- ],
- "Repair/Update": [
-  "ui/src/lib/actions.js"
- ],
- "Repair/Update failed: {title}": [
-  "backend/library_mixins/repair_worker.py"
- ],
- "Repair/Update fetches them from the site; you can also add them by hand.": [
-  "ui/src/views/VideoView.vue"
- ],
- "Repair/Update queued": [
-  "ui/src/lib/actions.js"
  ],
  "Repair: fingerprint of {title}": [
   "backend/library_mixins/repair_worker.py"
@@ -7156,7 +7292,7 @@
  "Retry not found": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
- "Retry Repair/Update": [
+ "Retry Repair / update": [
   "ui/src/lib/actions.js"
  ],
  "Retrying": [
@@ -7407,8 +7543,7 @@
  ],
  "Search": [
   "backend/permissions.py",
-  "ui/src/components/PerformerPicker.vue",
-  "ui/src/components/StashBoxPanel.vue",
+  "ui/src/components/SitePicker.vue",
   "ui/src/views/admin/LogsView.vue"
  ],
  "Search codecs…": [
@@ -7418,8 +7553,7 @@
   "ui/src/components/FilterPanel.vue"
  ],
  "Search failed": [
-  "ui/src/components/PerformerPicker.vue",
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "Search for {query}": [
   "ui/src/components/SearchHelp.vue"
@@ -7442,9 +7576,6 @@
  "Search the library… (try performer:, tag:, creator:, title:)": [
   "ui/src/views/PlaylistView.vue"
  ],
- "Search ThePornDB": [
-  "ui/src/components/PerformerPicker.vue"
- ],
  "Search this frame": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -7454,9 +7585,11 @@
  "Search tips": [
   "ui/src/components/SearchHelp.vue"
  ],
+ "Search {site}": [
+  "ui/src/components/SitePicker.vue"
+ ],
  "Searching…": [
-  "ui/src/components/PerformerPicker.vue",
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "Search…": [
   "ui/src/components/MultiSelect.vue"
@@ -7645,11 +7778,8 @@
  "Setup.exe brings them. Otherwise run this once in the app's folder (it downloads two files from OpenCV and checks them):": [
   "ui/src/views/admin/FacesView.vue"
  ],
- "Setup.exe, install.sh and install.bat make a backup of the database, the settings, your own performer photos and the playlist covers before they install an update — so if an update goes wrong, the library can be put back as it was (Restore), and the rest (thumbnails, previews, frames) made again by Repair/Update. It's encrypted when a backup password is set, and listed here as “before installing an update”.": [
+ "Setup.exe, install.sh and install.bat make a backup of the database, the settings, your own performer photos and the playlist covers before they install an update — so if an update goes wrong, the library can be put back as it was (Restore), and the rest (thumbnails, previews, frames) made again by Repair / update. It's encrypted when a backup password is set, and listed here as “before installing an update”.": [
   "ui/src/views/admin/BackupsView.vue"
- ],
- "Several people on ThePornDB could be this performer — pick the right one.": [
-  "ui/src/views/PerformerView.vue"
  ],
  "Share": [
   "ui/src/views/BlankView.vue"
@@ -7770,6 +7900,9 @@
  "Show the picture it was found in": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Show the playlist": [
+  "ui/src/components/PlayQueue.vue"
+ ],
  "Show the way there": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -7782,11 +7915,13 @@
  "Show videos by {name}": [
   "ui/src/components/VideoCard.vue",
   "ui/src/components/VideoRow.vue",
+  "ui/src/views/PlaylistView.vue",
   "ui/src/views/VideoView.vue"
  ],
  "Show videos by {name} (uploaded by {uploader})": [
   "ui/src/components/VideoCard.vue",
-  "ui/src/components/VideoRow.vue"
+  "ui/src/components/VideoRow.vue",
+  "ui/src/views/PlaylistView.vue"
  ],
  "Show videos uploaded by {name}": [
   "ui/src/views/VideoView.vue"
@@ -7812,6 +7947,9 @@
  ],
  "Shuffle again": [
   "ui/src/views/LibraryView.vue"
+ ],
+ "Shuffled": [
+  "ui/src/views/SettingsView.vue"
  ],
  "Side panel open": [
   "ui/src/views/SettingsView.vue"
@@ -7847,9 +7985,6 @@
  "Simple": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
- "Site": [
-  "ui/src/components/StashBoxPanel.vue"
- ],
  "site stats": [
   "ui/src/components/admin/SiteSyncPanel.vue"
  ],
@@ -7874,7 +8009,6 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Skip": [
-  "ui/src/components/PerformerPicker.vue",
   "ui/src/views/WallView.vue"
  ],
  "skip back": [
@@ -7885,6 +8019,9 @@
  ],
  "skipped": [
   "backend/activity.py"
+ ],
+ "skipped {s}": [
+  "ui/src/views/LibraryView.vue"
  ],
  "skipped:": [
   "ui/src/components/dialogs/BulkActionDialog.vue"
@@ -8153,7 +8290,8 @@
   "backend/library_mixins/faces.py",
   "backend/library_mixins/frames.py",
   "backend/library_mixins/scenes.py",
-  "backend/library_mixins/storyboards.py"
+  "backend/library_mixins/storyboards.py",
+  "backend/library_mixins/tech_check.py"
  ],
  "Stopped by {name}": [
   "backend/activity.py",
@@ -8311,6 +8449,9 @@
  "Technical Details": [
   "ui/src/views/VideoView.vue"
  ],
+ "Technical details: {title}": [
+  "backend/library_mixins/tech_check.py"
+ ],
  "Terms of use": [
   "ui/src/views/HelpView.vue"
  ],
@@ -8364,9 +8505,9 @@
   "ui/src/components/NotificationBell.vue",
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/components/PerformerPhotos.vue",
-  "ui/src/components/PerformerPicker.vue",
   "ui/src/components/PhotoChooser.vue",
-  "ui/src/components/StashBoxPanel.vue",
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/SitesPanel.vue",
   "ui/src/components/dialogs/BulkActionDialog.vue",
   "ui/src/components/dialogs/MediaInfoDialog.vue",
   "ui/src/components/dialogs/PlaylistDialog.vue",
@@ -8398,6 +8539,9 @@
  "That isn't a picture the app can read": [
   "backend/library_mixins/photo_picks.py"
  ],
+ "That isn't a PMVHaven video link": [
+  "backend/library_mixins/upload_link.py"
+ ],
  "That isn't a web address": [
   "backend/safe_fetch.py"
  ],
@@ -8412,6 +8556,9 @@
  ],
  "That match isn't there any more": [
   "backend/routers/faces.py"
+ ],
+ "That name is taken": [
+  "ui/src/lib/playlistNames.js"
  ],
  "That name isn't linked to anyone": [
   "backend/library_mixins/performers.py"
@@ -8676,6 +8823,9 @@
  ],
  "The other sites list this page:": [
   "ui/src/components/BabepediaPanel.vue"
+ ],
+ "The page of the video this file is.": [
+  "ui/src/views/UploadView.vue"
  ],
  "The part size is 0 (Server Settings' size) or {min} to {max} GB": [
   "backend/backup_jobs.py"
@@ -8950,6 +9100,9 @@
  "There's no picture to search yet": [
   "ui/src/components/VideoPlayer.vue"
  ],
+ "There's no video id in that link -- copy it from the video's page": [
+  "backend/library_mixins/upload_link.py"
+ ],
  "These are different videos: stop showing this group": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -9026,8 +9179,7 @@
   "ui/src/components/VideoPlayer.vue"
  ],
  "This is the one": [
-  "ui/src/components/PerformerPicker.vue",
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "This isn't a supported video file (it's {format})": [
   "backend/library_mixins/local_upload.py"
@@ -9068,6 +9220,9 @@
  "This playlist doesn't exist (any more), or it's private.": [
   "ui/src/views/PlaylistView.vue"
  ],
+ "This playlist is empty": [
+  "ui/src/views/PlaylistsView.vue"
+ ],
  "This profile already has {n} of your photos (from before it was linked to ThePornDB) -- remove all but one first": [
   "backend/library_mixins/performers.py"
  ],
@@ -9083,8 +9238,17 @@
  "this version": [
   "backend/activity.py"
  ],
+ "This video is already in the library: “{title}”": [
+  "backend/library_mixins/upload_link.py"
+ ],
+ "This video is already on its way into the library (queued to download) -- remove it there first to upload your file instead": [
+  "backend/library_mixins/upload_link.py"
+ ],
  "This video is an HLS stream, which FFmpeg can only download through an HTTP proxy, not SOCKS -- use an HTTP proxy, or don't send all site traffic through the proxy": [
   "backend/library_mixins/download_worker.py"
+ ],
+ "This video is being uploaded already": [
+  "backend/library_mixins/upload_link.py"
  ],
  "This video is not in the library.": [
   "ui/src/views/VideoView.vue"
@@ -9092,11 +9256,23 @@
  "This video isn't waiting in the download queue": [
   "backend/library_mixins/core.py"
  ],
+ "This video keeps getting stuck. Reload the page, or try the 720p version from the ⚙ menu.": [
+  "ui/src/components/VideoPlayer.vue"
+ ],
+ "This video kept getting stuck — playing the next one": [
+  "ui/src/components/VideoPlayer.vue"
+ ],
  "This video needs converting": [
   "ui/src/components/upload/ConvertStep.vue"
  ],
+ "This video was added to the library while your file was being checked, so your file wasn't added (it was deleted)": [
+  "backend/library_mixins/local_upload.py"
+ ],
  "This video was merged into another one as its duplicate — this is a leftover copy": [
   "ui/src/views/admin/MaintenanceView.vue"
+ ],
+ "This video was merged into another video of the library": [
+  "backend/library_mixins/upload_link.py"
  ],
  "This video's file isn't available": [
   "backend/library_mixins/songs.py"
@@ -9163,6 +9339,7 @@
  ],
  "Title": [
   "ui/src/components/VideoTable.vue",
+  "ui/src/components/upload/ConflictReview.vue",
   "ui/src/views/LibraryView.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
@@ -9188,6 +9365,9 @@
  ],
  "To restore one, download its file(s) from your Filester account and choose them in Setup (or put them in the backups folder). Filester deletes files nobody downloads for 45 days.": [
   "ui/src/views/admin/BackupsView.vue"
+ ],
+ "To review on {site} ({n})": [
+  "ui/src/components/admin/PerformersPanel.vue"
  ],
  "too long": [
   "backend/i18n.py"
@@ -9265,6 +9445,9 @@
   "ui/src/components/admin/FolderPicker.vue"
  ],
  "Type a tag…": [
+  "ui/src/views/UploadView.vue"
+ ],
+ "Type them": [
   "ui/src/views/UploadView.vue"
  ],
  "Type to narrow down…": [
@@ -9351,10 +9534,14 @@
  ],
  "Unknown site": [
   "backend/library_mixins/performers.py",
+  "backend/library_mixins/site_matching.py",
   "backend/stashbox.py"
  ],
  "Unknown status": [
   "backend/library_mixins/faces.py"
+ ],
+ "Unknown upload mode": [
+  "backend/library_mixins/local_upload.py"
  ],
  "Unknown upload service": [
   "backend/backup_jobs.py"
@@ -9370,13 +9557,16 @@
  ],
  "Unlink": [
   "ui/src/components/BabepediaPanel.vue",
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitesPanel.vue"
  ],
  "Unlink {name} from Babepedia? The photos it added next to the other sites' go with the link.": [
   "ui/src/components/BabepediaPanel.vue"
  ],
- "Unlink {name} from {site}? Details and photos copied as their own stay (edit or remove them by hand); the site's photos shown next to ThePornDB's go with the link.": [
-  "ui/src/components/StashBoxPanel.vue"
+ "Unlink {name} from {site}? It's left alone there from then on (Find… links it again). Details and photos copied as their own stay.": [
+  "ui/src/components/SitesPanel.vue"
+ ],
+ "Unlinked from {site}": [
+  "ui/src/components/SitesPanel.vue"
  ],
  "Unreachable": [
   "backend/pmv_api.py"
@@ -9459,14 +9649,18 @@
   "ui/src/views/UploadView.vue"
  ],
  "Upload date": [
-  "ui/src/views/UploadView.vue"
+  "ui/src/components/dialogs/EditDetailsDialog.vue",
+  "ui/src/components/upload/ConflictReview.vue",
+  "ui/src/views/UploadView.vue",
+  "ui/src/views/VideoView.vue"
  ],
  "upload date": [
   "ui/src/components/admin/SiteSyncPanel.vue",
   "ui/src/lib/libraryQuery.js"
  ],
  "Upload date must look like 2024-05-31": [
-  "backend/library_mixins/local_upload.py"
+  "backend/library_mixins/local_upload.py",
+  "backend/library_mixins/upload_link.py"
  ],
  "Upload failed ({status})": [
   "ui/src/components/PerformerPhotos.vue"
@@ -9482,6 +9676,9 @@
  ],
  "Upload videos from their computer": [
   "backend/permissions.py"
+ ],
+ "Upload with these": [
+  "ui/src/components/upload/ConflictReview.vue"
  ],
  "Upload: converting {title}": [
   "backend/library_mixins/local_upload.py"
@@ -9512,6 +9709,7 @@
   "ui/src/components/VideoTable.vue"
  ],
  "uploaded by {name}": [
+  "ui/src/views/PlaylistView.vue",
   "ui/src/views/WallView.vue"
  ],
  "Uploaded from a computer -- there's nothing to download it from": [
@@ -9554,6 +9752,12 @@
  ],
  "Uploads need a virus scanner on the server (Microsoft Defender or ClamAV), and none was found — see Server Settings → Uploads": [
   "backend/library_mixins/local_upload.py"
+ ],
+ "Use all mine": [
+  "ui/src/components/upload/ConflictReview.vue"
+ ],
+ "Use all PMVHaven’s": [
+  "ui/src/components/upload/ConflictReview.vue"
  ],
  "Use at least 8 characters": [
   "ui/src/views/admin/BackupsView.vue"
@@ -9688,6 +9892,7 @@
   "ui/src/views/admin/MaintenanceView.vue"
  ],
  "Video not found": [
+  "backend/library_mixins/faces.py",
   "backend/routers/faces.py",
   "backend/routers/library.py",
   "backend/routers/songs.py",
@@ -9858,7 +10063,7 @@
  "Wait before playing": [
   "ui/src/views/SettingsView.vue"
  ],
- "Wait for ThePornDB": [
+ "Wait for the sites": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Waiting": [
@@ -9966,6 +10171,9 @@
  "What the {link1} page does with a file browsers can't play. MP4 files with a codec browsers play are kept as they are. Others are first re-packed into MP4 without touching the picture (fast, no quality loss). Only when that isn't possible is the video re-encoded — the uploader picks the codec, starting from the choice here.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "What the ▶ button on the Playlists page does. The playlist's own page still has both.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "What you add is added to each video; what you remove is taken off the ones that have it. Everything else on them stays as it is.": [
   "ui/src/components/dialogs/BulkEditDialog.vue"
  ],
@@ -9978,6 +10186,9 @@
  ],
  "When scans start on their own (Server Settings → Duplicate scan; the daily scan is on the Scheduler page)": [
   "ui/src/views/admin/DuplicatesView.vue"
+ ],
+ "When the sites disagree on a detail and there's no majority, the first one wins; their photos are shown in this order (up to 10 together).": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "When zoomed in": [
   "ui/src/views/SettingsView.vue"
@@ -9993,9 +10204,6 @@
  ],
  "Which of a performer's videos The Wall's Random button opens. Pressing it again gives another one.": [
   "ui/src/views/SettingsView.vue"
- ],
- "Which profile is it?": [
-  "ui/src/views/PerformerView.vue"
  ],
  "Which related videos": [
   "ui/src/views/SettingsView.vue"
@@ -10069,7 +10277,7 @@
   "ui/src/views/admin/BackupsView.vue"
  ],
  "Wrong person?": [
-  "ui/src/views/PerformerView.vue"
+  "ui/src/components/SitesPanel.vue"
  ],
  "Wrong setup code -- copy it from the app's console window or log": [
   "backend/security.py"
@@ -10109,6 +10317,18 @@
   "ui/src/lib/actions.js",
   "ui/src/views/UploadView.vue"
  ],
+ "You already have a playlist called “{name}”": [
+  "backend/library_mixins/playlists.py"
+ ],
+ "You already have a playlist called “{name}”. Add to it, or make a new playlist with another name?": [
+  "ui/src/lib/playlistNames.js"
+ ],
+ "You already have a playlist called “{name}”. Open it?": [
+  "ui/src/lib/playlistNames.js"
+ ],
+ "You already have a smart playlist called “{name}” — it's filled by its filter, so videos can't be added to it. Pick another name for the new one.": [
+  "ui/src/lib/playlistNames.js"
+ ],
  "You already have {count} unfinished uploads — wait for them first": [
   "backend/library_mixins/local_upload.py"
  ],
@@ -10145,6 +10365,12 @@
  ],
  "Your changes are kept when the library is synced, updated or repaired. Click a box to see every existing value; whether the list stays open after a pick is set in My Settings → Video page.": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
+ ],
+ "Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use PMVHaven’s.": [
+  "ui/src/views/UploadView.vue"
+ ],
+ "Your details differ from PMVHaven’s": [
+  "ui/src/components/upload/ConflictReview.vue"
  ],
  "Your FFmpeg has no encoder for it": [
   "ui/src/components/ReencodeOptions.vue"
@@ -10199,6 +10425,9 @@
  "Your plays": [
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue"
+ ],
+ "yours": [
+  "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
  "Z to A": [
   "ui/src/views/PerformersView.vue"
@@ -10343,7 +10572,7 @@
  "{label} must be on or off": [
   "backend/routers/credentials.py"
  ],
- "{linked} linked · {review} to review · {none} not on ThePornDB · {skipped} skipped · {unchecked} not looked up yet — {names} names, {profiles} profiles": [
+ "{linked} linked · {review} to review · {none} not found · {skipped} left alone · {unchecked} not looked up yet": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
  "{made} of {videos} videos have them · {size}": [
@@ -10383,6 +10612,9 @@
  ],
  "{m}m {s}s": [
   "ui/src/components/JobList.vue"
+ ],
+ "{names} names in the library": [
+  "ui/src/components/admin/PerformersPanel.vue"
  ],
  "{name} added to the video's performers": [
   "ui/src/components/faces/FacesOnVideo.vue"
@@ -10529,7 +10761,8 @@
   "ui/src/components/admin/AccessPanel.vue"
  ],
  "{n} performers": [
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/UploadView.vue"
  ],
  "{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added": [
   "backend/library_mixins/performer_photos.py"
@@ -10566,6 +10799,9 @@
  "{n} possible": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
+ "{n} possible — pick one": [
+  "ui/src/components/SitesPanel.vue"
+ ],
  "{n} removed": [
   "backend/library_mixins/photo_picks.py",
   "backend/library_mixins/system_worker.py"
@@ -10578,7 +10814,7 @@
   "ui/src/views/UploadView.vue"
  ],
  "{n} scenes": [
-  "ui/src/components/StashBoxPanel.vue"
+  "ui/src/components/SitePicker.vue"
  ],
  "{n} selected": [
   "ui/src/views/LibraryView.vue",
@@ -10596,6 +10832,9 @@
  "{n} song(s) so far": [
   "backend/library_mixins/songs.py"
  ],
+ "{n} songs": [
+  "ui/src/views/UploadView.vue"
+ ],
  "{n} songs so far": [
   "ui/src/components/dialogs/SongsDialog.vue"
  ],
@@ -10604,6 +10843,9 @@
  ],
  "{n} still in use": [
   "ui/src/views/admin/MaintenanceView.vue"
+ ],
+ "{n} tags": [
+  "ui/src/views/UploadView.vue"
  ],
  "{n} texts were left in English — why": [
   "ui/src/components/LanguageSettings.vue"
@@ -10746,6 +10988,9 @@
  "{site} error {status}": [
   "backend/stashbox.py"
  ],
+ "{site} profile read again": [
+  "ui/src/components/SitesPanel.vue"
+ ],
  "{site} refused the API key (check it in Server Settings → Credentials)": [
   "backend/stashbox.py"
  ],
@@ -10783,7 +11028,7 @@
  "· finished": [
   "ui/src/components/PlayQueue.vue"
  ],
- "· matched to ThePornDB first": [
+ "· matched first": [
   "ui/src/views/PerformersView.vue"
  ],
  "· server default": [
@@ -10816,14 +11061,14 @@
  "“{name}” is empty.": [
   "ui/src/views/UploadView.vue"
  ],
- "“{name}” is {performer}": [
-  "ui/src/components/PerformerPicker.vue"
- ],
- "“{name}” is {performer} ({note})": [
-  "ui/src/components/PerformerPicker.vue"
- ],
  "“{name}” isn't {performer}? It stops being shown as {performer}, won't be merged into that profile again, and is looked up on its own.": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "“{name}” left alone on {site}": [
+  "ui/src/components/SitePicker.vue"
+ ],
+ "“{name}” linked to {site}: {profile}": [
+  "ui/src/components/SitePicker.vue"
  ],
  "“{name}” split off": [
   "ui/src/views/PerformerView.vue"

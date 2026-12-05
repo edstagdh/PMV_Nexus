@@ -2,8 +2,8 @@
 
 Both run stash-box, so they share one GraphQL API; each has its own endpoint address and its own
 API key (Server Settings -> Credentials -> FansDB / StashDB; the key goes in the "ApiKey" header, never in
-the address or the log). ThePornDB stays the automatic match: these are only searched when
-someone presses "Find on FansDB / StashDB" on a performer's page.
+the address or the log). 3.17.0: matched by name like ThePornDB, in the daily job, and the same
+actions on a performer's page (library_mixins/site_matching.py).
 
 Requests are spaced out (MIN_GAP seconds per site) and wait at most the ThePornDB time
 (Server Settings -> Performers -> Wait for ThePornDB). Older stash-box servers lack a few newer

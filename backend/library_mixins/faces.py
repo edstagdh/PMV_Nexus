@@ -134,10 +134,27 @@ class FacesMixin:
             raise KeyError(video_id)
         if item.status != "done":
             raise ValueError(L("The video isn't downloaded yet"))
-        self._face_wanted = set(self._face_wanted) | {video_id}
-        started = self.request_face_scan("manual", [video_id], again=True)
-        self.db._note_change(["faces", video_id])
-        return {"started": started}
+        return {"started": self.find_faces_in_videos([video_id])["started"]}
+
+    def find_faces_in_videos(self, video_ids: list[str]) -> dict:
+        """3.17.0, also the Library's selection ("Find faces"): these videos read again and compared,
+        in one scan on Tasks -- now, or right after the one that's running. Videos that aren't
+        downloaded are skipped. -> {"started", "queued", "skipped": [{"id", "reason"}]}."""
+        ids, skipped = [], []
+        for vid in dict.fromkeys(video_ids):
+            item = self._items.get(vid)
+            if item is None:
+                skipped.append({"id": vid, "reason": L("Video not found")})
+            elif item.status != "done":
+                skipped.append({"id": vid, "reason": L("The video isn't downloaded yet")})
+            else:
+                ids.append(vid)
+        if not ids:
+            return {"started": False, "queued": 0, "skipped": skipped}
+        self._face_wanted = set(self._face_wanted) | set(ids)
+        started = self.request_face_scan("manual", ids, again=True)
+        self.db._note_change(["faces", *ids])
+        return {"started": started, "queued": len(ids), "skipped": skipped}
 
     def request_face_scan_auto(self) -> None:
         """After seekbar previews / frames were made (their workers call this)."""

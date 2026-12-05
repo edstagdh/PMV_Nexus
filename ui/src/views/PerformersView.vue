@@ -1,6 +1,6 @@
 <script setup>
 // Performers (2.17.0): everyone in the library's videos. Performers matched to
-// a ThePornDB profile always come first, then the others (grey placeholder
+// a profile (3.17.0: ThePornDB, StashDB or FansDB) always come first, then the others (grey placeholder
 // unless someone added a photo of them). Search, sort and a filter. 3.14.0: in pages
 // (was "Show more"), the page and the search in the address (?page=, ?q=) so Back from a
 // performer comes back to the same page; "Per page" is remembered (My Settings).
@@ -25,8 +25,10 @@ const SORTS = [
 ];
 const SHOWS = [
   { key: "all", label: t("Everyone") },
-  { key: "linked", label: t("On ThePornDB") },
-  { key: "unlinked", label: t("Not on ThePornDB") },
+  // 3.17.0: matched to any profile site (ThePornDB, StashDB, FansDB) -- not everyone is on every
+  // site, and not every install has every site's key
+  { key: "matched", label: t("Matched") },
+  { key: "unmatched", label: t("Not matched") },
   { key: "favorites", label: t("♥ Favourites") },
 ];
 const PREF = "pmv-performers-view";
@@ -42,7 +44,8 @@ const sortOf = (key) => SORTS.find((s) => s.key === key);
 // "fewest" was its own choice before 2.31.0: it's Videos, ascending.
 const sort = ref(saved.sort === "fewest" ? "videos" : sortOf(saved.sort) ? saved.sort : "videos");
 const dir = ref(saved.sort === "fewest" ? "asc" : saved.dir === "asc" || saved.dir === "desc" ? saved.dir : sortOf(sort.value).dir);
-const show = ref(SHOWS.some((s) => s.key === saved.show) ? saved.show : "all");
+const OLD_SHOW = { linked: "matched", unlinked: "unmatched" };   // before 3.17.0
+const show = ref(SHOWS.some((s) => s.key === (OLD_SHOW[saved.show] || saved.show)) ? (OLD_SHOW[saved.show] || saved.show) : "all");
 // ---- pages (3.14.0)
 const perPage = computed(() => session.prefs.performersPageSize || 120);
 const page = computed(() => Math.max(1, parseInt(route.query.page, 10) || 1));
@@ -140,7 +143,10 @@ const num = (e) => (e.target.value === "" ? null : Number(e.target.value));
 
 // A favourite (3.6.0): any of their names is one of yours (their page favourites all of them).
 const fav = (p) => isFavorite(p.link) || isFavorite(p.name);
-const SHOW_TEST = { all: () => true, linked: (p) => p.linked, unlinked: (p) => !p.linked, favorites: fav };
+const matched = (p) => p.matched ?? p.linked;
+const SITE_NAMES = { tpdb: "ThePornDB", stashdb: "StashDB", fansdb: "FansDB" };   // i18n-ignore: site names
+const sitesOf = (p) => (p.sites || []).map((b) => SITE_NAMES[b] || b).join(" · ");
+const SHOW_TEST = { all: () => true, matched, unmatched: (p) => !matched(p), favorites: fav };
 const list = computed(() => {
   const s = q.value.trim().toLowerCase();
   const rows = (all.value || []).filter((p) => SHOW_TEST[show.value](p)
@@ -152,21 +158,21 @@ const list = computed(() => {
     name: (a, b) => sign * collator.compare(a.name, b.name),
     favorites: (a, b) => sign * (fav(a) - fav(b)) || mostVideos(a, b),
   }[sort.value];
-  // ThePornDB matches first, always -- except when sorting by favourites, which come first (or last) on their own.
+  // Matched first, always -- except when sorting by favourites, which come first (or last) on their own.
   if (sort.value === "favorites") return rows.sort(by);
-  return rows.sort((a, b) => (b.linked - a.linked) || by(a, b));
+  return rows.sort((a, b) => (matched(b) - matched(a)) || by(a, b));
 });
 const counts = computed(() => ({
-  linked: (all.value || []).filter((p) => p.linked).length,
-  unlinked: (all.value || []).filter((p) => !p.linked).length,
+  matched: (all.value || []).filter(matched).length,
+  unmatched: (all.value || []).filter((p) => !matched(p)).length,
   favorites: (all.value || []).filter(fav).length,
 }));
 const totalPages = computed(() => Math.max(1, Math.ceil(list.value.length / perPage.value)));
 const pageNow = computed(() => Math.min(page.value, totalPages.value));   // fewer pages now (a filter, a reload): the last one
 const start = computed(() => (pageNow.value - 1) * perPage.value);
 const onPage = computed(() => list.value.slice(start.value, start.value + perPage.value));
-// Where the "not on ThePornDB" part starts, for a divider line.
-const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "favorites" ? list.value.findIndex((p) => !p.linked) : -1));
+// Where the "not matched" part starts, for a divider line.
+const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "favorites" ? list.value.findIndex((p) => !matched(p)) : -1));
 </script>
 
 <template>
@@ -231,15 +237,15 @@ const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "fa
     <template v-else>
       <div class="count-row">
         <p class="muted small">{{ $tn("{n} performer", "{n} performers", list.length) }}
-          <template v-if="show === 'all' && sort !== 'favorites'"> {{ $t("· matched to ThePornDB first") }}</template>
+          <template v-if="show === 'all' && sort !== 'favorites'"> {{ $t("· matched first") }}</template>
           <template v-if="totalPages > 1"> · {{ $t("{from}–{to} shown", { from: formatNumber(start + 1), to: formatNumber(start + onPage.length) }) }}</template></p>
         <PageNav :page="pageNow" :total-pages="totalPages" @go="goPage" />
       </div>
       <p v-if="!list.length" class="muted">{{ $t("Nobody matches.") }}</p>
       <div class="grid">
         <template v-for="(p, n) in onPage" :key="p.name + p.linked">
-          <div v-if="start + n === firstUnlinked && start + n > 0" class="divider"><span>{{ $t("Not on ThePornDB") }}</span></div>
-          <RouterLink :to="{ name: 'performer', params: { name: p.link } }" class="card-p" :title="p.name">
+          <div v-if="start + n === firstUnlinked && start + n > 0" class="divider"><span>{{ $t("Not matched") }}</span></div>
+          <RouterLink :to="{ name: 'performer', params: { name: p.link } }" class="card-p" :title="sitesOf(p) ? `${p.name} — ${sitesOf(p)}` : p.name">
             <span class="pic">
               <img v-if="p.photo" :src="p.photo" alt="" loading="lazy" decoding="async" @error="p.photo = null">
               <PerformerPlaceholder v-else :gender="p.gender" />

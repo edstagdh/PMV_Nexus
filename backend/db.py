@@ -238,6 +238,19 @@ CREATE TABLE IF NOT EXISTS performer_stashbox (
     linked_by  TEXT,
     PRIMARY KEY (name_key, box)
 );
+-- 3.17.0 FansDB / StashDB matched by name like ThePornDB (library_mixins/site_matching.py): a name
+-- not linked to that site yet -- review (candidates to pick from), none (not found), skipped (left
+-- alone by you, or unlinked by you); blocked = profile ids it must not be linked to again.
+-- Linked names are in performer_stashbox; ThePornDB's own state stays in performer_names.
+CREATE TABLE IF NOT EXISTS performer_site_status (
+    name_key   TEXT NOT NULL,
+    box        TEXT NOT NULL,          -- fansdb | stashdb
+    status     TEXT NOT NULL,          -- review | none | skipped
+    candidates TEXT NOT NULL DEFAULT '[]',
+    blocked    TEXT NOT NULL DEFAULT '[]',
+    checked_at REAL NOT NULL,
+    PRIMARY KEY (name_key, box)
+);
 -- 3.12.0 faces (library_mixins/faces.py): a performer recognised in a video by their face.
 -- Your decisions live here (the faces themselves are in data/derived.db and can be made again).
 -- performer_id: a ThePornDB profile id, or the local id of a name without one.
@@ -804,6 +817,13 @@ class LibraryDB:
             "SELECT item_id FROM playlist_items WHERE playlist_id = ? ORDER BY position, added_at", (playlist_id,)).fetchall()
         return [r["item_id"] for r in rows]
 
+    def playlist_all_items(self) -> dict[str, list[str]]:
+        """playlist id -> all its item ids in order (3.17.0: covers from any of them, total length)."""
+        out: dict[str, list[str]] = {}
+        for r in self._conn.execute("SELECT playlist_id, item_id FROM playlist_items ORDER BY playlist_id, position, added_at"):
+            out.setdefault(r["playlist_id"], []).append(r["item_id"])
+        return out
+
     def playlist_first_items(self) -> dict[str, list[str]]:
         """playlist id -> its first few item ids (cover thumbnails)."""
         out: dict[str, list[str]] = {}
@@ -906,6 +926,37 @@ class LibraryDB:
                            (local_id, name_key, name, json.dumps(details)))
         self._conn.commit()
         self._note_change([f"performer:{local_id}", "performers"])
+
+    # 3.17.0 FansDB / StashDB name matching (library_mixins/site_matching.py)
+    def site_status_rows(self) -> list[dict]:
+        out = []
+        for r in self._conn.execute("SELECT * FROM performer_site_status"):
+            r = dict(r)
+            for k in ("candidates", "blocked"):
+                try:
+                    r[k] = json.loads(r[k] or "[]")
+                except ValueError:
+                    r[k] = []
+            out.append(r)
+        return out
+
+    def set_site_status(self, name_key: str, box: str, status: str, candidates: list, blocked: list) -> None:
+        self._conn.execute("INSERT OR REPLACE INTO performer_site_status (name_key, box, status, candidates, blocked, checked_at) "
+                           "VALUES (?, ?, ?, ?, ?, ?)",
+                           (name_key, box, status, json.dumps(candidates), json.dumps(blocked), time.time()))
+        self._conn.commit()
+        self._note_change(["performers"])
+
+    def delete_site_status(self, name_key: str, box: str, keep_blocked: bool = True) -> None:
+        """Linked now: the row goes (its blocked list stays when there is one)."""
+        row = self._conn.execute("SELECT blocked FROM performer_site_status WHERE name_key = ? AND box = ?", (name_key, box)).fetchone()
+        if row and keep_blocked and json.loads(row["blocked"] or "[]"):
+            self._conn.execute("UPDATE performer_site_status SET status = 'linked', candidates = '[]' WHERE name_key = ? AND box = ?",
+                               (name_key, box))
+        else:
+            self._conn.execute("DELETE FROM performer_site_status WHERE name_key = ? AND box = ?", (name_key, box))
+        self._conn.commit()
+        self._note_change(["performers"])
 
     # 3.9.0 FansDB / StashDB links
     def performer_stashbox_rows(self) -> list[dict]:

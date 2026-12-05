@@ -24,7 +24,9 @@
      the ones after it, and its files are always removed.
   Leftovers from a crash or restart (the .incoming folder) are deleted when
   the app starts. The Upload page follows along with local_upload_status().
-Such videos have site "local": never synced with or repaired from PMVHaven.
+Such videos have site "local": never synced with or repaired from PMVHaven -- unless the
+upload came with a PMVHaven link (3.17.0, upload_link.py): then it's that site video, with
+the site's id and details (and the uploader's where they chose theirs).
 """
 from __future__ import annotations
 
@@ -45,6 +47,7 @@ from .. import media_tools, stats_store, upload_safety
 from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
 from ._helpers import safe_name, video_base_name
+from .upload_link import MODES, LinkError, clean_mine, merge_details
 
 VIDEO_EXTENSIONS = set(upload_safety.VIDEO_EXTENSIONS)
 UPLOAD_TTL_SECONDS = 6 * 3600
@@ -66,6 +69,18 @@ def _clean_list(values) -> list[str]:
         if v and v.casefold() not in {x.casefold() for x in out}:
             out.append(v)
     return out[:200]
+
+
+def _file_time(ms) -> Optional[str]:
+    """The file's own date from the browser (milliseconds), when it's believable (3.17.0: a
+    linked upload's "downloaded" date is when you got the file, not when you uploaded it)."""
+    try:
+        seconds = float(ms) / 1000
+    except (TypeError, ValueError):
+        return None
+    if not 946684800 <= seconds <= time.time() + 86400:      # 2000-01-01 .. tomorrow
+        return None
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat()
 
 
 class LocalUploadMixin:
@@ -118,7 +133,25 @@ class LocalUploadMixin:
 
     # ------------------------------------------------------------ step 1
     def start_local_upload(self, details: dict, username: str, user_id: Optional[str] = None) -> dict:
+        """`details["linked"]` (3.17.0): lookup_upload_link()'s answer for an upload with a
+        PMVHaven link (set by the route, never by the page) -- see upload_link.py."""
         cfg = self.settings.upload
+        mode = details.get("mode") or "manual"
+        if mode not in MODES:
+            raise UploadError(L("Unknown upload mode"))
+        linked = details.get("linked") if mode != "manual" else None
+        if mode != "manual" and not linked:
+            raise UploadError(L("Paste the video's PMVHaven link"))
+        merged = None
+        if linked:
+            why = self.link_taken(linked["video_id"], user_id)
+            if why:
+                raise UploadError(why, 409)
+            try:
+                merged = merge_details(mode, clean_mine(details), linked["details"], details.get("resolutions"))
+            except LinkError as exc:
+                raise UploadError(str(exc), exc.status) from None
+            details = {**details, **{k: merged["fields"][k] for k in ("title", "creator", "upload_date", "description")}}
         title = (details.get("title") or "").strip()[:300]
         if not title:
             raise UploadError(L('Give the video a title'))
@@ -164,6 +197,15 @@ class LocalUploadMixin:
             "music": _clean_list(details.get("music")), "flags": _clean_list(details.get("flags")),
             "receiving": False, "state": "waiting_file", "files": [],
         }
+        if merged:
+            f = merged["fields"]
+            self._uploads[upload_id].update(
+                link_vid=linked["video_id"], link_url=linked["url"], link_site=linked["site"], link_raw=linked.get("raw") or {},
+                link_timeline=linked.get("timeline_thumbnails") or [], link_rating=linked["details"].get("rating"),
+                tags=f["tags"], performers=f["performers"], music=f["music"], flags=f["flags"], creators=f["creators"],
+                edits=merged["edits"], site_values=merged["site_values"], modified=_file_time(details.get("modified")))
+            logger.info("Upload of '{}' by {} started with the {} link of [{}] ({}; kept as theirs: {})", title, username,
+                        linked["site"], linked["video_id"], mode, ", ".join(sorted(merged["edits"])) or "nothing")
         return {"upload_id": upload_id}
 
     # ------------------------------------------------------------ step 2
@@ -174,8 +216,10 @@ class LocalUploadMixin:
             raise UploadError(L('This file is already being uploaded'), 409)
         up["receiving"] = True
         up["state"] = "receiving"
-        item_id = secrets.token_hex(12)  # 24 hex characters, like the site's ids
-        staged = self._incoming_dir() / f"{item_id}{up['ext']}.part"
+        item_id = up.get("link_vid") or secrets.token_hex(12)  # 24 hex characters, like the site's ids
+        # its own name in .incoming (3.17.0: a linked upload's id isn't random)
+        up["tmp_name"] = item_id if not up.get("link_vid") else f"{item_id}-{secrets.token_hex(4)}"
+        staged = self._incoming_dir() / f"{up['tmp_name']}{up['ext']}.part"
         up["files"].append(str(staged))
         written = 0
         try:
@@ -334,7 +378,7 @@ class LocalUploadMixin:
             # Always re-written, also when it's already a fine MP4: only the
             # first video and audio track are kept (nothing else rides along).
             up.update(state="remuxing", message="Re-packing it into a clean MP4 (the picture isn't touched)…")
-            remuxed = staged.with_name(f"{up['item_id']}.remux.mp4")
+            remuxed = staged.with_name(f"{up.get('tmp_name') or up['item_id']}.remux.mp4")
             up["files"].append(str(remuxed))
             limit = 600 + up["size"] // (2 * 1024 * 1024)  # 10 min + 1 s per 2 MB
             async with resources.use({"disk"}, L("Upload: re-packing {title}", title=up["title"]), VIDEO):   # 3.12.0
@@ -449,20 +493,32 @@ class LocalUploadMixin:
         final = folder / f"{up['base_name']}.mp4"
         if final.exists():  # never overwrite anything
             final = folder / f"{up['base_name']}-{secrets.token_hex(3)}.mp4"
-        shutil.move(str(path), str(final))
-        self._remove_upload_files(up)
-        item = LibraryItem(
-            id=item_id, url=f"local:{item_id}", site="local", status="done",
-            title=up["title"], creator=up["creator"], description=up["description"],
-            tags=up["tags"], performers=up["performers"], music=up["music"], upload_date=up["upload_date"],
-            video_path=str(final), download_datetime=datetime.now(timezone.utc).isoformat(),
-            progress_percent=100, progress_label="Uploaded", added_by=up.get("user_id"),
-        )
-        if up["flags"]:
-            item.user_edits = {"flags": up["flags"]}
-        async with self._lock:
-            self._items[item.id] = item
-            self.db.save_item(item)
+        if up.get("link_vid"):
+            item = self._linked_item(up, final)
+            async with self._lock:
+                # 3.17.0: checked again -- it may have been added since the upload started
+                existing = self._items.get(item_id)
+                if existing is not None and existing.status != "failed":
+                    raise UploadError(L("This video was added to the library while your file was being checked, so your file wasn't added (it was deleted)"), 409)
+                shutil.move(str(path), str(final))    # the same drive as .incoming: a rename
+                self._items[item.id] = item
+                self.db.save_item(item)
+            self._remove_upload_files(up)
+        else:
+            shutil.move(str(path), str(final))
+            self._remove_upload_files(up)
+            item = LibraryItem(
+                id=item_id, url=f"local:{item_id}", site="local", status="done",
+                title=up["title"], creator=up["creator"], description=up["description"],
+                tags=up["tags"], performers=up["performers"], music=up["music"], upload_date=up["upload_date"],
+                video_path=str(final), download_datetime=datetime.now(timezone.utc).isoformat(),
+                progress_percent=100, progress_label="Uploaded", added_by=up.get("user_id"),
+            )
+            if up["flags"]:
+                item.user_edits = {"flags": up["flags"]}
+            async with self._lock:
+                self._items[item.id] = item
+                self.db.save_item(item)
         logger.info("Uploaded '{}' [{}] by {} -> {} ({}{}{})", item.title, item.id, up["user"], final, how,
                     f", scanned by {up['scan']}" if up.get("scan") else "",
                     f", VirusTotal: {up['hash_check']}" if up.get("hash_check") else "")
@@ -491,12 +547,17 @@ class LocalUploadMixin:
                 thumb_ok = await asyncio.to_thread(media_tools.generate_thumbnail, video, str(thumb))
                 preview_ok = await asyncio.to_thread(media_tools.generate_preview_clip, video, str(preview))
             meta_path = cache_dir / f"{base_name}.json"
-            meta = {
-                "source": "local upload", "title": item.title, "creator": {"name": item.creator},
-                "upload_date": item.upload_date, "description": item.description,
-                "tags": item.tags, "models": item.performers, "music": item.music,
-                "content_flags": up["flags"], "video_details": tech,
-            }
+            if up.get("link_vid"):
+                # the site's own details, like a download's (what the uploader chose instead is
+                # kept on the video: user_edits)
+                meta = {**(up.get("link_raw") or {}), "video_details": tech}
+            else:
+                meta = {
+                    "source": "local upload", "title": item.title, "creator": {"name": item.creator},
+                    "upload_date": item.upload_date, "description": item.description,
+                    "tags": item.tags, "models": item.performers, "music": item.music,
+                    "content_flags": up["flags"], "video_details": tech,
+                }
             meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
             async with self._lock:
                 if item.id not in self._items:
@@ -551,6 +612,22 @@ class LocalUploadMixin:
                 item.touch()
                 self.db.save_item(item)
         return fixed
+
+    def _linked_item(self, up: dict, final: Path) -> LibraryItem:
+        """3.17.0: the uploaded file as the site's video (upload_link.py)."""
+        when = up.get("modified") or datetime.now(timezone.utc).isoformat()
+        item = LibraryItem(
+            id=up["item_id"], url=up["link_url"], site=up["link_site"], status="done",
+            title=up["title"], creator=up["creator"], creators=list(up.get("creators") or []),
+            description=up["description"], upload_date=up["upload_date"],
+            tags=up["tags"], performers=up["performers"], music=up["music"], ratings=up.get("link_rating"),
+            timeline_thumbnails=list(up.get("link_timeline") or []), site_status="available",
+            video_path=str(final), download_datetime=when,
+            progress_percent=100, progress_label="Uploaded", added_by=up.get("user_id"),
+        )
+        item.user_edits = {k: list(v) for k, v in (up.get("edits") or {}).items()}
+        item.site_values = {k: list(v) for k, v in (up.get("site_values") or {}).items()}
+        return item
 
     def cancel_local_upload(self, upload_id: str, user=None) -> None:
         self._owned(upload_id, user)

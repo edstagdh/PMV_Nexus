@@ -71,11 +71,17 @@ function saveTray() {
     method: "POST", body: { open_browser: !!v.open_browser, ...(v.browser_editable ? { browser: v.browser || "" } : {}) },
   }));
 }
+const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB" };   // i18n-ignore: site names
+function moveSite(i, d) {
+  const order = [...perf.value.site_order];
+  [order[i], order[i + d]] = [order[i + d], order[i]];
+  perf.value = { ...perf.value, site_order: order };
+}
 function savePerformers() {
   const v = perf.value;
   return run("performers", () => api("/api/settings/performers", {
     method: "POST", body: { merge_aliases: !!v.merge_aliases, refresh_days: int(v.refresh_days, 7, 365),
-      tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5) },
+      tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5), site_order: v.site_order },
   }));
 }
 const LOG_LEVELS = [
@@ -591,8 +597,17 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
 
     <!-- ================= Performers ================= -->
     <section v-else-if="tab === 'performers'" class="card panel">
-      <p class="help-text"><Tx msg="Performer profiles come from ThePornDB (API key in the {link1} tab). Matching status and names waiting for a pick: {link2}."><template #link1><RouterLink :to="{ query: { tab: 'credentials' } }">{{ $t("Credentials") }}</RouterLink></template><template #link2><RouterLink :to="{ name: 'portal', params: { tab: 'maintenance' } }">{{ $t("Management → Maintenance → Performers") }}</RouterLink></template></Tx></p>
-      <p v-if="!perf.tpdb_configured" class="error-text">{{ $t("No ThePornDB API key saved yet.") }}</p>
+      <p class="help-text"><Tx msg="Performer profiles come from ThePornDB, FansDB and StashDB — each one you have an API key for (the {link1} tab), all matched the same way. Matching status and names waiting for a pick: {link2}."><template #link1><RouterLink :to="{ query: { tab: 'credentials' } }">{{ $t("Credentials") }}</RouterLink></template><template #link2><RouterLink :to="{ name: 'portal', params: { tab: 'maintenance' } }">{{ $t("Management → Maintenance → Performers") }}</RouterLink></template></Tx></p>
+      <div class="form-row">
+        <span class="label">{{ $t("Order of the sites") }}<small>{{ $t("When the sites disagree on a detail and there's no majority, the first one wins; their photos are shown in this order (up to 10 together).") }}</small></span>
+        <ol class="site-order">
+          <li v-for="(s, i) in perf.site_order || []" :key="s">
+            <span class="num muted">{{ i + 1 }}.</span><strong>{{ SITE_NAMES[s] || s }}</strong>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" :title="$t('Move up')" :disabled="i === 0" @click="moveSite(i, -1)">↑</button>
+            <button type="button" class="btn btn-ghost btn-icon btn-sm" :title="$t('Move down')" :disabled="i === perf.site_order.length - 1" @click="moveSite(i, 1)">↓</button>
+          </li>
+        </ol>
+      </div>
       <div class="form-row">
         <span class="label">{{ $t("Aliases") }}<small>{{ $t("e.g. “Luna P” and “Luna Prism”, when ThePornDB says they're the same person.") }}</small></span>
         <label class="switch"><input v-model="perf.merge_aliases" type="checkbox">{{ $t("Show a performer's aliases as their main name everywhere (filters, chips, suggestions, related videos). A wrong merge can be split on the profile page.") }}</label>
@@ -608,7 +623,7 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
         <div class="inline-input"><input id="pf-days" v-model.number="perf.refresh_days" class="input input-num" style="max-width: 7rem" type="number" min="7" max="365"><span class="muted">{{ $t("days") }}</span></div>
       </div>
       <div class="form-row">
-        <label class="label" for="pf-timeout">{{ $t("Wait for ThePornDB") }}<small>{{ $t("How long to wait for an answer before trying again. Its search can take a while when it's busy.") }}</small></label>
+        <label class="label" for="pf-timeout">{{ $t("Wait for the sites") }}<small>{{ $t("How long to wait for ThePornDB's, FansDB's or StashDB's answer before trying again. A search can take a while when a site is busy.") }}</small></label>
         <div class="inline-input"><input id="pf-timeout" v-model.number="perf.tpdb_timeout" class="input input-num" style="max-width: 7rem" type="number" min="10" max="600"><span class="muted">{{ $t("seconds") }}</span></div>
       </div>
       <div class="form-row">
@@ -799,4 +814,8 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
 section.feature { margin-bottom: 1rem; }
 .panel > .feature { padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); }
 .feature .help-text { margin: 0; }
+.site-order { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.site-order li { display: flex; align-items: center; gap: 0.5rem; }
+.site-order strong { min-width: 7rem; }
+.site-order .num { width: 1.25rem; }
 </style>

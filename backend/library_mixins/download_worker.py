@@ -411,7 +411,7 @@ class DownloadWorkerMixin:
             # both happen to produce 64-bit/16-hex-char hashes, but if
             # duplicate detection seems to miss a match between an original
             # download and a re-encoded copy of the same video, that's the
-            # likely reason; running Repair/Update on the affected item(s)
+            # likely reason; running Repair / update on the affected item(s)
             # replaces PMVHaven's value with our own locally-computed one
             # for a consistent comparison.
             # 3.12.0: reading the whole file (and the perceptual hash) takes its turn with other heavy work

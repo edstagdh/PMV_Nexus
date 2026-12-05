@@ -132,10 +132,27 @@ export function playPlaylist(playlist, { startId = null, shuffle = false } = {})
   player.queue = {
     playlistId: playlist.id, name: playlist.name, items: Object.fromEntries(items.map((i) => [i.id, i])),
     ids, order, index: order.indexOf(first), shuffle, repeat: player.queue?.repeat ?? false, autoplay: player.queue?.autoplay ?? true,
+    canRemove: !!playlist.can_edit && playlist.kind === "manual",   // 3.17.0: × in the queue
   };
   player.queueEnded = false;
   player.autoplay = true;
   navigate({ name: "video", params: { id: first } }); // "Play" always opens the video page
+}
+
+/** 3.17.0: a video taken out of the playlist (already removed on the server) leaves the queue
+ *  too; the one playing keeps playing. */
+export function dropFromQueue(id) {
+  const q = player.queue;
+  if (!q || !q.items[id]) return;
+  const at = q.order.indexOf(id);
+  if (at === q.index) {             // playing: it stays until the next one, just not listed
+    q.ids = q.ids.filter((i) => i !== id);
+    return;
+  }
+  q.order = q.order.filter((i) => i !== id);
+  q.ids = q.ids.filter((i) => i !== id);
+  delete q.items[id];
+  if (at >= 0 && at < q.index) q.index -= 1;
 }
 
 export function clearQueue() {
@@ -299,7 +316,8 @@ export async function restorePlayer(currentPath) {
       const keep = (ids) => (ids || []).filter((id) => items[id]);
       const order = keep(saved.queue.order);
       if (order.includes(item.id) && (!player.item || player.item.id === item.id)) {
-        player.queue = { ...saved.queue, name: pl.name, items, ids: keep(saved.queue.ids), order, index: order.indexOf(item.id) };
+        player.queue = { ...saved.queue, name: pl.name, items, ids: keep(saved.queue.ids), order, index: order.indexOf(item.id),
+                         canRemove: !!pl.can_edit && pl.kind === "manual" };
       }
     } catch { /* playlist gone or private now: play the video alone */ }
   }

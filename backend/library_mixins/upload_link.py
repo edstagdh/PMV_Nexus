@@ -1,0 +1,216 @@
+"""Upload page with a PMVHaven link (3.17.0): bring in a video you downloaded before
+this app existed, as the site's video.
+
+Three ways to upload (the "mode" of POST /api/library/local):
+  - "manual": the details typed on the page (as before: a "local" video, never synced);
+  - "link": a PMVHaven link -- the details are the site's, nothing typed is used;
+  - "link_details": a link plus the details typed on the page. Lists (performers, tags,
+    music, content flags) are added together. A single value (title, creator, upload date,
+    description) typed differently than the site's is a conflict: the page shows them and
+    the uploader picks, per field, theirs or the site's (`resolutions`); the upload doesn't
+    start while one is undecided (HTTP 409).
+The video then becomes the site's video: the site's id, link and details, named like a
+download ("<creator> - <date> - <title> [id].mp4"), synced and repaired like one. What the
+uploader chose over the site's is kept as a hand edit (LibraryItem.user_edits, also
+description / upload date: models.SCALAR_EDIT_FIELDS), so a sync or repair doesn't undo it.
+
+Only links of the built-in sites (config.yaml `sites:`) work. A video the library already
+has (anything but a failed download) can't be uploaded again; the site is asked once per
+link and the answer kept 10 minutes (looking it up, then uploading, asks once).
+"""
+from __future__ import annotations
+
+import re
+import time
+from types import SimpleNamespace
+from typing import Optional
+from urllib.parse import urlparse
+
+from loguru import logger
+
+from ..i18n import L
+from .. import sources
+from ._helpers import extract_tags_performers_music_from_meta_dict
+
+MODES = ("manual", "link", "link_details")
+SCALARS = ("title", "creator", "upload_date", "description")
+LISTS = ("performers", "tags", "music", "flags")
+KEPT_SCALARS = ("description", "upload_date")    # protected as hand edits (models.SCALAR_EDIT_FIELDS)
+LIMITS = {"title": 300, "creator": 200, "description": 10000}
+CACHE_SECONDS = 600
+CACHE_MAX = 50
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+class LinkError(ValueError):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def _norm(value) -> str:
+    """Compared without differences in spaces and line breaks."""
+    return " ".join(str(value or "").split())
+
+
+def _union(first: list[str], more: list[str]) -> list[str]:
+    out: list[str] = []
+    seen: set = set()
+    for v in [*(first or []), *(more or [])]:
+        v = str(v).strip()[:200]
+        if v and v.casefold() not in seen:
+            seen.add(v.casefold())
+            out.append(v)
+    return out[:300]
+
+
+def clean_mine(details: dict) -> dict:
+    """The details typed on the page, cleaned like a manual upload's (nothing filled in)."""
+    out = {}
+    for f in SCALARS:
+        value = (details.get(f) or "")
+        value = value.strip() if isinstance(value, str) else ""
+        out[f] = value[:LIMITS[f]] if f in LIMITS else (value or None)
+    if out["upload_date"] and not DATE.match(out["upload_date"]):
+        raise LinkError(L('Upload date must look like 2024-05-31'))
+    for f in LISTS:
+        out[f] = _union([], details.get(f) or [])
+    return out
+
+
+def site_details(meta, raw: Optional[dict]) -> dict:
+    """What the site has, in the Upload form's fields (+ creators and rating, kept as they are)."""
+    tags, performers, music = extract_tags_performers_music_from_meta_dict(raw or meta.to_dict())
+    flags = [f.get("label") for f in (getattr(meta, "content_flags", None) or []) if isinstance(f, dict) and f.get("label")]
+    date = meta.upload_date if meta.upload_date and DATE.match(str(meta.upload_date)) else None
+    return {"title": (meta.title or "").strip()[:300], "creator": (meta.creator_name or "").strip()[:200],
+            "upload_date": date, "description": (meta.description or "").strip()[:10000],
+            "tags": _union([], tags), "performers": _union([], performers), "music": _union([], music),
+            "flags": _union([], flags), "creators": list(meta.creators or []), "rating": meta.rating_percent}
+
+
+def find_conflicts(mine: dict, site: dict) -> list[dict]:
+    """Single values typed differently than the site's: [{"field", "mine", "site"}]."""
+    out = []
+    for f in SCALARS:
+        m, s = mine.get(f), site.get(f)
+        if _norm(m) and _norm(s) and _norm(m) != _norm(s):
+            out.append({"field": f, "mine": m, "site": s})
+    return out
+
+
+def merge_details(mode: str, mine: dict, site: dict, resolutions: Optional[dict]) -> dict:
+    """The video's details from the site's and the typed ones (see the module doc):
+    {"fields": {...}, "edits": user_edits, "site_values": the site's values of those}.
+    LinkError(409) while a conflict is undecided."""
+    if mode == "link":
+        mine = {f: (None if f == "upload_date" else "") for f in SCALARS} | {f: [] for f in LISTS}
+    resolutions = resolutions or {}
+    open_ = [c["field"] for c in find_conflicts(mine, site) if resolutions.get(c["field"]) not in ("mine", "site")]
+    if open_:
+        raise LinkError(L("Choose between your details and PMVHaven's first: {fields}", fields=", ".join(open_)), 409)
+    fields, edits, site_values = {}, {}, {}
+    for f in SCALARS:
+        m, s = mine.get(f), site.get(f)
+        if _norm(m) and _norm(s) and _norm(m) != _norm(s):
+            use_mine = resolutions.get(f) == "mine"
+        else:
+            use_mine = bool(_norm(m)) and not _norm(s)      # only the typed one has a value
+        fields[f] = m if use_mine else s
+        if use_mine and f in KEPT_SCALARS:
+            edits[f] = [m]
+            site_values[f] = [s] if s else []
+    for f in LISTS:
+        fields[f] = _union(site.get(f) or [], mine.get(f) or [])
+        if [v.casefold() for v in fields[f]] != [v.casefold() for v in site.get(f) or []]:
+            edits[f] = list(fields[f])
+            if f != "flags":                                  # the site's flags stay in its metadata file
+                site_values[f] = list(site.get(f) or [])
+    if not _norm(fields["title"]):
+        raise LinkError(L("PMVHaven has no title for this video -- add one with your details"))
+    fields["creator"] = fields["creator"] or "Unknown"
+    fields["creators"] = list(site.get("creators") or [])
+    return {"fields": fields, "edits": edits, "site_values": site_values}
+
+
+def parse_link(link: str):
+    """(source, video id, page link) of a built-in site's video link. LinkError otherwise."""
+    from ..sources.pmv_platform import PMVPlatformSource
+    text = (link or "").strip()
+    if not text or len(text) > 500 or any(c.isspace() for c in text):
+        raise LinkError(L("Paste the video's PMVHaven link"))
+    if "://" not in text:
+        text = "https://" + text
+    parsed = urlparse(text)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise LinkError(L("That isn't a PMVHaven video link"))
+    candidates = [text]
+    host = parsed.netloc.lower()
+    if host.startswith(("www.", "m.")):
+        candidates.append(parsed._replace(netloc=host.split(".", 1)[1]).geturl())
+    for url in candidates:
+        try:
+            source = sources.for_url(url)
+        except ValueError:
+            continue
+        if not isinstance(source, PMVPlatformSource):
+            break
+        try:
+            vid = source.item_id(url).lower()
+        except ValueError:
+            raise LinkError(L("There's no video id in that link -- copy it from the video's page")) from None
+        return source, vid, f"{source._site.base_url.rstrip('/')}/video/{vid}"
+    raise LinkError(L("That isn't a PMVHaven video link"))
+
+
+class UploadLinkMixin:
+    _link_cache: dict = {}
+
+    def link_taken(self, vid: str, user_id: Optional[str] = None) -> Optional[str]:
+        """Why this video can't be uploaded now, or None. A failed download of it can be replaced."""
+        item = self._items.get(vid)
+        if item is not None and item.status != "failed":
+            if item.status == "merged":
+                return L("This video was merged into another video of the library")
+            if item.status == "done":
+                return L("This video is already in the library: “{title}”", title=item.title or vid)
+            return L("This video is already on its way into the library (queued to download) -- remove it there first to upload your file instead")
+        for upload_id, up in list(self._uploads.items()):
+            if up.get("link_vid") != vid or up.get("state") in ("done", "failed"):
+                continue
+            if up.get("state") == "waiting_file" and up.get("user_id") == user_id:
+                self._drop_upload(upload_id)                 # your own upload of it that never sent its file
+                continue
+            return L("This video is being uploaded already")
+        return None
+
+    async def lookup_upload_link(self, link: str, user_id: Optional[str] = None) -> dict:
+        """The site's details for the Upload page: {"video_id", "url", "site", "site_label", "details"}.
+        LinkError when it's no such link, the library has the video, or the site doesn't answer."""
+        source, vid, page = parse_link(link)
+        why = self.link_taken(vid, user_id)
+        if why:
+            raise LinkError(why, 409)
+        now = time.time()
+        hit = self._link_cache.get(vid)
+        if hit and now - hit[0] < CACHE_SECONDS and hit[1]["site"] == source.key:
+            return hit[1]
+        try:
+            meta, raw = await source.details(SimpleNamespace(id=vid, url=page), need_file=False)
+        except RuntimeError as exc:
+            raise LinkError(str(exc) or L("PMVHaven couldn't be reached -- try again later"), 502) from None
+        found = {"video_id": vid, "url": meta.page_url or page, "site": source.key, "site_label": source.label,
+                 "details": site_details(meta, raw), "raw": raw or meta.to_dict(),
+                 "timeline_thumbnails": list(meta.timeline_thumbnails or [])}
+        for key in [k for k, v in self._link_cache.items() if now - v[0] >= CACHE_SECONDS]:
+            self._link_cache.pop(key, None)
+        while len(self._link_cache) >= CACHE_MAX:
+            self._link_cache.pop(next(iter(self._link_cache)))
+        self._link_cache[vid] = (now, found)
+        logger.info("Upload with a link: looked up [{}] on {} ('{}')", vid, source.label, found["details"]["title"])
+        return found
+
+    @staticmethod
+    def public_lookup(found: dict) -> dict:
+        """What the page gets (not the site's whole JSON)."""
+        return {k: found[k] for k in ("video_id", "url", "site", "site_label", "details")}

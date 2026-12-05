@@ -10,6 +10,10 @@
 
 Every write notes a change "playlist:<id>" in LibraryDB, so open pages get a
 live update through /api/events like any other library change.
+
+3.17.0: a user's playlists have different names (any kind or visibility, case and spaces
+ignored) -- PlaylistError(409, existing=...) names the one that has it; the list gives each
+playlist its total length and a cover of 4 random videos of it.
 """
 from __future__ import annotations
 from ..i18n import L
@@ -17,6 +21,7 @@ from ..i18n import L
 import asyncio
 import json
 import os
+import random
 import time
 import uuid
 from typing import Optional
@@ -34,11 +39,18 @@ MAX_DESCRIPTION = 2000
 
 
 class PlaylistError(ValueError):
-    """User-facing problem (shown as a 400/403/404 by the router)."""
+    """User-facing problem (shown as a 400/403/404 by the router). `existing` (3.17.0): the
+    playlist that already has the name -- {"id", "name", "kind"} -- for the page to offer it."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, existing: Optional[dict] = None):
         super().__init__(message)
         self.status = status
+        self.existing = existing
+
+
+def name_key(name: str) -> str:
+    """Playlist names compare without case and repeated spaces."""
+    return " ".join((name or "").split()).casefold()
 
 
 def clean_smart_query(raw: Optional[dict]) -> dict:
@@ -112,8 +124,12 @@ class PlaylistsMixin:
             return self.query_all_item_ids(json.loads(row["smart_query"] or "{}"), row["owner_id"])
         return [i for i in self.db.playlist_item_ids(row["id"]) if self._done(i)]
 
+    def _total_seconds(self, ids: list[str]) -> int:
+        from ._helpers import parse_duration_seconds
+        return sum(parse_duration_seconds(self._items[i].tech_duration) or 0 for i in ids if i in self._items)
+
     def _playlist_public(self, row: dict, user, owners: dict[str, str], covers: Optional[list[str]] = None,
-                         count: Optional[int] = None) -> dict:
+                         count: Optional[int] = None, seconds: Optional[int] = None) -> dict:
         return {
             "id": row["id"], "name": row["name"], "description": row["description"],
             "visibility": row["visibility"], "kind": row["kind"],
@@ -122,6 +138,7 @@ class PlaylistsMixin:
             "mine": row["owner_id"] == user.id, "can_edit": self._can_edit(row, user),
             "created_at": row["created_at"], "updated_at": row["updated_at"],
             "item_count": count if count is not None else row.get("item_count", 0),
+            "total_seconds": seconds,   # 3.17.0: every video's length added up (None = not worked out)
             "cover_ids": covers or [],
             # 2.18.0: the cover chosen -- the page shows cover_ids as a collage unless this says otherwise
             "cover": self._cover_info(row),
@@ -215,17 +232,19 @@ class PlaylistsMixin:
     def list_playlists(self, user) -> list[dict]:
         self.favorites_playlist(user)
         owners = self._owner_names()
-        firsts = self.db.playlist_first_items()
+        members = self.db.playlist_all_items()
         out = []
         for row in self.db.list_playlists():
             if not self._can_see(row, user):
                 continue
             if row["kind"] == "smart":
                 ids = self._playlist_ids(row)
-                out.append(self._playlist_public(row, user, owners, ids[:4], len(ids)))
             else:
-                covers = [i for i in firsts.get(row["id"], []) if self._done(i)]
-                out.append(self._playlist_public(row, user, owners, covers))
+                ids = [i for i in members.get(row["id"], []) if self._done(i)]
+            # 3.17.0: 4 random videos of it for the collage (the page keeps the ones it shows
+            # until the playlist changes), its length
+            covers = random.sample(ids, min(4, len(ids)))
+            out.append(self._playlist_public(row, user, owners, covers, len(ids), self._total_seconds(ids)))
         # Your Favorites first, then the rest by name (as the database sorts them).
         out.sort(key=lambda p: 0 if p["system"] == FAVORITES and p["mine"] else 1)
         return out
@@ -234,9 +253,24 @@ class PlaylistsMixin:
         row = self._playlist_or_404(playlist_id)
         if not self._can_see(row, user):
             raise PlaylistError(L('Playlist not found'), 404)
-        ids = self._playlist_ids(row)
-        items = [self._items[i].model_dump() for i in ids if self._done(i)]
-        return {**self._playlist_public(row, user, self._owner_names(), ids[:4], len(items)), "items": items}
+        ids = [i for i in self._playlist_ids(row) if self._done(i)]
+        items = [self._items[i].model_dump() for i in ids]
+        return {**self._playlist_public(row, user, self._owner_names(), random.sample(ids, min(4, len(ids))), len(items),
+                                        self._total_seconds(ids)), "items": items}
+
+    def _name_taken(self, owner_id: str, name: str, but: Optional[str] = None) -> Optional[dict]:
+        """The owner's playlist (other than `but`) with this name, any kind or visibility."""
+        key = name_key(name)
+        for row in self.db.list_playlists():
+            if row["owner_id"] == owner_id and row["id"] != but and name_key(row["name"]) == key:
+                return row
+        return None
+
+    def _check_name(self, owner_id: str, name: str, but: Optional[str] = None) -> None:
+        row = self._name_taken(owner_id, name, but)
+        if row:
+            raise PlaylistError(L("You already have a playlist called “{name}”", name=row["name"]), 409,
+                                existing={"id": row["id"], "name": row["name"], "kind": row["kind"]})
 
     def playlists_for_item(self, item_id: str, user) -> list[str]:
         """Ids of the user's own manual playlists that contain item_id."""
@@ -277,6 +311,8 @@ class PlaylistsMixin:
         if kind not in ("manual", "smart"):
             raise PlaylistError(L('Unknown playlist type'))
         fields = self._clean_fields(name, description, visibility)
+        self.favorites_playlist(user)          # "Favorites" counts as a name too
+        self._check_name(user.id, fields["name"])
         query = clean_smart_query(smart_query) if kind == "smart" else None
         now = time.time()
         row = {
@@ -296,6 +332,8 @@ class PlaylistsMixin:
         if row.get("system_key") and name is not None and name.strip() != row["name"]:
             raise PlaylistError(L("“{name}” is built in and can't be renamed", name=row['name']))
         fields = self._clean_fields(name, description, visibility)
+        if "name" in fields:
+            self._check_name(row["owner_id"], fields["name"], but=row["id"])
         if row.get("system_key") == FAVORITES and fields.get("visibility", "private") != "private":
             raise PlaylistError(L('Favorites are always private'))
         if smart_query is not None:

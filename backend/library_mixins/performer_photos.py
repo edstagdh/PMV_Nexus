@@ -293,9 +293,7 @@ class PerformerPhotosMixin:
         if p["id"] in self._perf_picks:   # 3.15.0: chosen by you
             site = self._picked_sources(p["id"])
         else:
-            site = ["tpdb"] * len(self._photos_of(p)) + [
-                "fansdb" if Path(f).name.startswith("sb-fansdb-") else "stashdb" for f in self._perf_sb_photos.get(p["id"], [])]
-            site = site[:MAX_PHOTOS] if len(self._photos_of(p)) < MAX_PHOTOS else site[:len(self._photos_of(p))]
+            site = [src for src, _f in self._site_segments(p)]   # 3.17.0: in the set site order
             site += ["babepedia"] * len(self._perf_bp_photos.get(p["id"], []))   # 3.15.0: after them (_site_photos)
         return [own(c) for c in custom if c["main"]] + site[:len(self._site_photos(p))] + [own(c) for c in custom if not c["main"]]
 
@@ -328,8 +326,9 @@ class PerformerPhotosMixin:
         except OSError:
             return False
 
-    async def _fill_tpdb_photos(self, p: dict, seen: list) -> dict:
-        """The profile's ThePornDB photos by the rules above. -> {"kept", "removed", "added"}."""
+    async def _fill_tpdb_photos(self, p: dict, seen: list, room: int = MAX_PHOTOS) -> dict:
+        """The profile's ThePornDB photos by the rules above, `room` at most (3.17.0: another site can
+        come first in the set order). -> {"kept", "removed", "added"}."""
         pid, data = p["id"], p.get("data") or {}
         cands = self._tpdb_candidates(data)
         info = p.get("photo_info") or {}
@@ -361,13 +360,16 @@ class PerformerPhotosMixin:
                 tried[url] = verdict
                 gone.append(f)
                 continue
+            if len(kept) >= room:      # no room left (sites before it in the order): not shown, made again when there is
+                gone.append(f)
+                continue
             kept.append((f, url))
             tried[url] = "kept"
             if lk:
                 seen.append(pic)
         used = {u for _f, u in kept}
         for url in cands:
-            if len(kept) >= MAX_PHOTOS or self._shutting_down:
+            if len(kept) >= room or self._shutting_down:
                 break
             if url in used or skip(tried.get(url)):
                 continue
@@ -516,7 +518,8 @@ class PerformerPhotosMixin:
         whenever performer names or links are loaded or saved."""
         if self._links_cache is None:
             by_pid: dict[str, list] = {}
-            for (k, box) in sorted(self._perf_sb, key=lambda kb: (kb[1], kb[0])):
+            rank = {s: i for i, s in enumerate(self.site_order())}   # 3.17.0: the set order (was FansDB first)
+            for (k, box) in sorted(self._perf_sb, key=lambda kb: (rank.get(kb[1], 9), kb[0])):
                 row = self._perf_names.get(k)
                 pid = row.get("performer_id") if row and row.get("status") == "linked" else None
                 if pid and box not in {b for _k, b in by_pid.get(pid, [])}:
@@ -537,11 +540,18 @@ class PerformerPhotosMixin:
                     self._perf_load(force=True)
                 return {"kept": len(self._picked_paths(profile_id)), "removed": 0, "added": made}
             seen = await asyncio.to_thread(self._own_pics, profile_id, True)
-            st = await self._fill_tpdb_photos(p, seen)
-            room = MAX_PHOTOS - st["kept"]
-            for key, box in self._profile_links(profile_id):
-                one = await self._fill_link_photos(key, box, max(0, room), seen, stashbox.BOXES.get(box, {}).get("label", box))
+            st = {"kept": 0, "removed": 0, "added": 0}
+            room = MAX_PHOTOS
+            links = {box: key for key, box in self._profile_links(profile_id)}
+            for site in self.site_order():   # 3.17.0: in the set order (ThePornDB first by default, as before)
+                if site == "tpdb":
+                    one = await self._fill_tpdb_photos(p, seen, max(0, room))
+                elif site in links:
+                    one = await self._fill_link_photos(links[site], site, max(0, room), seen, stashbox.BOXES.get(site, {}).get("label", site))
+                else:
+                    continue
                 room -= one["kept"]
+                st["kept"] += one["kept"]
                 st["removed"] += one["removed"]
                 st["added"] += one["added"]
             bp = self._bp_of(profile_id)      # 3.15.0: Babepedia's last (babepedia_links.py)
@@ -568,7 +578,7 @@ class PerformerPhotosMixin:
             seen = await asyncio.to_thread(self._own_pics, owner)
             site = [c for c in self._perf_custom.get(owner, []) if (c.get("created_by") or "") in SITE_LABELS]
             kept = 0
-            boxes = [b for b in ("fansdb", "stashdb") if (key, b) in self._perf_sb]
+            boxes = [b for b in self.site_order() if b != "tpdb" and (key, b) in self._perf_sb]   # 3.17.0: the set order
             rules = [((self._perf_sb[(key, b)].get("data") or {}).get("rule")) or 0 for b in boxes]
             if key in self._perf_bp:          # 3.15.0
                 rules.append((self._perf_bp[key].get("data") or {}).get("rule") or 0)

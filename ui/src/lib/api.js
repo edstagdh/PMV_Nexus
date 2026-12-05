@@ -8,7 +8,8 @@ let onUpgrading = () => {};
 export function setUpgradingHandler(fn) { onUpgrading = fn; }
 
 export class ApiError extends Error {
-  constructor(message, status) { super(message); this.status = status; }
+  // data (3.17.0): the server's whole answer, for errors that carry more than a message
+  constructor(message, status, data = null) { super(message); this.status = status; this.data = data; }
 }
 
 export const OFFLINE_MESSAGE = N_("Can't reach the server — is it running? Is the network up?");
@@ -41,7 +42,7 @@ export async function api(path, { method = "GET", body, signal } = {}) {
     if (resp.status === 503 && data && data.upgrading) onUpgrading();   // 3.12.0
     const detail = data && typeof data === "object" ? data.detail : null;
     const message = Array.isArray(detail) ? detail.map((d) => d.msg).join("; ") : detail || t("Request failed ({status})", { status: resp.status });
-    throw new ApiError(message, resp.status);
+    throw new ApiError(message, resp.status, data && typeof data === "object" ? data : null);
   }
   return data;
 }

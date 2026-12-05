@@ -53,7 +53,7 @@ async function load(full = true) {
     ]);
     if (id !== props.id) return;
     const statusChanged = item.value && item.value.status !== it.status;
-    // Repair/Update, a sync or an edit rewrites the metadata file (views, likes, description...):
+    // Repair / update, a sync or an edit rewrites the metadata file (views, likes, description...):
     // read it again whenever the video itself changed, so the page shows the new details (3.2.0).
     const changed = item.value && item.value.updated_at !== it.updated_at;
     item.value = it;
@@ -108,7 +108,14 @@ const onColumns = (e) => { narrow.value = e.matches; };
 oneColumn.addEventListener("change", onColumns);
 onBeforeUnmount(() => oneColumn.removeEventListener("change", onColumns));
 
-const view = computed(() => normalizeMetadata(meta.value));
+const view = computed(() => {
+  const v = normalizeMetadata(meta.value);
+  // 3.17.0: a description / upload date kept from an upload (with a PMVHaven link) over the site's
+  const e = item.value?.user_edits || {};
+  if (!v || !("description" in e || "upload_date" in e)) return v;
+  return { ...v, ...("description" in e ? { description: e.description[0] || "" } : {}),
+    ...("upload_date" in e ? { uploadDate: e.upload_date[0] || null } : {}) };
+});
 const title = computed(() => item.value?.title || view.value?.title || item.value?.url || "");
 // The library keeps the full vote-ranked tag list; the metadata file only has the site's top 5.
 const tags = computed(() => (item.value?.tags?.length || edited("tags") ? item.value.tags : view.value?.tags || []));
@@ -156,7 +163,7 @@ watch([slot, () => item.value?.id, playable], () => {
 watch(error, (e) => { if (e && player.mode === "page") leavePage(); });
 const status = computed(() => (item.value ? workStatus(item.value) : null));
 // Names of the fields kept as edited by hand (3.7.0: shown in the reader's language).
-const FIELD_NAMES = { title: t("Title"), tags: t("Tags"), performers: t("Performers"), music: t("Music"), creators: t("Creators"), description: t("Description") };
+const FIELD_NAMES = { title: t("Title"), tags: t("Tags"), performers: t("Performers"), music: t("Music"), creators: t("Creators"), description: t("Description"), upload_date: t("Upload date") };
 const fieldName = (k) => FIELD_NAMES[k] || k;
 const metaLine = computed(() => {
   const v = view.value || {};
@@ -275,7 +282,7 @@ function viewAllFrom(names) {
             <p>{{ $t("No details available.") }}</p>
             <p class="muted small">{{ isGone ? $t("The site doesn't have this video any more, so they can't be fetched again — add them by hand.")
               : item.site === "local" ? $t("Add a description, performers, tags or music by hand.")
-              : $t("Repair/Update fetches them from the site; you can also add them by hand.") }}</p>
+              : $t("Repair / update fetches them from the site; you can also add them by hand.") }}</p>
             <div v-if="canEdit"><button class="btn btn-sm" @click="openDialog('details', item)"><Icon name="edit" :size="14" />{{ $t("Edit details") }}</button></div>
           </div>
           <div v-if="performers.length" class="group">

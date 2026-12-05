@@ -75,7 +75,9 @@ def compute_changes(item, video: dict) -> tuple[dict, dict]:
         apply["ratings"] = rating
         report["ratings"] = {"old": item.ratings, "new": rating}
     desc = (video.get("description") or "").strip()
-    if desc and _norm_text(desc) != _norm_text(item.description):
+    # 3.17.0: a description kept from an upload is compared with the site's own last one
+    known = (item.site_values.get("description") or [""])[0] if "description" in item.user_edits else item.description
+    if desc and _norm_text(desc) != _norm_text(known):
         apply["description"] = desc
         report["description"] = {"changed": True}
     title = (video.get("title") or "").strip()

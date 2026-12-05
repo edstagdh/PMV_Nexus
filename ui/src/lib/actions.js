@@ -52,11 +52,11 @@ export function itemActions(item, { context = "library" } = {}) {
     if (can("videos.maintain")) {
       if (item.repair_status === "queued" || item.repair_status === "running") {
         out.push({ key: "cancel-repair", label: t("Cancel repair"), icon: "x", danger: true, run: async () => {
-          if ((await askConfirm(t("Cancel the repair/update in progress for “{title}”?", { title: item.title || item.url }), { ok: t("Yes, cancel"), danger: true }))) call(`/api/library/${id}/repair/cancel`, t("Repair cancelled"));
+          if ((await askConfirm(t("Cancel the repair / update in progress for “{title}”?", { title: item.title || item.url }), { ok: t("Yes, cancel"), danger: true }))) call(`/api/library/${id}/repair/cancel`, t("Repair cancelled"));
         } });
       } else {
-        out.push({ key: "repair", label: item.repair_status === "failed" ? t("Retry Repair/Update") : t("Repair/Update"), icon: "wrench",
-          run: () => call(`/api/library/${id}/repair`, t("Repair/Update queued")) });
+        out.push({ key: "repair", label: item.repair_status === "failed" ? t("Retry Repair / update") : t("Repair / update"), icon: "wrench",
+          run: () => call(`/api/library/${id}/repair`, t("Repair / update queued")) });
       }
       if (item.reencode_status === "queued" || item.reencode_status === "encoding") {
         out.push({ key: "cancel-reencode", label: t("Cancel re-encode"), icon: "x", danger: true, run: () => call(`/api/library/${id}/reencode/cancel`, t("Re-encode cancelled")) });

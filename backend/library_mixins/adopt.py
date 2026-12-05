@@ -6,7 +6,7 @@ A video file the app downloaded earlier carries its site video id in its name
 again without downloading it: the details come from the site's API (as for a new
 download), the file stays where it is, and leftovers of the same video in the cache
 folder -- its thumbnail, preview clip, metadata JSON, a .funscript next to the
-video -- are linked again. Then the usual Repair/Update fills in what's still
+video -- are linked again. Then the usual Repair / update fills in what's still
 missing (thumbnail, preview, metadata JSON, technical details, fingerprint), and
 seekbar previews / video frames are made.
 

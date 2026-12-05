@@ -17,6 +17,7 @@ import { describeQuery } from "../../lib/libraryQuery.js";
 import { toast } from "../../stores/toast.js";
 import { session } from "../../stores/session.js";
 import { loadFavorites } from "../../stores/favorites.js";
+import { takenBy, askOpenExisting, askAddOrRename } from "../../lib/playlistNames.js";
 
 const props = defineProps({ item: Object, options: Object });
 const emit = defineEmits(["close"]);
@@ -123,8 +124,17 @@ async function createManual() {
     toast(t("Created {name}", { name: p.name }), { type: "success" });
     emit("close");
   } catch (err) {
-    toast(err.message || t("Could not create the playlist"), { type: "error" });
     busy.value = "";
+    const existing = takenBy(err);   // 3.17.0: the name is taken
+    if (existing) {
+      if ((await askAddOrRename(existing)) === "add") {
+        if (props.item) await toggle({ id: existing.id, name: existing.name }, true);
+        else await addView({ id: existing.id, name: existing.name });
+        if (props.item) emit("close");
+      } else document.getElementById("pl-new-name")?.focus();
+      return;
+    }
+    toast(err.message || t("Could not create the playlist"), { type: "error" });
   }
 }
 
@@ -145,8 +155,14 @@ async function saveSmart() {
     emit("close");
     router.push({ name: "playlist", params: { id: p.id } });
   } catch (err) {
-    toast(err.message || t("Could not save the smart playlist"), { type: "error" });
     busy.value = "";
+    const existing = takenBy(err);   // 3.17.0
+    if (existing) {
+      if (await askOpenExisting(existing)) { emit("close"); router.push({ name: "playlist", params: { id: existing.id } }); }
+      else document.getElementById("pl-smart-name")?.focus();
+      return;
+    }
+    toast(err.message || t("Could not save the smart playlist"), { type: "error" });
   }
 }
 </script>
@@ -195,7 +211,7 @@ async function saveSmart() {
       <p v-else-if="!item" class="muted small">{{ $t("You have no playlists yet.") }}</p>
 
       <form class="new" @submit.prevent="createManual">
-        <input v-model="fresh.name" class="input" maxlength="120" :placeholder="item ? $t('Playlist name') : $t('Or a new playlist with all of them')" :aria-label="$t('New playlist name')">
+        <input id="pl-new-name" v-model="fresh.name" class="input" maxlength="120" :placeholder="item ? $t('Playlist name') : $t('Or a new playlist with all of them')" :aria-label="$t('New playlist name')">
         <select v-model="fresh.visibility" class="select" :aria-label="$t('Who can see it')">
           <option value="private">{{ $t("Private") }}</option>
           <option value="public">{{ $t("Public") }}</option>
@@ -212,7 +228,7 @@ async function saveSmart() {
             <option v-for="p in mySmart" :key="p.id" :value="p.id">{{ $t("Replace the filter of “{name}”", { name: p.name }) }}</option>
           </select>
           <template v-if="!smart.replace">
-            <input v-model="smart.name" class="input" maxlength="120" :placeholder="$t('Smart playlist name')" :aria-label="$t('Smart playlist name')">
+            <input id="pl-smart-name" v-model="smart.name" class="input" maxlength="120" :placeholder="$t('Smart playlist name')" :aria-label="$t('Smart playlist name')">
             <select v-model="smart.visibility" class="select" :aria-label="$t('Who can see it')">
               <option value="private">{{ $t("Private") }}</option>
               <option value="public">{{ $t("Public") }}</option>

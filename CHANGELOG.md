@@ -4,6 +4,51 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.0] - 2026-12-05
+
+### Added
+- **Upload with a PMVHaven link** — for videos you downloaded before you had the app. **Details** on the Upload page:
+  **Type them** (as before), **From a PMVHaven link** (Look up shows the site's details; the file becomes that
+  PMVHaven video — its id, link and details, named and saved like a download, synced and repaired like one, date
+  acquired = the file's date), or **PMVHaven link + my details** (your performers, tags, music and flags are added to
+  the site's; a title, creator, upload date or description that differs is shown side by side to pick Mine or
+  PMVHaven per field, or all at once, before the upload starts). What you keep over the site's stays through syncs
+  and repairs; **Edit details** can set a kept description or upload date back to the site's. A video the library
+  already has is refused (a failed download of it is replaced).
+- **Check technical details** (Maintenance): every video's codec, resolution, size and duration read from its file
+  again and corrected where the library has them wrong (also in the details JSON) — on Tasks, stoppable. It also runs
+  by itself after every backup.
+- **Find faces** for the videos picked in the Library (one Finding faces on Tasks).
+- **Go to page**: a page box on the page bar (Library, Performers) when some pages are hidden behind "…".
+- **ThePornDB, FansDB and StashDB work the same way.** Every site you have an API key for is searched by name in the
+  daily job (one exact name or alias → linked, several → a review list per site, none → not found); the performer's
+  page has **Profiles on the sites** with the same Refresh / Wrong person? / Unlink / Find… for each;
+  Maintenance → Performers counts and lists each site. Unlinking leaves the name alone on that site until you pick one
+  by hand. **Server Settings → Performers → Order of the sites** decides whose details win a tie and whose photos
+  come first. The job also runs with only a FansDB or StashDB key. Babepedia keeps its own panel.
+- **Playlists page:** ▶ plays a playlist right there (in order or shuffled — **My Settings → Video page → Playing a
+  playlist**), ⋮ has its options (play, open, edit, cover, delete), a badge shows how long all its videos run, and the
+  cover is 4 random videos of it.
+- **Playlist page:** creators (with "uploaded by"), performers and tags like the library; a visible × to remove a
+  video; also in the play queue beside the player, which can now be folded up (remembered).
+- **Playlist names are unique** per user (any kind or visibility, case and spaces ignored): a taken name offers to
+  open that playlist, or — when adding videos to a new one — to add them to it or pick another name.
+- **Stuck playback is recovered:** a playing video whose time hasn't moved for 12 s is loaded again where it was
+  (twice); then a playlist moves on to the next video.
+
+### Changed
+- "Repair / update" is written the same way everywhere (it was also "Repair/Update" and "repair/update").
+- Performers page filters: **Everyone / Matched / Not matched** (any of ThePornDB, FansDB, StashDB) instead of
+  On / Not on ThePornDB; the profile page says which sites a performer is matched on.
+
+### Fixed
+- **A video's one-time player steps could act on the next video:** when a playlist moved on before a video had
+  loaded, its pending start time / volume / autoplay were applied to the next one.
+- Making or renaming a playlist answered with the videos' server paths for users who aren't the admin.
+- **Repair kept wrong technical details:** it only read them from the file when one was missing, so details that
+  described another file — a re-encoded video's original, after a restore from an older backup — stayed. Repair now
+  always compares them with the file and corrects what differs.
+
 ## [3.16.0] - 2026-12-01
 
 ### Added

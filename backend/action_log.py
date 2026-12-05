@@ -138,6 +138,9 @@ _LABELS = {
     "remove_faces_below": "Remove waiting face matches below a score",
     "set_faces_settings": "Change the faces settings",
     "start_file_check": "Check video files",
+    "start_tech_check": "Check technical details",                    # 3.17.0
+    "look_up_upload_link": "Look up a PMVHaven link to upload",       # 3.17.0
+    "site_action": "Performer profile on a site: link / unlink / not on it / refresh",   # 3.17.0
     "link_video_file": "Link a video to a found file",
     "redownload_video": "Download a video again",
     "performers_stashbox_link": "Link performer to FansDB / StashDB",

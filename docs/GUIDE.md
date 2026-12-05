@@ -154,7 +154,7 @@ The video's page offers the same (**Download again**) instead of a player that c
 The Scheduler page shows the same progress under a running job.
 
 **Stop** ends a running duplicate scan, performer matching or sync with PMVHaven; what it did so far is kept. A
-real sync can only be stopped while it's still reading, before it changes anything. Stopping **Repair/Update all**
+real sync can only be stopped while it's still reading, before it changes anything. Stopping **Repair / update all**
 takes the videos still waiting out of the queue and lets the ones being repaired finish. Backups, folder moves and
 metadata syncs can't be stopped halfway, because stopping them midway could leave files half-written.
 
@@ -259,8 +259,25 @@ uploads isn't affected. AV1 needs an FFmpeg build with SVT-AV1 (the Re-encode ta
    or remove clips, then **Make the preview**. Or keep the automatic one.
 
 It's saved like a download — `<download folder>/<creator>/<creator> - <date> - <title> [<id>].mp4`. Uploaded videos
-aren't linked to PMVHaven: no "Open on PMVHaven", they're skipped by Sync with PMVHaven, and Repair just remakes
-the thumbnail, preview and details from the file.
+with details you typed aren't linked to PMVHaven: no "Open on PMVHaven", they're skipped by Sync with PMVHaven, and
+Repair just remakes the thumbnail, preview and details from the file.
+
+**A video you downloaded before you had the app (3.17.0).** **Details** at the top of the form has three choices:
+- **Type them** — as above.
+- **From a PMVHaven link** — paste the video's PMVHaven page link and **Look up**: the page shows what PMVHaven has
+  (title, creator, date, description, how many performers, tags and songs). Upload the file and it becomes *that*
+  PMVHaven video, as if the app had downloaded it: its PMVHaven id and link, the site's details, named and saved like
+  a download, synced and repaired like one. Its date acquired is the file's own date.
+- **PMVHaven link + my details** — the same, plus what you type: performers, tags, music and content flags are
+  **added** to PMVHaven's. A title, creator, upload date or description you typed differently than PMVHaven's is a
+  conflict: before the upload starts, a window shows each one side by side — pick **Mine** or **PMVHaven** for each,
+  or **Use all mine / Use all PMVHaven's**. Leave a field empty to just use PMVHaven's. What you keep instead of the
+  site's stays when the video is synced or repaired (lists as hand edits, the description and upload date too —
+  **Edit details** can set those two back to the site's).
+
+A video the library already has can't be uploaded this way (a failed download of it is replaced by your file; one
+still queued has to be removed from the queue first). If it was added while your file was being checked, the upload
+stops and your file is deleted — the library's video isn't touched. Only links of the configured sites work.
 
 **Fingerprint check (VirusTotal):** with a free VirusTotal API key in **Server Settings → Credentials** (**Test key**
 there checks it with VirusTotal's harmless test file), the
@@ -470,15 +487,27 @@ video.
   library view again and choose **Replace the filter of …**.
 - **Private or public:** private playlists are only yours; public ones can be seen and played by every user of
   the app, but only you (or the admin) can change them.
+- **On the Playlists page** (3.17.0): each playlist shows how many videos it has and how long they run together;
+  **▶** plays it right there — in its order or shuffled, as set in **My Settings → Video page → Playing a playlist**
+  — and **⋮** has Play in order, Play shuffled, Open, and (if it's yours) Edit name and details…, Cover… and Delete.
+- **Names:** each of your playlists has its own name (case and spaces don't count, smart or not, private or
+  public). Making one with a name you already use asks whether to open that one instead; adding videos to a new
+  playlist with a taken name asks whether to add them to the existing one or pick another name.
 - **Playing:** **Play all** or **Shuffle** on a playlist, or click any video in it to start there. The video page
   then shows the playlist beside the player with **Previous / Next** (the player itself has **⏭** too), **Shuffle**, **Repeat** (start over after
   the last video) and **Autoplay** (play the next one when a video ends — in fullscreen it stays fullscreen). It
   keeps going in the mini-player too.
   While a playlist plays, the player's own Loop button is off — use Repeat. Opening a video that isn't in the
-  playlist ends the playlist.
-- **Views:** list or grid (the buttons on the right, remembered per browser). Each video has the full ⋮ menu
-  plus **Play from here** and **Remove from this playlist** (it stays in the library).
-- **Cover:** a playlist's picture is a collage of its first 4 videos. On the playlist page, **Cover…** (if you can
+  playlist ends the playlist. **⌄** on the playlist beside the player folds it to its buttons and the next video's
+  title (remembered), and **×** on a row takes that video out of the playlist (your own normal playlists).
+  - **Stuck playback** (3.17.0): when a playing video's time hasn't moved for 12 seconds (the spinning wheel), the
+    player loads it again where it was — twice at most; then a playlist goes on to the next video (else it stops
+    with a message). The browser's console (F12) notes each time.
+- **Views:** list or grid (the buttons on the right, remembered per browser), with the same details as the
+  library (3.17.0): creators (and "uploaded by" when the uploader is someone else), performers and tags — click one to
+  see those videos in the library. Each video has the full ⋮ menu plus **Play from here**, and **×** removes it from
+  the playlist (it stays in the library).
+- **Cover:** a playlist's picture is a collage of 4 videos picked at random from it (3.17.0; it was its first 4). On the playlist page, **Cover…** (if you can
   change the playlist) picks one of its videos' covers instead, or your own picture (converted to WebP, kept in
   `data/playlist_covers` and in every backup); **Collage** goes back.
 - **Order:** drag the ⠿ handle (or a grid tile), or use ↑ / ↓ in the list. Removing a video from the library takes it out of every playlist; a duplicate removed on the
@@ -488,8 +517,8 @@ video.
 
 ![Performers](screenshots/performers.webp)
 
-Click a performer on a video's page to open their profile. If ThePornDB is set up (API key in **Server Settings →
-Credentials → ThePornDB**), the profile shows:
+Click a performer on a video's page to open their profile. With an API key for ThePornDB, FansDB or StashDB
+(**Server Settings → Credentials** — any of them, all three are treated the same since 3.17.0), the profile shows:
 - photo, age, details, bio and aliases;
 - similar performers you have, and all their videos (**Videos in the library** opens them in the library).
 
@@ -500,18 +529,25 @@ on ThePornDB, **Gender: Female / Male / Trans** on their page sets it (and the p
 badges are grey and the placeholder is a neutral one — matching the name to ThePornDB fills it in.
 
 How it works:
-- **Matching:** each performer name is matched once to a ThePornDB profile, and that link is kept.
-  - Clear matches link by themselves when the **Match & refresh performers** job runs (a System job on the
-    Scheduler page, daily at 05:00 by default). **Match now** in Management → Maintenance → Performers runs it
-    straight away.
-  - Names that could be several people are listed in **Management → Maintenance → Performers**. Pick the right
-    person there (or on the performer's profile), search ThePornDB yourself, or **Skip** the name.
+- **Matching** (3.17.0: ThePornDB, FansDB and StashDB the same way): each performer name is looked up once on every
+  site you have an API key for, and the links are kept. Not everyone is on every site — a performer counts as
+  **matched** when any site has them (Performers page: **Everyone / Matched / Not matched**).
+  - Clear matches (one profile with exactly that name or alias) link by themselves when the **Match & refresh
+    performers** job runs (a System job on the Scheduler page, daily at 05:00 by default). **Match now** in
+    Management → Maintenance → Performers runs it straight away; **Retry not found** looks up the names no site had.
+  - Names that could be several people are listed per site in **Management → Maintenance → Performers** (**To review
+    on …**). **Pick** shows the candidates and a search of that site; **This is the one** links it; **Not on …** leaves
+    the name alone on that site.
+  - **Profiles on the sites** on a performer's page: one row per site (in the order set in **Server Settings →
+    Performers → Order of the sites**) with what's linked — **Refresh** (read it again), **Wrong person?** (pick another),
+    **Unlink** — or **Find…** / **Pick…** when it isn't. **Unlink** leaves the name alone on that site from then on, so
+    the daily job doesn't link it again; a pick by hand does.
 - **Aliases:** names ThePornDB lists as aliases of the same person (e.g. "Luna P" for Luna Prism) are treated as
   that performer. With **Server Settings → Performers → merge aliases** on, they're shown under the main name
   everywhere.
   - If a name was merged wrongly, open the profile and use **Someone else — split off** next to it. It's never merged
     into that profile again.
-  - **Wrong person?** picks a different profile.
+  - **Wrong person?** (any site) picks a different profile.
 - **Not too fast:** the app sends ThePornDB at most one request a second. If ThePornDB still says "too many
   requests", the app waits as long as it asks, retries, and stays slower until it restarts.
 - **Refreshing:** profiles and photos are kept locally — the photos in the app's `data/performers` folder (before 3.2.0 they
@@ -534,11 +570,11 @@ How it works:
   arrows on the sides, drag or swipe sideways, the dots, or ←/→ after clicking the photo. "2 / 5" shows where you are.
   Once you've moved by hand, they stop changing by themselves until you leave the page (3.14.1).
 - **Performers page** (sidebar → Performers): everyone in your videos, one card per person (names linked to the same
-  ThePornDB profile together). Performers matched to ThePornDB always come first, then the others under "Not on
-  ThePornDB" with a grey placeholder (a neutral one until a gender is set; on their page **Gender: Female / Male / Trans** sets it,
+  ThePornDB profile together). Performers matched to a profile (3.17.0: on any of ThePornDB, FansDB, StashDB — hover a
+  card to see which) always come first, then the others under "Not matched" with a grey placeholder (a neutral one until a gender is set; on their page **Gender: Female / Male / Trans** sets it,
   for people with the Performers permission). Find by name, sort by number of videos, name or **Favourites** (yours
   first, then most videos; the arrow button puts them last), either way (the arrow button), or show only one group —
-  **♥ Favourites** shows only your favourite performers (♥ before their names). The choice is remembered in this browser.
+  **Everyone / Matched / Not matched**, or **♥ Favourites** for only your favourite performers (♥ before their names). The choice is remembered in this browser.
   The list comes in **pages** (3.14.0; it used to grow with **Show more**): page numbers above and below the cards,
   **Per page** (60, 120, 240 or 480; default 120, remembered for you) at the bottom. The page and the search are in the
   address (`/performers?page=3&q=aurora`), so **Back** from a performer's page returns to the same page.
@@ -572,7 +608,7 @@ How it works:
   links — the new links' photos come with **Checking performer photos** right after. **Check the sites' links now**
   (Management → Maintenance → Performers) runs it, the Babepedia pages due and the photo check on request. A Babepedia
   page that the sites list but that isn't linked shows in the performer's Babepedia panel with **Link it**.
-- **Babepedia** (3.15.0; **FansDB / StashDB / Babepedia** button on a performer's page): Babepedia has no API, so for a
+- **Babepedia** (3.15.0; the **Link Babepedia… / Babepedia link…** button on a performer's page): Babepedia has no API, so for a
   performer linked to their Babepedia page (pasted there, or linked by itself as above) the app reads **that public
   page and its galleries** — nothing else, without signing in, one page every few seconds, obeying its robots.txt.
   It uses the profile photos, the photos users uploaded and the galleries in which only this performer appears: all
@@ -582,9 +618,12 @@ How it works:
   again** reads it now; **Unlink** removes the link and the photos it added to a ThePornDB profile. Pages are read
   again every 30 days. Reading shows on Tasks (**Reading Babepedia pages**, or **Reading the Babepedia page of …** right after
   you link one).
-- **Waiting for ThePornDB** (3.9.0, Server Settings → Performers): how long to wait for an answer (**Wait for
-  ThePornDB**, 60 s by default, 10–600) and how many more tries after no answer (**Tries after no answer**, 2 by
-  default, 0–5). Raise them if ThePornDB is slow for you; each try that gets no answer is logged.
+- **Waiting for the sites** (3.9.0, Server Settings → Performers): how long to wait for an answer (**Wait for the
+  sites**, 60 s by default, 10–600; ThePornDB, FansDB and StashDB) and how many more tries after no answer (**Tries after
+  no answer**, 2 by default, 0–5). Raise them if a site is slow for you; each try that gets no answer is logged.
+- **Order of the sites** (3.17.0, Server Settings → Performers): when the sites disagree on a detail and no answer has a
+  majority, the first site wins; their photos are shown (and fetched) in this order, up to 10 together. Default:
+  ThePornDB, FansDB, StashDB.
 - **Details typed in** (3.9.0): for a performer not on ThePornDB — often amateurs — **Edit details** on their page
   (people with the Performers permission): other names, birthday, birthplace, nationality, ethnicity, hair, eyes, height
   (cm), weight (kg), measurements, cup size, enhanced, tattoos, piercings, active from/until, a bio, and links to their
@@ -594,14 +633,13 @@ How it works:
   fetches it with care: only http/https on the usual ports, only addresses on the public internet (nothing on your own
   network or the server itself, checked again after every redirect, at most 3), pictures only, 30 MB at most, 20 seconds
   at most; then it's converted to WebP like an uploaded one. Several files can be picked or dropped at once.
-- **FansDB / StashDB** (3.9.0): the **FansDB / StashDB** button on a performer's page searches either site by hand
-  (ThePornDB stays the automatic match) — each needs its own API key, and has its own address, under **Server Settings
-  → Credentials**. **This is the one** links the name: for a performer not on ThePornDB the profile's details fill
-  what nobody typed in (what was typed in is kept), its links are added, its gender sets the placeholder, and its
-  photos are saved (3.14.0: by the photo rules below, up to 10 from the sites; untick **Also save their photos** to
-  skip them); for a ThePornDB profile its
-  page and links are added, and what ThePornDB leaves empty. The site's button then opens their page there;
+- **FansDB / StashDB** (3.9.0; matched by name like ThePornDB since 3.17.0): each needs its own API key, and has its
+  own address, under **Server Settings → Credentials**. Linking a name: for a performer not on ThePornDB the profile's
+  details fill what nobody typed in (what was typed in is kept), its links are added, its gender sets the placeholder,
+  and its photos are saved (3.14.0: by the photo rules below, up to 10 from the sites); for a ThePornDB profile its
+  page and links are added, and it votes on the details. The site's button then opens their page there;
   **Refresh** fetches it again (fills only what's still empty), **Unlink** forgets the link (what was copied stays).
+  Links are read again every 30 days, like ThePornDB's.
 - **The Wall** (3.9.0; in the sidebar since 3.9.2, also Performers page → **The Wall**, or **On The Wall** on a
   performer's page): who appears with whom, as a graph you can turn in 3D. The flat 2D view is off unless you turn on
   **My Settings → The Wall → 2D view** (3.14.0); a browser that can't draw 3D still shows it flat. Each dot is a performer (coloured by gender); a line joins two who share videos — thicker for more;
@@ -659,8 +697,8 @@ How it works:
   The graph library (three.js) loads only on this page; pictures are drawn from small copies, so hundreds of
   thumbnails stay smooth.
 - **ThePornDB, FansDB and StashDB together** (3.12.0; 3.14.0): a performer on ThePornDB can also be linked to FansDB
-  and StashDB (**FansDB / StashDB** on the profile).
-  - **Photos:** ThePornDB's first, then FansDB's, then StashDB's, until there are 10 (ThePornDB's are looked for
+  and StashDB (**Profiles on the sites** on the profile).
+  - **Photos:** in the order of the sites (ThePornDB's first by default, then FansDB's, then StashDB's), until there are 10 (ThePornDB's are looked for
     among its main image and up to 30 posters). Only **portrait** photos are kept (the frame is 2:3: a landscape or
     square one would sit in it with bands). A photo that is one already shown — from any site, or one of your own — is
     left out: the same photo at another size or quality, and (3.14.1) the same photo cropped, zoomed in or shifted
@@ -845,7 +883,12 @@ codec and its settings) and any extensions' actions: they queue every picked vid
 (already in that codec, already queued, file missing…). **Redo Frames** (3.9.0) takes the video frames shown under the
 player again for every picked video (the frames from the site, or 8 from the file), one after another on Tasks; a video
 someone is watching still goes first. **Select all {n}** (3.9.0) picks every result of the current search and filters
-(up to 5,000) — e.g. filter on vertical videos, **Select all**, **Redo Frames**.
+(up to 5,000) — e.g. filter on vertical videos, **Select all**, **Redo Frames**. **Find faces** (3.17.0, with the
+Performers permission while Faces is on) reads the picked videos' pictures again and compares them, as one Finding
+faces on Tasks — now, or right after the one that's running; videos that aren't downloaded are skipped.
+
+**Go to a page** (3.17.0): when some page numbers are hidden behind "…", the page bar (Library, Performers) ends with
+a **Page** box — type the number and press Enter or **Go**.
 
 **Names → Spellings** lists tags, performers and music written in more than one way (e.g. "Natural Tits"
 and "Natural tits"). The app treats them as one and shows the spelling most videos use (on a tie, the newest one), so
@@ -860,6 +903,13 @@ no performer uses any more is listed as "performer photo". A re-encode's work fi
 while it's being written; one left over from an interrupted re-encode is listed as "unfinished re-encode". Seekbar
 previews of videos no longer in the library are listed as "seekbar preview", their video frames as "video frame".
 
+**Check technical details** (3.17.0): reads every video's codec, resolution, file size and duration from the file
+again and corrects the ones the library has wrong — for example a video re-encoded before a restore from an older
+backup, whose details still describe the original. It changes the details JSON too (so **Sync from files** doesn't
+put the old values back), only reads the files, asks nothing of the site, shows on Tasks and can be stopped. It also
+runs by itself **after every backup**, and **Repair / update** now always compares the details with the file (it
+used to read them only when one was missing) — for the whole library or the videos you pick.
+
 **Add to the library** (3.10.0): a video the app downloaded keeps its PMVHaven video id in its name
 (`<creator> - <date> - <title> [<id>].mp4`; since 3.11.2 a long title is shortened with `...` so the id is always
 complete — names from before that may have lost the end of the id, and are matched by its start when one library
@@ -867,7 +917,7 @@ video's id begins that way). If the library lost track of it — an older backup
 damaged database — it's listed with **can be added**. Pick it (or **Select the … that can be added**) and **Add to
 the library**: nothing is downloaded and nothing is moved or renamed. Its details come from the site's API, as for a
 new download; its leftovers of the same id — the thumbnail, preview clip and details (JSON) in the cache folder, a
-`.funscript` next to the video — are linked again; then Repair/Update fills in the rest (thumbnail, preview,
+`.funscript` next to the video — are linked again; then Repair / update fills in the rest (thumbnail, preview,
 technical details, fingerprint) and seekbar previews and frames are made. A video the site doesn't have any more is
 added too, from its file name and its old details JSON when that's there, marked as removed from the site, with a
 thumbnail and preview made from the file. Its date added is the file's date. It runs as one job on Tasks (it can be
@@ -1035,7 +1085,7 @@ current data:
 - Video files, file names and titles are never changed. Title changes on the site are only reported.
 - Your own edits (Edit details) are kept.
 - Videos flagged as removed show a 💀 badge in the library and a notice on their page.
-- **Repair/Update** (3.12.1) flags a video as removed too when the site clearly answers that it doesn't have it (HTTP
+- **Repair / update** (3.12.1) flags a video as removed too when the site clearly answers that it doesn't have it (HTTP
   404 / 410, or "not found"), asked twice. A site that can't be reached, a server error, "too many requests" or a
   refused (private) video never flags it — the repair fails with that reason instead. A removed video's repair makes
   what's missing from your file (thumbnail, preview) and ends as done. The flag is only a mark: no file is touched,
@@ -1133,13 +1183,13 @@ compressed already), so a backup with the videos is about as big as the videos.
 **Backup before installing an update** (3.13.0): Setup.exe, `install.sh` and `install.bat` make a backup before
 they install an update (when a library is there), using the installed version's own code: the database, the
 settings, the installed languages, your own performer photos and the playlist covers — the rest (thumbnails,
-previews, frames, details files) can be made again by Repair/Update, and the videos aren't touched by an update.
+previews, frames, details files) can be made again by Repair / update, and the videos aren't touched by an update.
 It's encrypted when a backup password is set, checked after it's written, and listed as "before installing an
 update". If it can't be made, the installer says why and asks whether to go on anyway (No by default). The switch and
 **Delete them after N days** (default 90) are on this page; only these backups are deleted by that, and only from the
 backups folder (backups you made, scheduled ones and copies elsewhere are never touched). The app checks once at
 start and with the daily update check. To undo a bad update: install the version you had, then **Restore** that
-backup, then run Repair/Update if pictures or details are missing.
+backup, then run Repair / update if pictures or details are missing.
 
 **Where it goes:** **Save to** shows the folder this backup goes to — the backups folder unless you **Choose a
 folder…** (e.g. a bigger or external drive; not inside the videos or thumbnails folders). The free space and the

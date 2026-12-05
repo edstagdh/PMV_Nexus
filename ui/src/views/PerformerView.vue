@@ -1,20 +1,19 @@
 <script setup>
 // A performer's profile (/performer/<any of their names>): photo, details and
 // bio from ThePornDB, the names they have in the library (aliases), their videos
-// and similar performers you have. For the admin: pick or change the
-// ThePornDB profile, split a wrongly merged name off, refresh.
+// and similar performers you have. For the admin: split a wrongly merged name off; 3.17.0: the
+// profiles on ThePornDB, FansDB and StashDB, the same way for all three (SitesPanel).
 import { t } from "../lib/i18n.js";
 import { askConfirm } from "../stores/confirm.js";
 import { ref, computed, watch, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import Icon from "../components/Icon.vue";
 import VideoCard from "../components/VideoCard.vue";
-import PerformerPicker from "../components/PerformerPicker.vue";
 import PhotoSlideshow from "../components/PhotoSlideshow.vue";
 import PerformerPhotos from "../components/PerformerPhotos.vue";
 import PhotoChooser from "../components/PhotoChooser.vue";
 import PerformerDetailsForm from "../components/PerformerDetailsForm.vue";
-import StashBoxPanel from "../components/StashBoxPanel.vue";
+import SitesPanel from "../components/SitesPanel.vue";
 import BabepediaPanel from "../components/BabepediaPanel.vue";
 import FaceVideos from "../components/faces/FaceVideos.vue";
 import PerformerPlaceholder from "../components/PerformerPlaceholder.vue";
@@ -30,7 +29,6 @@ const router = useRouter();
 const prof = ref(null);
 const videos = ref(null);
 const error = ref("");
-const changing = ref(false);
 const busy = ref("");
 const showBio = ref(false);
 const choosing = ref(false); // 3.15.0 "Choose photos" (PhotoChooser)
@@ -46,7 +44,7 @@ async function load() {
     videos.value = r;
   } catch (err) { error.value = err.message || t("Could not load this performer"); }
 }
-watch(() => props.name, () => { prof.value = null; videos.value = null; changing.value = false; load(); }, { immediate: true });
+watch(() => props.name, () => { prof.value = null; videos.value = null; load(); }, { immediate: true });
 watch(prof, (p) => setPageTitle(`/performer/${props.name}`, p?.name || props.name));
 const stop = onLibraryChange((changed) => { if (!changed || changed.some((c) => c === "performers" || c.startsWith("performer:"))) load(); });
 onBeforeUnmount(stop);
@@ -61,8 +59,13 @@ const editingDetails = ref(false);
 const shownAliases = computed(() => p.value?.aliases || local.value?.aliases || []);
 const shownBio = computed(() => p.value?.bio || local.value?.bio || "");
 const localLinks = computed(() => local.value?.links || p.value?.more_links || []);
-const findingSb = ref(false); // 3.9.0: FansDB / StashDB panel (StashBoxPanel)
-const sbLinked = computed(() => prof.value?.stashbox || []);
+const findingBp = ref(false); // the Babepedia panel (3.15.0)
+watch(() => props.name, () => { findingBp.value = false; });
+// 3.17.0: matched = a profile on any of ThePornDB / FansDB / StashDB (not everyone is on every site,
+// and not every install has every site's key); the sites in the order set in Server Settings
+const linkedSites = computed(() => (prof.value?.sites || []).filter((s) => s.status === "linked"));
+const matchedTo = computed(() => linkedSites.value.map((s) => s.label));
+const anySiteKey = computed(() => (prof.value?.sites || []).some((x) => x.configured));
 async function setGender(gender) {
   busy.value = "gender";
   try { await api("/api/performers/gender", { method: "POST", body: { name: props.name, gender } }); await load(); loadBadges(true); }
@@ -102,17 +105,6 @@ async function split(n) {
   catch (err) { toast(err.message || t("Could not split"), { type: "error" }); }
   finally { busy.value = ""; }
 }
-async function refresh() {
-  busy.value = "refresh";
-  try { await api(`/api/performers/${p.value.id}/refresh`, { method: "POST" }); toast(t("Profile refreshed"), { type: "success" }); await load(); }
-  catch (err) { toast(err.message || t("Could not refresh"), { type: "error" }); }
-  finally { busy.value = ""; }
-}
-const STATUS_TEXT = {
-  review: t("Several people on ThePornDB could be this performer — pick the right one."),
-  none: t("Not found on ThePornDB."), skipped: t("Left without a ThePornDB profile."),
-  unchecked: t("Not looked up on ThePornDB yet."), unknown: t("No videos with this performer."),
-};
 </script>
 
 <template>
@@ -126,7 +118,11 @@ const STATUS_TEXT = {
         <div class="head-text">
           <h1>{{ prof.name }}<span v-if="p?.disambiguation" class="muted dis"> ({{ p.disambiguation }})</span></h1>
           <p v-if="shownAliases.length" class="muted small">{{ $t("Also known as {names}", { names: shownAliases.join(", ") }) }}</p>
-          <p v-if="!p" class="muted">{{ STATUS_TEXT[prof.status] || "" }}<template v-if="!prof.configured">{{ " " + $t("Add a ThePornDB API key in Server Settings → Credentials to see profiles.") }}</template></p>
+          <p v-if="matchedTo.length || prof.status !== 'unknown'" class="small match" :class="matchedTo.length ? 'ok-text' : 'muted'">
+            <template v-if="matchedTo.length">✓ {{ $t("Matched: {sites}", { sites: matchedTo.join(" · ") }) }}</template>
+            <template v-else-if="prof.status !== 'unknown'">{{ $t("Not matched to a profile yet (ThePornDB, StashDB or FansDB).") }}</template></p>
+          <p v-if="!anySiteKey && !matchedTo.length && prof.status !== 'unknown'" class="muted">{{ $t("Add a ThePornDB, StashDB or FansDB API key in Server Settings → Credentials to match performers to profiles.") }}</p>
+          <p v-if="prof.status === 'unknown'" class="muted">{{ $t("No videos with this performer.") }}</p>
           <dl v-if="facts.length" class="facts">
             <div v-for="[k, v] in facts" :key="k" class="fact"><dt>{{ k }}</dt><dd>{{ v }}</dd></div>
           </dl>
@@ -136,9 +132,8 @@ const STATUS_TEXT = {
                     :title="favorite ? $t('Remove from your favourite performers') : $t('Add to your favourite performers (♥ on their badges; Library → sort Favourite performers)')"
                     @click="setFavorite(allNames, !favorite, prof.name)"><Icon name="heart" :size="14" />{{ favorite ? $t("Favourite") : $t("Add to favourites") }}</button>
             <RouterLink :to="{ name: 'wall', query: { p: prof.name } }" class="btn btn-sm" :title="$t('Them and their videos, as a graph')"><Icon name="share" :size="14" />{{ $t("On The Wall") }}</RouterLink>
-            <a v-if="p?.url" :href="p.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><Icon name="external" :size="14" />ThePornDB</a>
+            <a v-for="l in linkedSites.filter((x) => x.profile?.url)" :key="l.site" :href="l.profile.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><Icon name="external" :size="14" />{{ l.label }}</a>
             <a v-for="(url, site) in p?.links || {}" :key="site" :href="url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">{{ site }}</a>
-            <a v-for="l in sbLinked" :key="l.box" :href="l.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><Icon name="external" :size="14" />{{ l.label }}</a>
             <a v-if="prof.babepedia" :href="prof.babepedia.url" target="_blank" rel="noopener noreferrer nofollow" class="btn btn-sm"
                :title="prof.babepedia.status === 'challenged' || prof.babepedia.status === 'error' ? prof.babepedia.note : ''"><Icon name="external" :size="14" />{{ "Babepedia" /* i18n-ignore */ }}<span
                v-if="prof.babepedia.status === 'challenged' || prof.babepedia.status === 'error'" class="warn-dot" aria-hidden="true">!</span></a>
@@ -153,26 +148,17 @@ const STATUS_TEXT = {
               <button v-for="g in ['female', 'male', 'trans']" :key="g" class="btn btn-sm" :class="{ 'btn-primary': prof.local.gender === g }"
                       :disabled="busy === 'gender'" @click="setGender(g)">{{ { female: $t("Female"), male: $t("Male"), trans: $t("Trans") }[g] }}</button>
             </span>
-            <template v-if="canManage && prof.configured">
-              <button v-if="p" class="btn btn-ghost btn-sm" :disabled="busy === 'refresh'" @click="refresh">{{ busy === "refresh" ? $t("Refreshing…") : $t("Refresh") }}</button>
-              <button class="btn btn-ghost btn-sm" @click="changing = !changing">{{ p ? $t("Wrong person?") : $t("Find on ThePornDB") }}</button>
-            </template>
-            <button v-if="canManage && prof.status !== 'unknown'" class="btn btn-ghost btn-sm" @click="findingSb = !findingSb">{{ $t("FansDB / StashDB / Babepedia") }}</button>
+            <button v-if="canManage && prof.status !== 'unknown'" class="btn btn-ghost btn-sm" @click="findingBp = !findingBp">{{ prof.babepedia ? $t("Babepedia link…") : $t("Link Babepedia…") }}</button>
           </div>
         </div>
       </header>
 
       <PerformerDetailsForm v-if="editingDetails && local" :name="props.name" :details="local.details" @saved="editingDetails = false; load()" @cancel="editingDetails = false" />
-      <BabepediaPanel v-if="canManage && findingSb && prof.status !== 'unknown'" :name="props.name" :info="prof.babepedia" :found="prof.babepedia_found || ''" @changed="load" />
-      <StashBoxPanel v-if="canManage && findingSb" :name="props.name" :sites="prof.stashbox_sites || []"
-                     :linked="sbLinked" :on-tpdb="!!p" @changed="load" />
+      <SitesPanel v-if="prof.status !== 'unknown' && prof.sites?.length" :name="props.name" :sites="prof.sites" :can-manage="canManage" @changed="load" />
+      <BabepediaPanel v-if="canManage && findingBp && prof.status !== 'unknown'" :name="props.name" :info="prof.babepedia" :found="prof.babepedia_found || ''" @changed="load" />
       <PhotoChooser v-if="choosing && owner" :performer-id="owner.id" :name="prof.name" @close="choosing = false" @changed="load" />
       <PerformerPhotos v-if="canManage && owner && (showPhotos || owner.custom_photos?.length)" :performer="owner" :several="!p" @changed="load" />
 
-      <section v-if="canManage && prof.configured && (changing || (!p && prof.status === 'review'))" class="card panel">
-        <h3 class="sub">{{ p ? $t("Pick the right profile for “{name}”", { name: props.name }) : $t("Which profile is it?") }}</h3>
-        <PerformerPicker :name="props.name" :candidates="prof.candidates" @done="changing = false; load()" />
-      </section>
 
       <section v-if="shownBio" class="card panel">
         <h3 class="sub">{{ $t("Bio") }}</h3>

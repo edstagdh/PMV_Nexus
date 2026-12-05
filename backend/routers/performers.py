@@ -13,10 +13,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 from loguru import logger
 from pydantic import BaseModel, Field
+from typing import Optional
 
 from ..i18n import L
 from .. import activity, tpdb
-from ..config import save_overrides
+from ..config import get_settings, save_overrides
 from ..library_manager import library_manager
 from ..spellings import fold
 from ..library_mixins.performers import PerformerError
@@ -42,6 +43,14 @@ class PerformerSettings(BaseModel):
     refresh_days: int = 30
     tpdb_timeout: int = 60   # 3.9.0
     tpdb_retries: int = 2
+    site_order: Optional[list[str]] = None   # 3.17.0: tpdb / fansdb / stashdb, first wins a tie
+
+
+class SiteAction(BaseModel):
+    """3.17.0: one of ThePornDB / FansDB / StashDB, the same way (site_matching.py)."""
+    name: str = Field(..., min_length=1, max_length=200)
+    site: str = Field(..., pattern="^(tpdb|fansdb|stashdb)$")
+    id: Optional[str] = Field(None, max_length=100)
 
 
 async def _run(coro):
@@ -412,13 +421,19 @@ async def _convert_quietly() -> None:
 async def performers_match_now(retry_none: bool = False, user: AuthContext = Depends(_manager)):
     """Runs the Scheduler job "Match & refresh performers" now (with retry_none
     the names not found before are looked up again too)."""
-    if not tpdb.configured():
-        raise HTTPException(status_code=400, detail=L('Add the ThePornDB API key in Server Settings → Credentials first'))
+    if not any(library_manager.site_configured(s) for s in ("tpdb", "fansdb", "stashdb")):
+        raise HTTPException(status_code=400, detail=L('Add a ThePornDB, FansDB or StashDB API key in Server Settings → Credentials first'))
     if retry_none:
         library_manager._perf_load()
         for row in list(library_manager._perf_names.values()):
             if row["status"] == "none":
                 library_manager._perf_names.pop(row["name_key"], None)
+        # 3.17.0: FansDB / StashDB's "not found" are looked up again too
+        for row in library_manager.db.site_status_rows():
+            if row["status"] == "none":
+                library_manager.db._conn.execute("DELETE FROM performer_site_status WHERE name_key = ? AND box = ?",
+                                                 (row["name_key"], row["box"]))
+        library_manager.db._conn.commit()
     job = library_manager.performer_job()
     if not job:
         raise HTTPException(status_code=404, detail=L('The performer job is missing from the Scheduler — restart the app'))
@@ -429,10 +444,47 @@ async def performers_match_now(retry_none: bool = False, user: AuthContext = Dep
     return {"ok": True}
 
 
+@router.get("/api/performer-sites/search")
+async def site_search(site: str = Query(..., pattern="^(tpdb|fansdb|stashdb)$"), q: str = Query(..., min_length=1, max_length=100),
+                      user: AuthContext = Depends(_manager)):
+    """3.17.0: search ThePornDB, FansDB or StashDB the same way (one result shape)."""
+    try:
+        return {"results": await _run(library_manager.site_search(site, q.strip()))}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/api/performer-sites/{action}")
+async def site_action(action: str, body: SiteAction, user: AuthContext = Depends(_manager)):
+    """3.17.0: link (with id) / unlink / skip ("Not on <site>") / refresh, for any of the three sites."""
+    try:
+        if action == "link":
+            if not body.id:
+                raise ValueError(L("Pick a profile"))
+            result = await _run(library_manager.site_link(body.name, body.site, body.id, user.username))
+        elif action == "unlink":
+            result = library_manager.site_unlink(body.name, body.site)
+        elif action == "skip":
+            result = library_manager.site_skip(body.name, body.site)
+        elif action == "refresh":
+            result = await _run(library_manager.site_refresh(body.name, body.site, user.username))
+        else:
+            raise HTTPException(status_code=404, detail=L("Not found"))
+    except PerformerError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    library_manager.invalidate_performer_names()
+    return result
+
+
 @router.post("/api/settings/performers")
 def performer_settings(body: PerformerSettings, user: AuthContext = Depends(require_permission("settings.manage"))):
+    if body.site_order is None:
+        body.site_order = list(get_settings().performers.site_order)
     save_overrides(performers={**body.model_dump(), "refresh_days": max(7, min(365, body.refresh_days)),
                                "tpdb_timeout": max(10, min(600, body.tpdb_timeout)),
                                "tpdb_retries": max(0, min(5, body.tpdb_retries))})
     library_manager.invalidate_performer_names()
+    library_manager._perf_load(force=True)   # 3.17.0: the site order changes whose photos / details come first
     return {"ok": True}

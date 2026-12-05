@@ -48,6 +48,18 @@ async function repairAll() {
     repair.value.busy = false;
   }
 }
+const techBusy = ref(false);
+async function techCheck() {
+  techBusy.value = true;
+  try {
+    await api("/api/maintenance/tech-check", { method: "POST" });
+    toast(t("Checking the technical details — follow it on Tasks"), { type: "success" });
+  } catch (err) {
+    toast(err.message || t("Could not start the check"), { type: "error", timeout: 8000 });
+  } finally {
+    techBusy.value = false;
+  }
+}
 
 async function runScan() {
   scanning.value = true;
@@ -199,7 +211,19 @@ const when = (ts) => new Date(ts * 1000).toLocaleString(locale(), { dateStyle: "
               <option v-for="n in [1, 2, 3, 4]" :key="n" :value="n">{{ n }}</option>
             </select>
           </label>
-          <button class="btn btn-sm" :disabled="repair.busy" @click="repairAll"><Icon name="wrench" />{{ $t("Repair all") }}</button>
+          <button class="btn btn-sm" :disabled="repair.busy" @click="repairAll"><Icon name="wrench" />{{ $t("Repair / update all") }}</button>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="hasPermission('maintenance.run')" class="card block">
+      <div class="block-head">
+        <div>
+          <h2>{{ $t("Check technical details") }}</h2>
+          <p class="muted small">{{ $t("Reads every video's codec, resolution, file size and duration from the file again and corrects the ones the library has wrong — for example a re-encoded video's original details after a restore from an older backup. Nothing is fetched from the site and the files are only read. It also runs by itself after every backup, and Repair / update does it for the videos it repairs.") }}</p>
+        </div>
+        <div class="bar">
+          <button class="btn btn-sm" :disabled="techBusy" @click="techCheck"><Icon name="search" />{{ $t("Check the details") }}</button>
         </div>
       </div>
     </section>

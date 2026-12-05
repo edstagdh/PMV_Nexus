@@ -17,7 +17,7 @@ import mimetypes
 import os
 import time
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from loguru import logger
@@ -32,6 +32,7 @@ from .. import activity, storyboard
 from ..library_manager import library_manager
 from ..hardening import scrub_item
 from ..library_mixins.local_upload import UploadError
+from ..library_mixins.upload_link import LinkError, clean_mine, find_conflicts
 from ..models import (
     AddRequest, RenameRequest, SetThumbnailRequest,
     ResolveRepairRequest, MergeItemsRequest, IgnoreIssueRequest, ReencodeMoveRequest, ReencodeRequest, ItemDetailsRequest, DeleteFilesRequest,
@@ -347,6 +348,14 @@ def get_file_check(user: AuthContext = Depends(require_permission("maintenance.r
 @router.post("/api/maintenance/file-check")
 async def start_file_check(payload: FileCheckRequest, user: AuthContext = Depends(require_permission("maintenance.run"))):
     if not library_manager.request_file_check(payload.thorough):
+        raise HTTPException(status_code=409, detail=L("The check is running already -- see Tasks"))
+    return {"started": True}
+
+
+@router.post("/api/maintenance/tech-check")
+async def start_tech_check(user: AuthContext = Depends(require_permission("maintenance.run"))):
+    """3.17.0: every video's codec / resolution / size / duration read again from its file (on Tasks)."""
+    if not library_manager.start_tech_check("manual"):
         raise HTTPException(status_code=409, detail=L("The check is running already -- see Tasks"))
     return {"started": True}
 
@@ -846,14 +855,46 @@ class LocalUploadStart(BaseModel):
     performers: list[str] = []
     music: list[str] = []
     flags: list[str] = []
+    # 3.17.0 (backend/library_mixins/upload_link.py): "manual" | "link" | "link_details"
+    mode: str = Field("manual", pattern="^(manual|link|link_details)$")
+    link: str = Field("", max_length=500)
+    resolutions: dict[str, Literal["mine", "site"]] = {}
+    modified: Optional[float] = None        # the file's date (ms), from the browser
+
+
+class UploadLinkLookup(BaseModel):
+    link: str = Field(..., min_length=1, max_length=500)
+    # the details typed so far (mode "link_details"): the answer lists the conflicts
+    title: str = ""
+    creator: str = ""
+    upload_date: Optional[str] = None
+    description: str = ""
+
+
+@router.post("/api/library/local/link")
+async def look_up_upload_link(body: UploadLinkLookup, user: AuthContext = Depends(require_permission("videos.upload"))):
+    """3.17.0: the site's details of a PMVHaven link, for an upload of a file you already have;
+    with typed details, also where they differ from the site's ("conflicts")."""
+    try:
+        found = await library_manager.lookup_upload_link(body.link, user.id)
+        mine = clean_mine(body.model_dump())
+    except LinkError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    return {**library_manager.public_lookup(found), "conflicts": find_conflicts(mine, found["details"])}
 
 
 @router.post("/api/library/local")
-def start_local_upload(body: LocalUploadStart, user: AuthContext = Depends(require_permission("videos.upload"))):
+async def start_local_upload(body: LocalUploadStart, user: AuthContext = Depends(require_permission("videos.upload"))):
     """Step 1 of an upload: checks the details and the free space, returns an
-    upload id. Step 2 sends the file itself to PUT /api/library/local/{id}."""
+    upload id. Step 2 sends the file itself to PUT /api/library/local/{id}.
+    3.17.0: with a PMVHaven link (mode), the site's details are looked up here."""
+    details = body.model_dump()
     try:
-        return library_manager.start_local_upload(body.model_dump(), user.username, user.id)
+        if body.mode != "manual":
+            details["linked"] = await library_manager.lookup_upload_link(body.link, user.id)
+        return library_manager.start_local_upload(details, user.username, user.id)
+    except LinkError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     except UploadError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 

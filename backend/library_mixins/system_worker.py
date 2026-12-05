@@ -241,6 +241,8 @@ class SystemWorkerMixin:
                 problems = await self._backup_copies(settings, summary, cfg, job_id, state, phase, overall)
                 done = copies - len(problems)
                 act.summary += f" · copies {done}/{copies}"
+        # 3.17.0: the videos' technical details checked against the files (its own entry on Tasks)
+        self.start_tech_check(source="auto")
         if not test["ok"]:
             self._report_backup_test(summary["name"], test)
         elif problems:

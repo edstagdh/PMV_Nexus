@@ -291,7 +291,7 @@ const pendingName = (p) => p.name || fileName(p.zip);
 
     <section v-if="data" class="card panel">
       <h2>{{ $t("Backup before installing an update") }}</h2>
-      <p class="help-text">{{ $t("Setup.exe, install.sh and install.bat make a backup of the database, the settings, your own performer photos and the playlist covers before they install an update — so if an update goes wrong, the library can be put back as it was (Restore), and the rest (thumbnails, previews, frames) made again by Repair/Update. It's encrypted when a backup password is set, and listed here as “before installing an update”.") }}</p>
+      <p class="help-text">{{ $t("Setup.exe, install.sh and install.bat make a backup of the database, the settings, your own performer photos and the playlist covers before they install an update — so if an update goes wrong, the library can be put back as it was (Restore), and the rest (thumbnails, previews, frames) made again by Repair / update. It's encrypted when a backup password is set, and listed here as “before installing an update”.") }}</p>
       <label class="switch"><input type="checkbox" :checked="data.installer_backup" :disabled="inst.saving" @change="saveInstaller({ installer_backup: $event.target.checked })">{{ $t("Make a backup before installing an update") }}</label>
       <div class="form-actions">
         <span>{{ $t("Delete them after") }}</span>

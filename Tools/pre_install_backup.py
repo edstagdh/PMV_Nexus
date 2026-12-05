@@ -8,7 +8,7 @@ replaces any file; install.sh and install.bat run it after the packages are inst
 app starts. It uses the installed app's own backup code, so the backup is one the app lists, tests
 and restores like any other (Management -> Backups): the database, the settings, the languages,
 your own performer photos and the playlist covers -- what can't be made again. Thumbnails,
-previews, frames and videos aren't in it (Repair/Update and the maintenance jobs make them again).
+previews, frames and videos aren't in it (Repair / update and the maintenance jobs make them again).
 Encrypted with the backup password when one is set.
 
 It's marked as made by the installer (job "installer", and data/installer_backups.json), so the

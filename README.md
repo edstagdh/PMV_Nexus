@@ -111,20 +111,21 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   skip, swipe for brightness and volume in fullscreen, and the screen turns to suit each video.
 
 ### Performers (ThePornDB, FansDB, StashDB)
-- Every performer name is matched to a **ThePornDB** profile: photos, age, measurements, bio, aliases, links and
-  similar performers you have. Clear matches link themselves; doubtful ones wait for you to pick.
+- Every performer name is matched on **ThePornDB, FansDB and StashDB** — each site you have a key for, all the same
+  way: photos, age, measurements, bio, aliases, links and similar performers you have. Clear matches link themselves;
+  doubtful ones wait for you to pick, per site. Not everyone is on every site; any one counts as matched.
 - **Aliases merge:** different names of the same person show as one, and each performer has a page with all their
   videos. You can add your own photos.
-- **Performer badges are coloured by gender** (female, male, trans / non-binary, unknown). For performers who aren't
-  on ThePornDB, set it by hand.
+- **Performer badges are coloured by gender** (female, male, trans / non-binary, unknown). For performers no site
+  has, set it by hand.
 - **Favourite performers** (per user): ♥ on their badges, and a library sort that puts their videos first or last.
-- **ThePornDB, FansDB and StashDB together:** link a performer to all three, with photos from each (up to 10 site
-  photos) and a table of the details the sites disagree on.
+- **ThePornDB, FansDB and StashDB together:** a performer linked to several sites gets photos from each (up to 10,
+  in the site order you set) and the details most sites agree on.
 - **Recognised by face:** finds performers in videos by comparing the faces in each video's pictures with their
   photos — **completely offline** (OpenCV). Nothing is added without your OK (an approval adds the performer to the
   video); every decision can be undone. Sortable, in pages, with where in the video each face is.
-- **Not on ThePornDB?** Search **FansDB** or **StashDB** by hand, or type their details, links and up to 30 photos in
-  yourself — from your computer or from a link the server fetches safely.
+- **On none of them?** Type their details, links and up to 30 photos in yourself — from your computer or from a link
+  the server fetches safely.
 - **The Wall:** a 3D graph of who appears with whom, or which tags go together (2D view optional); click a performer
   or tag to see all its videos, or let **Random** choose one. Nearly every part of it can be set to your liking.
 
@@ -459,10 +460,10 @@ is needed to run it. To change the interface itself, see `ui/README.md` (require
 - **Per-item actions** — from the ⋮ menu or the video page: Edit details, Rename, Change thumbnail, Find songs, Repair / update, Re-encode… (HEVC, AV1 or AVC, with this time's settings), Add to playlist, Remove (plus any extensions' actions).
 - **Playlists** — manual (ordered by hand) or smart (filled by a saved library filter), private or public to the app's other users; play in order or shuffled with next / previous, repeat and autoplay.
 - **Mini-player** — leave a playing video's page and it keeps playing in a floating, draggable player while you browse; a tab reload brings it back paused at the same moment.
-- **Upload** — add videos from your own computer with all their details; thumbnail, preview and technical details are made from the file.
+- **Upload** — add videos from your own computer with all their details; thumbnail, preview and technical details are made from the file. With a PMVHaven link, a video you downloaded before becomes that PMVHaven video (its details from the site, yours added, differences shown to pick from).
 - **Queues** — waiting downloads can be moved to the front/back or up/down on the Tasks page; waiting re-encodes up/down.
 - **My Settings** (sidebar) — your own interface preferences. App-wide settings (folders, downloads, re-encode, duplicate scan, credentials, opening the app) are under **Server Settings**.
-- **Maintenance** — **Management → Maintenance** has sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, untracked files and the video file check.
+- **Maintenance** — **Management → Maintenance** has sync from metadata files, sync with PMVHaven, repair everything, a technical details check (also after every backup), seekbar previews, video frames, untracked files and the video file check.
 - **Everything else** — performers, songs, names, duplicates, the Scheduler, users and permissions, backups, stats and logs: see the [Guide](docs/GUIDE.md).
 
 ---

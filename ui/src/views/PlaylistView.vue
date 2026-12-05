@@ -21,7 +21,8 @@ import { player, playPlaylist } from "../stores/player.js";
 import { toast } from "../stores/toast.js";
 import { setPageTitle } from "../lib/title.js";
 import { loadFavorites } from "../stores/favorites.js";
-import { creatorText } from "../lib/creators.js";
+import { creatorText, makers, uploadedBy } from "../lib/creators.js";
+import { perfClass, perfTitle } from "../stores/performerBadges.js";
 
 const props = defineProps({ id: String });
 const router = useRouter();
@@ -88,10 +89,13 @@ async function removeItem(item) {
 }
 async function removePlaylist() {
   if (!(await askConfirm(t("Delete the playlist “{name}”? The videos themselves stay in the library.", { name: pl.value.name }), { ok: t("Delete"), danger: true }))) return;
-  try { await api(`/api/playlists/${props.id}`, { method: "DELETE" }); toast("Playlist deleted"); router.push({ name: "playlists" }); }
+  try { await api(`/api/playlists/${props.id}`, { method: "DELETE" }); toast(t("Playlist deleted")); router.push({ name: "playlists" }); }
   catch (err) { toast(err.message || t("Could not delete it"), { type: "error" }); }
 }
 function saved(p) { editing.value = false; pl.value = p; }
+// 3.17.0: a creator / performer / tag opens the library filtered by it (like the library's own cards)
+function filterBy(kind, value) { router.push({ name: "library", query: { [kind]: value } }); }
+const canRemove = computed(() => pl.value?.can_edit && manual.value);
 
 // ---- list or grid (remembered per browser) ----
 const VIEW_KEY = "pmv-playlist-view";
@@ -219,14 +223,28 @@ onBeforeUnmount(() => clearTimeout(findTimer));
             <span class="thumb"><VideoThumb :item="it" compact /></span>
             <span class="text">
               <span class="t">{{ it.title || it.url }}</span>
-              <span class="muted small">{{ creatorText(it) }}<template v-if="it.tech_duration"> · {{ it.tech_duration }}</template></span>
             </span>
           </button>
+          <span class="details">
+            <span class="small meta">
+              <template v-for="(c, i) in makers(it)" :key="c"><span v-if="i" class="muted">, </span><button class="linkish text-creator"
+                :title="uploadedBy(it) ? $t('Show videos by {name} (uploaded by {uploader})', { name: c, uploader: uploadedBy(it) }) : $t('Show videos by {name}', { name: c })"
+                @click="filterBy('creator', c)">{{ c }}</button></template>
+              <span v-if="uploadedBy(it)" class="muted">{{ $t("uploaded by {name}", { name: uploadedBy(it) }) }}</span>
+              <span v-if="it.tech_duration" class="muted">{{ it.tech_duration }}</span>
+            </span>
+            <span v-if="it.performers?.length || it.tags?.length" class="chips">
+              <button v-for="p in it.performers || []" :key="`p${p}`" class="chip chip-performer" :class="perfClass(p)" :title="perfTitle(p)" @click="filterBy('performer', p)">{{ p }}</button>
+              <button v-for="tg in (it.tags || []).slice(0, 8)" :key="`t${tg}`" class="chip chip-tag" @click="filterBy('tag', tg)">#{{ tg }}</button>
+              <span v-if="(it.tags || []).length > 8" class="muted small" :title="it.tags.slice(8).join(', ')">+{{ it.tags.length - 8 }}</span>
+            </span>
+          </span>
           <span v-if="pl.can_edit && manual" class="tools">
             <button class="btn btn-ghost btn-icon btn-sm" :title="$t('Move up')" :disabled="n === 0" @click="move(n, -1)">↑</button>
             <button class="btn btn-ghost btn-icon btn-sm" :title="$t('Move down')" :disabled="n === pl.items.length - 1" @click="move(n, 1)">↓</button>
           </span>
           <RouterLink :to="{ name: 'video', params: { id: it.id } }" class="btn btn-ghost btn-icon btn-sm open-page" :title="$t('Open the video page without playing the playlist')"><Icon name="external" :size="15" /></RouterLink>
+          <button v-if="canRemove" class="btn btn-ghost btn-icon btn-sm remove" :title="$t('Remove from this playlist')" @click="removeItem(it)"><Icon name="x" :size="15" /></button>
           <ActionMenu :item="it" context="playlist" :extra="menuExtra(it)" />
         </li>
       </ol>
@@ -241,9 +259,18 @@ onBeforeUnmount(() => clearTimeout(findTimer));
           </button>
           <div class="tile-head">
             <RouterLink :to="{ name: 'video', params: { id: it.id } }" class="t" :title="$t('Open the video page without playing the playlist')">{{ it.title || it.url }}</RouterLink>
+            <button v-if="canRemove" class="btn btn-ghost btn-icon btn-sm remove" :title="$t('Remove from this playlist')" @click="removeItem(it)"><Icon name="x" :size="15" /></button>
             <ActionMenu :item="it" context="playlist" :extra="menuExtra(it)" />
           </div>
-          <span class="muted small">{{ creatorText(it) }}</span>
+          <span class="small meta">
+            <template v-for="(c, i) in makers(it)" :key="c"><span v-if="i" class="muted">, </span><button class="linkish text-creator"
+              :title="uploadedBy(it) ? $t('Show videos by {name} (uploaded by {uploader})', { name: c, uploader: uploadedBy(it) }) : $t('Show videos by {name}', { name: c })"
+              @click="filterBy('creator', c)">{{ c }}</button></template>
+          </span>
+          <span v-if="it.performers?.length" class="chips">
+            <button v-for="p in it.performers.slice(0, 3)" :key="p" class="chip chip-performer" :class="perfClass(p)" :title="perfTitle(p)" @click="filterBy('performer', p)">{{ p }}</button>
+            <span v-if="it.performers.length > 3" class="muted small" :title="it.performers.slice(3).join(', ')">+{{ it.performers.length - 3 }}</span>
+          </span>
         </li>
       </ol>
     </template>
@@ -268,12 +295,19 @@ onBeforeUnmount(() => clearTimeout(findTimer));
 .handle { cursor: grab; color: var(--text-dim); display: grid; place-items: center; }
 .num { width: 1.75rem; text-align: center; font-size: 0.78rem; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .row.current .num { color: var(--accent); }
-.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.75rem; border: 0; background: none; padding: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.main { flex: 0 1 26rem; min-width: 0; display: flex; align-items: center; gap: 0.75rem; border: 0; background: none; padding: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .main > .thumb { width: 9rem; flex-shrink: 0; }
 .text { min-width: 0; display: flex; flex-direction: column; gap: 0.125rem; }
 .t { font-weight: 600; font-size: 0.9rem; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .small { font-size: 0.78rem; }
 .tools { display: flex; gap: 0.125rem; }
+.details { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem; }
+.meta { display: flex; flex-wrap: wrap; gap: 0.125rem 0.625rem; align-items: center; min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+.chips .chip { height: 1.375rem; font-size: 0.72rem; padding: 0 0.5rem; max-width: 10rem; }
+.linkish { border: 0; background: none; padding: 0; color: var(--text-2); font: inherit; cursor: pointer; }
+.linkish:hover { color: var(--accent); }
+.remove:hover { color: var(--danger); }
 .page-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .views { display: flex; gap: 2px; padding: 2px; margin-inline-start: auto; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
 .views .btn { height: 2.125rem; width: 2.125rem; border: 0; background: none; }
@@ -308,6 +342,8 @@ onBeforeUnmount(() => clearTimeout(findTimer));
 @media (max-width: 56rem) {
   .main > .thumb { width: 6.5rem; }
   .tools, .open-page { display: none; }
+  .row { flex-wrap: wrap; }
+  .details { flex-basis: 100%; padding-inline-start: 2.25rem; }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.75rem), 1fr)); gap: 1.125rem 0.75rem; }
 }
 </style>

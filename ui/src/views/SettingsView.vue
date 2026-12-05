@@ -191,7 +191,7 @@ function resetTab() {
   const keys = {
     appearance: ["textScale", "goneColor", "chipColorsOn", "chipColors", "customTheme"],
     library: ["defaultSort", "defaultDir", "badges", "tablePreviewScale", "groupCodecs"],
-    video: ["sharedScenes", "relatedCount", "relatedOrder", "relatedBadges", "suggestKeepOpen", "miniPlayer", "abRepeat", "touchSides", "resumePlayback", "videoFrames", "frameSearch", "rememberVolume", "startVolume", "watchedBar", "panicKeys"],
+    video: ["sharedScenes", "relatedCount", "relatedOrder", "playlistPlay", "queueCollapsed", "relatedBadges", "suggestKeepOpen", "miniPlayer", "abRepeat", "touchSides", "resumePlayback", "videoFrames", "frameSearch", "rememberVolume", "startVolume", "watchedBar", "panicKeys"],
     notifications: ["toasts"],
     wall: WALL_GROUPS.flatMap((g) => g.items.map((it) => it.key)),
     faces: FACES_GROUPS.flatMap((g) => g.items.map((it) => it.key)),
@@ -397,6 +397,16 @@ function commitVolume() { if (volumeDraft.value !== null) { savePref("startVolum
         <select class="select" :value="session.prefs.relatedOrder" :aria-label="$t('Which related videos')" @change="savePref('relatedOrder', $event.target.value)">
           <option value="best">{{ $t("Best matches") }}</option>
           <option value="random">{{ $t("Random from all related") }}</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="label">
+          <strong>{{ $t("Playing a playlist") }}</strong>
+          <span class="muted">{{ $t("What the ▶ button on the Playlists page does. The playlist's own page still has both.") }}</span>
+        </div>
+        <select class="select" :value="session.prefs.playlistPlay" :aria-label="$t('Playing a playlist')" @change="savePref('playlistPlay', $event.target.value)">
+          <option value="order">{{ $t("In its order") }}</option>
+          <option value="shuffle">{{ $t("Shuffled") }}</option>
         </select>
       </div>
       <div class="row top">

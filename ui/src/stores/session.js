@@ -55,6 +55,8 @@ export const DEFAULT_UI = Object.freeze({
   tablePreviewScale: 200,
   relatedCount: 15,
   relatedOrder: "best",   // 3.9.0: "best" matches first, or "random" among all related ones
+  playlistPlay: "order",  // 3.17.0: Play on the Playlists page: "order" (as it is) or "shuffle"
+  queueCollapsed: false,  // 3.17.0: the playlist beside the player, folded to its header
   // 3.13.0: the video page's "Faces found" and "Shares scenes with": "open" | "collapsed" | "hidden"
   videoFaces: "collapsed",
   videoFacesPageSize: 6,  // faces waiting for you shown at a time on the video page (1-50)
@@ -154,6 +156,8 @@ export function normalizeUi(raw) {
     tablePreviewScale: clampNum(r.tablePreviewScale, 100, 400, DEFAULT_UI.tablePreviewScale),
     relatedCount: Math.round(clampNum(r.relatedCount, 0, 40, DEFAULT_UI.relatedCount)),
     relatedOrder: r.relatedOrder === "random" ? "random" : "best",
+    playlistPlay: r.playlistPlay === "shuffle" ? "shuffle" : "order",
+    queueCollapsed: r.queueCollapsed === true,
     videoFaces: pick(r.videoFaces, ["open", "collapsed", "hidden"], DEFAULT_UI.videoFaces),
     videoFacesPageSize: Math.round(clampNum(r.videoFacesPageSize, 1, 50, DEFAULT_UI.videoFacesPageSize)),
     sharedScenes: pick(r.sharedScenes, ["open", "collapsed", "hidden"], DEFAULT_UI.sharedScenes),
@@ -293,7 +297,7 @@ function uiSnapshot() {
   return normalizeUi({
     view: p.view, pageSize: p.pageSize, performersPageSize: p.performersPageSize, textScale: p.textScale, badges: p.badges, goneColor: p.goneColor,
     backMode: p.backMode, suggestKeepOpen: p.suggestKeepOpen, groupCodecs: p.groupCodecs, miniPlayer: p.miniPlayer, abRepeat: p.abRepeat, touchSides: p.touchSides, resumePlayback: p.resumePlayback, videoFrames: p.videoFrames, tabOrder: p.tabOrder, savedSearches: p.savedSearches, frameSearch: p.frameSearch, rememberVolume: p.rememberVolume, startVolume: p.startVolume, watchedBar: p.watchedBar, panicKeys: p.panicKeys, language: p.language, toasts: p.toasts, defaultSort: p.defaultSort, defaultDir: p.defaultDir, tablePreviewScale: p.tablePreviewScale,
-    relatedCount: p.relatedCount, relatedOrder: p.relatedOrder,
+    relatedCount: p.relatedCount, relatedOrder: p.relatedOrder, playlistPlay: p.playlistPlay, queueCollapsed: p.queueCollapsed,
     videoFaces: p.videoFaces, videoFacesPageSize: p.videoFacesPageSize, sharedScenes: p.sharedScenes, facesPageSize: p.facesPageSize,
     facesPictureSize: p.facesPictureSize, facesMinScore: p.facesMinScore, facesSort: p.facesSort, facesDesc: p.facesDesc, wallPick: p.wallPick, wallPickAnimate: p.wallPickAnimate, wallPickSeconds: p.wallPickSeconds, wallZoomStep: p.wallZoomStep, wallZoomStart: p.wallZoomStart, wallStartView: p.wallStartView, wallAllow2d: p.wallAllow2d, wallStartWith: p.wallStartWith, wallTagCommon: p.wallTagCommon, wallTagMin: p.wallTagMin, wallPanel: p.wallPanel, wallMinShared: p.wallMinShared, wallWithCo: p.wallWithCo, wallMaxVideos: p.wallMaxVideos, wallTurnSpeed: p.wallTurnSpeed, wallMovePct: p.wallMovePct, wallArrows: p.wallArrows, wallDblClick: p.wallDblClick, wallHoverGrow: p.wallHoverGrow, wallHoverTitle: p.wallHoverTitle, wallDetails: p.wallDetails, wallGlide: p.wallGlide, wallKeySpeed: p.wallKeySpeed, wallPictureSize: p.wallPictureSize, wallDetail: p.wallDetail, wallLines: p.wallLines, wallTitles: p.wallTitles, wallBackground: p.wallBackground, wallHover: p.wallHover, wallHoverDelay: p.wallHoverDelay, wallHoverSize: p.wallHoverSize, relatedBadges: p.relatedBadges, chipColorsOn: p.chipColorsOn, chipColors: p.chipColors,
     customTheme: p.customTheme,
