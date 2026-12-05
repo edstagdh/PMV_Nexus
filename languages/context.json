@@ -2078,6 +2078,9 @@
  "Could not start the sync": [
   "ui/src/components/admin/SiteSyncPanel.vue"
  ],
+ "Could not stop": [
+  "ui/src/components/dialogs/SongsDialog.vue"
+ ],
  "Could not stop it": [
   "ui/src/components/JobList.vue",
   "ui/src/views/admin/SchedulerView.vue"
@@ -4125,6 +4128,9 @@
  "Kind": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
+ "Landscape": [
+  "ui/src/components/PhotoChooser.vue"
+ ],
  "Language": [
   "ui/src/components/LanguageSettings.vue",
   "ui/src/views/AuthView.vue",
@@ -5470,6 +5476,9 @@
  "Not listened to yet.": [
   "ui/src/components/dialogs/SongsDialog.vue"
  ],
+ "Not listening to this video now": [
+  "backend/routers/songs.py"
+ ],
  "Not looked up yet": [
   "ui/src/components/SitesPanel.vue"
  ],
@@ -5487,9 +5496,6 @@
  ],
  "Not password-protected — set a backup password below.": [
   "ui/src/views/admin/BackupsView.vue"
- ],
- "Not portrait": [
-  "ui/src/components/PhotoChooser.vue"
  ],
  "Not re-encoded, the file looks damaged: {title}": [
   "backend/library_mixins/reencode_worker.py"
@@ -8259,6 +8265,7 @@
  ],
  "Stop": [
   "ui/src/components/JobList.vue",
+  "ui/src/components/dialogs/SongsDialog.vue",
   "ui/src/components/upload/PreviewStep.vue",
   "ui/src/views/admin/FacesView.vue",
   "ui/src/views/admin/SchedulerView.vue"
@@ -8268,6 +8275,9 @@
  ],
  "Stop downloads below (% free)": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Stop listening — the songs heard so far stay": [
+  "ui/src/components/dialogs/SongsDialog.vue"
  ],
  "Stop playing this playlist": [
   "ui/src/components/PlayQueue.vue"
@@ -8300,6 +8310,9 @@
  "Stopped: {job}": [
   "backend/library_mixins/core.py"
  ],
+ "Stopping after this sample…": [
+  "ui/src/components/dialogs/SongsDialog.vue"
+ ],
  "Stopping “{name}”…": [
   "ui/src/components/JobList.vue",
   "ui/src/views/admin/SchedulerView.vue"
@@ -8307,6 +8320,7 @@
  "Stopping…": [
   "backend/activity.py",
   "ui/src/components/JobList.vue",
+  "ui/src/components/dialogs/SongsDialog.vue",
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "Stored encrypted in {code1}. Keep the {code2} folder private.": [
@@ -9194,7 +9208,8 @@
   "backend/library_mixins/repair_worker.py"
  ],
  "This job can't be stopped right now": [
-  "backend/activity.py"
+  "backend/activity.py",
+  "backend/library_mixins/songs.py"
  ],
  "This job is already running": [
   "backend/library_mixins/scheduler_worker.py"
@@ -10764,7 +10779,7 @@
   "ui/src/views/PerformersView.vue",
   "ui/src/views/UploadView.vue"
  ],
- "{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added": [
+ "{n} performers checked: {removed} photos removed (landscape, the same as another, or more than one face), {added} added": [
   "backend/library_mixins/performer_photos.py"
  ],
  "{n} performers looked at: nothing new to link": [

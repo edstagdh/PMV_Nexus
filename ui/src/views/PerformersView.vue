@@ -173,6 +173,8 @@ const start = computed(() => (pageNow.value - 1) * perPage.value);
 const onPage = computed(() => list.value.slice(start.value, start.value + perPage.value));
 // Where the "not matched" part starts, for a divider line.
 const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "favorites" ? list.value.findIndex((p) => !matched(p)) : -1));
+// 3.17.1: a square photo (FansDB / StashDB often have only one) is shown whole in the 2:3 frame.
+const fitSquare = (e) => e.target.classList.toggle("fit", e.target.naturalHeight < e.target.naturalWidth * 1.1);
 </script>
 
 <template>
@@ -247,7 +249,7 @@ const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "fa
           <div v-if="start + n === firstUnlinked && start + n > 0" class="divider"><span>{{ $t("Not matched") }}</span></div>
           <RouterLink :to="{ name: 'performer', params: { name: p.link } }" class="card-p" :title="sitesOf(p) ? `${p.name} — ${sitesOf(p)}` : p.name">
             <span class="pic">
-              <img v-if="p.photo" :src="p.photo" alt="" loading="lazy" decoding="async" @error="p.photo = null">
+              <img v-if="p.photo" :src="p.photo" alt="" loading="lazy" decoding="async" @load="fitSquare" @error="p.photo = null">
               <PerformerPlaceholder v-else :gender="p.gender" />
             </span>
             <span class="name"><span v-if="fav(p)" class="fav-mark" :title="$t('One of your favourites')">♥ </span>{{ p.name }}</span>
@@ -293,6 +295,7 @@ const firstUnlinked = computed(() => (show.value === "all" && sort.value !== "fa
 .card-p { display: flex; flex-direction: column; gap: 0.3rem; color: var(--text); text-decoration: none; min-width: 0; }
 .pic { display: block; aspect-ratio: 2 / 3; border-radius: var(--radius); overflow: hidden; background: var(--panel-2); transition: transform 0.15s, box-shadow 0.15s; }
 .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic img.fit { object-fit: contain; }
 .card-p:hover .pic, .card-p:focus-visible .pic { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(0 0 0 / 0.25); }
 .name { font-weight: 650; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { font-size: 0.76rem; }

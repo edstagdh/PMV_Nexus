@@ -3,7 +3,7 @@
 // (backend/library_mixins/site_matching.py): the candidates found by name, or a search; "This is
 // the one" links it, "Not on <site>" leaves the name alone there. Profile page and Maintenance.
 import { t } from "../lib/i18n.js";
-import { ref, computed } from "vue";
+import { ref, computed, onBeforeUnmount } from "vue";
 import Icon from "./Icon.vue";
 import { api, qs } from "../lib/api.js";
 import { toast } from "../stores/toast.js";
@@ -15,6 +15,26 @@ const q = ref(props.name);
 const results = ref(null);
 const busy = ref("");
 const list = computed(() => results.value || props.candidates);
+
+// 3.17.1: a bigger photo while the pointer is on a candidate's photo (held down on phones).
+const peek = ref(null);   // { src, style }
+const PEEK_W = 288, PEEK_H = 432, GAP = 12;
+function showPeek(e, c) {
+  if (!c.image) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const w = Math.min(PEEK_W, vw - 2 * GAP), h = Math.min(PEEK_H, vh - 2 * GAP);
+  let left = r.right + GAP;
+  if (left + w > vw - GAP) left = r.left - w - GAP;                 // no room on the right: on the left
+  if (left < GAP) left = Math.max(GAP, Math.min(vw - w - GAP, r.left + r.width / 2 - w / 2));   // phones: over it
+  const top = Math.max(GAP, Math.min(vh - h - GAP, r.top + r.height / 2 - h / 2));
+  peek.value = { src: c.image, style: { left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` } };
+}
+function hidePeek() { peek.value = null; }
+function onEnter(e, c) { if (e.pointerType === "mouse") showPeek(e, c); }
+function onDown(e, c) { if (e.pointerType !== "mouse") showPeek(e, c); }
+window.addEventListener("scroll", hidePeek, true);
+onBeforeUnmount(() => window.removeEventListener("scroll", hidePeek, true));
 
 async function search() {
   busy.value = "search";
@@ -46,7 +66,9 @@ async function skip() {
   <div class="picker">
     <ul v-if="list.length" class="cands">
       <li v-for="c in list" :key="c.id">
-        <img v-if="c.image" :src="c.image" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <img v-if="c.image" :src="c.image" alt="" loading="lazy" referrerpolicy="no-referrer" class="thumb"
+             @pointerenter="onEnter($event, c)" @pointerdown="onDown($event, c)" @pointerleave="hidePeek" @pointerup="hidePeek"
+             @pointercancel="hidePeek" @contextmenu.prevent>
         <span v-else class="noimg"><Icon name="user" :size="20" /></span>
         <span class="info">
           <strong>{{ c.name }}</strong><span v-if="c.disambiguation" class="muted"> ({{ c.disambiguation }})</span>
@@ -64,6 +86,11 @@ async function skip() {
       <button v-if="canSkip" type="button" class="btn btn-ghost btn-sm" :disabled="!!busy" :title="$t('No {site} profile for this name: leave it alone there', { site: label })"
               @click="skip">{{ $t("Not on {site}", { site: label }) }}</button>
     </form>
+    <Teleport to="body">
+      <div v-if="peek" class="site-peek" :style="peek.style" aria-hidden="true">
+        <img :src="peek.src" alt="" referrerpolicy="no-referrer">
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -77,4 +104,8 @@ async function skip() {
 .search { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .search .input { flex: 1 1 12rem; height: 2.25rem; }
 @media (max-width: 40rem) { .cands li { flex-wrap: wrap; } }
+.thumb { cursor: zoom-in; -webkit-touch-callout: none; user-select: none; -webkit-user-drag: none; }
+.site-peek { position: fixed; z-index: 150; pointer-events: none; display: grid; place-items: center; padding: 0.375rem;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 12px 32px rgb(0 0 0 / 0.4); }
+.site-peek img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: calc(var(--radius) - 2px); display: block; }
 </style>

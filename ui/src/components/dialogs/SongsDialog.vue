@@ -33,6 +33,14 @@ async function scan() {
   catch (err) { error.value = err.message || t("Could not start"); }
   finally { starting.value = false; }
 }
+// 3.17.1: Stop -- ends after the sample it's listening to; what's heard so far stays below.
+const stopping = ref(false);
+async function stopScan() {
+  stopping.value = true;
+  try { await api(`/api/library/${id}/songs/stop`, { method: "POST" }); await load(); }
+  catch (err) { error.value = err.message || t("Could not stop"); }
+  finally { stopping.value = false; }
+}
 const running = computed(() => data.value?.running);
 const last = computed(() => data.value?.last_scan);
 const when = (ts) => new Date(ts * 1000).toLocaleString(locale());
@@ -56,7 +64,11 @@ onBeforeUnmount(() => { clearTimeout(timer); stop?.(); });
 
       <section class="block">
         <div v-if="running" class="progress">
-          <strong>{{ running.state === "waiting" ? $t("Waiting for another scan to finish…") : $t("Listening…") }}</strong>
+          <div class="scan-row">
+            <strong>{{ running.stopping ? $t("Stopping after this sample…") : running.state === "waiting" ? $t("Waiting for another scan to finish…") : $t("Listening…") }}</strong>
+            <button class="btn btn-sm" :disabled="stopping || running.stopping" :title="$t('Stop listening — the songs heard so far stay')" @click="stopScan">
+              {{ running.stopping || stopping ? $t("Stopping…") : $t("Stop") }}</button>
+          </div>
           <span v-if="running.total" class="muted small">{{ $t("sample {done} of {total}", { done: running.done, total: running.total }) }} · {{ $tn("{n} song so far", "{n} songs so far", running.found) }}
             <template v-if="running.found"> {{ $t("— listed below as they're heard; you can add them now") }}</template></span>
           <div class="bar" :class="{ indeterminate: !running.total }"><div :style="{ width: `${running.total ? (running.done / running.total) * 100 : 30}%` }" /></div>

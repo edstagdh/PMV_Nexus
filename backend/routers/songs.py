@@ -2,6 +2,7 @@
 Songs (2.14.0, library_mixins/songs.py) -- all need songs.manage:
 
   POST /api/library/{id}/songs/scan          {"method"?} start finding songs in one video (in the background)
+  POST /api/library/{id}/songs/stop          stop it after the sample it's on (3.17.1); what's heard stays
   GET  /api/library/{id}/songs               its scan state, last scan, pending suggestions, current music
   GET  /api/songs                            Management -> Songs: pending suggestions per video + counts
   GET  /api/songs/methods                    the default song-finding method and whether Gemini's key is saved
@@ -63,6 +64,16 @@ async def scan_video(video_id: str, payload: Optional[ScanRequest] = None, user:
         return library_manager.start_song_scan(video_id, user.username, method)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/api/library/{video_id}/songs/stop")
+def stop_scan(video_id: str, user: AuthContext = Depends(_songs)):
+    try:
+        return library_manager.stop_song_scan(video_id, user.username)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=L("Not listening to this video now")) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get("/api/library/{video_id}/songs")

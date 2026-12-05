@@ -78,6 +78,8 @@ async function remove(photo) {
   finally { busy.value = ""; }
 }
 function drop(e) { over.value = false; upload(e.dataTransfer?.files || []); }
+// 3.17.1: a square photo (FansDB / StashDB often have only one) is shown whole in the 2:3 frame.
+const fitSquare = (e) => e.target.classList.toggle("fit", e.target.naturalHeight < e.target.naturalWidth * 1.1);
 </script>
 
 <template>
@@ -102,7 +104,7 @@ function drop(e) { over.value = false; upload(e.dataTransfer?.files || []); }
     </form>
     <ul v-if="performer.custom_photos.length" class="grid">
       <li v-for="c in performer.custom_photos" :key="c.id" :class="{ main: c.main }">
-        <img :src="c.url" alt="" loading="lazy">
+        <img :src="c.url" alt="" loading="lazy" @load="fitSquare">
         <span v-if="c.main" class="badge">{{ $t("Shown first") }}</span>
         <div class="acts">
           <button class="btn btn-sm" :disabled="!!busy" :title="c.main ? $t('Show ThePornDB\'s main photo first again') : $t('Make this the main photo')"
@@ -125,6 +127,7 @@ function drop(e) { over.value = false; upload(e.dataTransfer?.files || []); }
 .grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.75rem; }
 .grid li { position: relative; display: flex; flex-direction: column; gap: 0.35rem; }
 .grid img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: var(--radius); background: var(--panel-2); display: block; }
+.grid img.fit { object-fit: contain; }
 .grid li.main img { outline: 2px solid var(--accent); outline-offset: 2px; }
 .badge { position: absolute; top: 0.35rem; inset-inline-start: 0.35rem; font-size: 0.7rem; font-weight: 700; background: var(--accent); color: #fff; padding: 0.1rem 0.4rem; border-radius: 999px; }
 .acts { display: flex; gap: 0.3rem; }

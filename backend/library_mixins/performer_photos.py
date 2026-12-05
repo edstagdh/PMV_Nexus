@@ -2,7 +2,8 @@
 
 A profile shows up to MAX_PHOTOS (10) site photos: ThePornDB's first, then FansDB's, then
 StashDB's, as many as there's room for. Only portrait photos are kept (the photo frame is 2:3,
-a landscape or square one would sit in it with bands), and a photo that is one already shown --
+a landscape one would sit in it with wide bands) -- 3.17.1: and square ones (FansDB / StashDB
+often have a single 400 x 400 photo), shown whole in the frame -- and a photo that is one already shown --
 from any site, or one of your own -- is left out (same_picture): the same at another size or
 quality (64-bit difference hash, at most SAME_BITS of 64 different), or (3.14.1) cropped / zoomed
 (OpenCV feature points that map one onto the other, and the pixels where they overlap alike).
@@ -24,7 +25,7 @@ for performers not on ThePornDB, the photos a FansDB / StashDB link added as the
 (created_by "FansDB" / "StashDB").
 
 The first start of 3.14.0 checks every profile once ("Checking performer photos" on Tasks):
-landscape / square photos and duplicates go, and the gaps are filled from each site's other
+landscape photos and duplicates go, and the gaps are filled from each site's other
 photos when they can be downloaded. The daily performer job fills gaps later on.
 
 Also here: the site icons shown on the photos (site_icon), fetched from each site once.
@@ -47,8 +48,11 @@ from ..i18n import L
 from .. import activity, stashbox, tpdb
 from .performers import MAX_PHOTOS, _hamming, _safe_photo_name
 
-RULE = 3            # photo_info["rule"]: 2 = the 3.14.0 rules (faces counted); 3 = 3.14.1, crops of a photo too
+RULE = 4            # photo_info["rule"]: 2 = the 3.14.0 rules (faces counted); 3 = 3.14.1, crops of a photo too;
+                    # 4 = 3.17.1, square photos too (the "wide" ones of before are tried again: RECHECK_WIDE)
 PORTRAIT = 1.1      # height / width at least this: a portrait photo
+SQUARE = 0.9        # 3.17.1: height / width at least this is kept too (about square); below it: "wide"
+RECHECK_WIDE = 4    # a "wide" verdict made by a rule before this is tried again
 SAME_BITS = 6       # of 64: this close or closer = the same picture (about 90 % alike)
 MAX_CANDIDATES = 30  # ThePornDB photos looked at per profile (main image + posters)
 SITE_LABELS = {"FansDB": "fansdb", "StashDB": "stashdb", "Babepedia": "babepedia"}   # created_by of photos a link added -> site
@@ -81,6 +85,19 @@ def look_file(path) -> Optional[tuple[int, int, int]]:
 
 def portrait(lk) -> bool:
     return bool(lk) and lk[1] >= lk[0] * PORTRAIT
+
+
+def shown_shape(lk) -> bool:
+    """3.17.1: a photo shown in the 2:3 frame -- portrait or about square (not landscape)."""
+    return bool(lk) and lk[1] >= lk[0] * SQUARE
+
+
+def fresh_tried(tried: dict, rule) -> dict:
+    """3.17.1: the verdicts still good under the current rule -- "wide" ones from before square
+    photos were kept are dropped, so those photos are looked at again."""
+    if (rule or 0) >= RECHECK_WIDE:
+        return dict(tried or {})
+    return {u: v for u, v in (tried or {}).items() if v != "wide"}
 
 
 class Pic:
@@ -244,13 +261,13 @@ class PerformerPhotosMixin:
             return None
 
     async def _judge(self, data: bytes, seen: list, checked: bool = False) -> tuple[Optional[str], Optional[tuple], Optional[Pic]]:
-        """-> (verdict, look, Pic): "kept", "wide" (not portrait), "same" (one shown, maybe
+        """-> (verdict, look, Pic): "kept", "wide" (landscape; 3.17.1: square is kept), "same" (one shown, maybe
         cropped), "faces" (two or more), None (not a picture). `checked`: its faces were counted before."""
         lk = await asyncio.to_thread(look, data)
         if not lk:
             return None, None, None
         pic = Pic(lk[2], data)
-        if not portrait(lk):
+        if not shown_shape(lk):
             return "wide", lk, pic
         if await asyncio.to_thread(same_as, pic, seen):
             return "same", lk, pic
@@ -332,7 +349,7 @@ class PerformerPhotosMixin:
         pid, data = p["id"], p.get("data") or {}
         cands = self._tpdb_candidates(data)
         info = p.get("photo_info") or {}
-        tried: dict = dict(info.get("tried") or {})
+        tried: dict = fresh_tried(info.get("tried"), info.get("rule"))
         src: dict = dict(info.get("src") or {})
         legacy = self._legacy_tpdb_urls(data)
         folder = self.performer_photos_dir()
@@ -430,7 +447,7 @@ class PerformerPhotosMixin:
         link's own recorded names are ever removed (_remove_sb_photo_files). -> (new data, counts)."""
         from .. import images, safe_fetch
         st = {"kept": 0, "removed": 0, "added": 0}
-        tried: dict = dict(data.get("tried") or {})
+        tried: dict = fresh_tried(data.get("tried"), data.get("rule"))
         src: dict = dict(data.get("src") or {})
         folder = self.performer_photos_dir()
         names: list[str] = []
@@ -601,7 +618,7 @@ class PerformerPhotosMixin:
                 if not row:
                     continue
                 data = dict(row.get("data") or {})
-                tried: dict = dict(data.get("tried") or {})
+                tried: dict = fresh_tried(data.get("tried"), data.get("rule"))
                 label = "Babepedia" if box == "babepedia" else stashbox.BOXES.get(box, {}).get("label", box)
                 urls = self._bp_urls(row, display=True) if box == "babepedia" else data.get("images") or []
                 for url in [u for u in urls if isinstance(u, str)]:
@@ -726,7 +743,7 @@ class PerformerPhotosMixin:
                                                     "detail": st["name"]}) as act:
             await run()
             if act.kind == "performer_photos_check":   # not inside the daily job's own entry
-                act.summary = L("{n} performers checked: {removed} photos removed (not portrait, the same as another, or more than one face), {added} added",
+                act.summary = L("{n} performers checked: {removed} photos removed (landscape, the same as another, or more than one face), {added} added",
                                 n=st["done"], removed=st["removed"], added=st["added"])
         if st["removed"] or st["added"]:
             logger.info("Performer photos: {} checked, {} removed, {} added", st["done"], st["removed"], st["added"])

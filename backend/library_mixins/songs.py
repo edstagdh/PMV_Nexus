@@ -13,6 +13,9 @@ Songs (2.14.0): find the songs in a video and suggest them for its Music.
 
 One scan at a time (they share Shazam's patience); a scan asked for while
 another runs waits its turn.
+
+Stop (3.17.1, the video's Find songs window or Tasks): the scan ends after the sample
+it's listening to, and what it heard so far stays as suggestions (stop_song_scan).
 """
 from __future__ import annotations
 
@@ -36,7 +39,9 @@ class SongsMixin:
     def _songs_lock(self) -> asyncio.Lock:
         if self._song_lock is None:
             self._song_lock = asyncio.Lock()
-            self._song_state: dict = {}  # item id -> {"state": "waiting"|"scanning", "done", "total", "found"}
+            self._song_state: dict = {}  # item id -> {"state": "waiting"|"scanning", "done", "total", "found", "stopping"?}
+            self._song_stops: set = set()    # 3.17.1: item ids asked to stop after the sample they're on
+            self._song_acts: dict = {}       # 3.17.1: item id -> its own Tasks entry (Find songs from its page)
         return self._song_lock
 
     def _song_scannable(self, item) -> bool:
@@ -45,6 +50,7 @@ class SongsMixin:
     def _set_song_state(self, item_id: str, **state) -> None:
         if "state" in state and state["state"] is None:  # finished
             self._song_state.pop(item_id, None)
+            self._song_stops.discard(item_id)
         else:
             self._song_state[item_id] = {**self._song_state.get(item_id, {}), **state}
         self.db._note_change(["songs"])
@@ -91,8 +97,12 @@ class SongsMixin:
         if not use_shazam:  # Gemini only: no Shazam requests at all
             unmatched = list(times)
             taken = len(times)
+        stopped = False
         async with rec.ShazamClient() as shazam:
             for i, at in enumerate(times if use_shazam else []):
+                if item.id in self._song_stops:   # 3.17.1: Stop -- after the sample it was on
+                    stopped = True
+                    break
                 wav = await asyncio.to_thread(rec.cut_sample, item.video_path, at)
                 taken += 1
                 if on_sample:
@@ -119,7 +129,7 @@ class SongsMixin:
                         logger.warning("Song scan of '{}': {}", item.title, exc)
                         if not key:
                             raise
-                    if i < len(times) - 1:
+                    if i < len(times) - 1 and item.id not in self._song_stops:
                         await rec.polite_pause()
                 if song:
                     add(at, song)
@@ -130,7 +140,10 @@ class SongsMixin:
         gemini_used, gemini_note = 0, None
         # Where Gemini listens: the spots Shazam missed, or (both / Gemini only) any spot.
         spots = unmatched if method == "shazam_gemini" else list(times)
-        if method != "shazam" and not key:
+        stopped = stopped or item.id in self._song_stops
+        if stopped:
+            pass   # 3.17.1: no Gemini after a Stop
+        elif method != "shazam" and not key:
             gemini_note = "Gemini skipped: no API key saved"
         elif key and spots and rec.gemini_paused():
             gemini_note = "Gemini skipped: its free models were out of quota a moment ago"
@@ -143,6 +156,9 @@ class SongsMixin:
             picked = spots[::step][:limit]
             first = len(times) if use_shazam else 0  # Shazam's samples came first: Gemini's clips count on from there
             for n, at in enumerate(picked):
+                if item.id in self._song_stops:
+                    stopped = True
+                    break
                 if on_sample:
                     on_sample(first + n + 1, first + len(picked), len(songs))
                 start = max(0.0, min(at, duration - rec.GEMINI_SAMPLE))
@@ -165,11 +181,13 @@ class SongsMixin:
         if not use_shazam:
             taken = gemini_used  # Gemini only: its clips are the samples
         new = [{**s, "samples": taken} for k, s in songs.items() if k not in have]
-        pending = self.db.store_song_suggestions(item.id, sorted(new, key=lambda s: -s["hits"]))
+        # A stopped scan heard only part of the video: songs waiting from an earlier scan stay too.
+        pending = self.db.store_song_suggestions(item.id, sorted(new, key=lambda s: -s["hits"]), final=not stopped)
         how = {"shazam": "Shazam", "shazam_gemini": "Shazam, then Gemini", "both": "Shazam and Gemini",
                "gemini": "Gemini"}[method]
         heard = f"{gemini_used} Gemini clips" if not use_shazam else f"{taken} samples"
-        detail = (f"{how}: {len(songs)} song(s) heard in {heard}"
+        detail = ((f"Stopped after {heard}: {len(songs)} song(s) heard" if stopped else
+                   f"{how}: {len(songs)} song(s) heard in {heard}")
                   + (f", {len(songs) - len(new)} already listed" if len(songs) != len(new) else "")
                   + (f" ({retries} retried a bit later)" if retries else "")
                   + (f" (Gemini: {gemini_used} clips)" if gemini_used and use_shazam else "")
@@ -177,7 +195,7 @@ class SongsMixin:
                   + (f"; {gemini_note}" if gemini_note else ""))
         self.db.save_song_scan(item.id, taken, len(songs), "done", detail)
         logger.info("Song scan of '{}' [{}]: {}", item.title, item.id, detail)
-        return {"samples": taken, "found": len(songs), "new": pending, "detail": detail}
+        return {"samples": taken, "found": len(songs), "new": pending, "detail": detail, "stopped": stopped}
 
     # ------------------------------------------------------------ from a video's page
     def start_song_scan(self, item_id: str, user: str, method: Optional[str] = None) -> dict:
@@ -205,9 +223,20 @@ class SongsMixin:
         def on_sample(done, total, found):
             self._set_song_state(item.id, done=done, total=total, found=found)
 
+        task = asyncio.current_task()
+
+        def stop() -> None:
+            """3.17.1: still waiting -> not started at all; listening -> ends after this sample."""
+            if (self._song_state.get(item.id) or {}).get("state") == "waiting":
+                task.cancel()
+            else:
+                self._song_stops.add(item.id)
+                self._set_song_state(item.id, stopping=True)
+
         try:
-            async with activity.track("song_scan", L('Finding songs: {title}', title=title_of(item)), stop=True, progress=progress,
+            async with activity.track("song_scan", L('Finding songs: {title}', title=title_of(item)), stop=stop, progress=progress,
                                       item=activity.item_ref(item)) as act:
+                self._song_acts[item.id] = act
                 async with lock:
                     self._set_song_state(item.id, state="scanning")
                     result = await self._scan_video(item, on_sample, method)
@@ -222,7 +251,27 @@ class SongsMixin:
             logger.exception("Song scan of {} failed", item.id)
             self.db.save_song_scan(item.id, 0, 0, "failed", f"{exc.__class__.__name__}: {exc}")
         finally:
+            self._song_acts.pop(item.id, None)
             self._set_song_state(item.id, state=None)
+
+    def stop_song_scan(self, item_id: str, user: str) -> dict:
+        """3.17.1: Stop in the video's Find songs window. Its own scan: like Stop on Tasks. One video
+        of a batch (Scheduler, picked in the Library): only this video stops, the batch goes on."""
+        self._songs_lock()
+        st = self._song_state.get(item_id)
+        if not st:
+            raise KeyError(item_id)
+        act = self._song_acts.get(item_id)
+        if act is not None:
+            if act.stopped_by is None:
+                act.request_stop(user)
+        elif st.get("state") == "scanning":
+            self._song_stops.add(item_id)
+            self._set_song_state(item_id, stopping=True)
+        else:
+            raise ValueError(L("This job can't be stopped right now"))
+        logger.debug("Song scan of [{}] stopped by {}", item_id, user)
+        return self._song_state.get(item_id) or {}
 
     def song_status(self, item_id: str) -> dict:
         self._songs_lock()

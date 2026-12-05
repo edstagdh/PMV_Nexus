@@ -537,7 +537,7 @@ How it works:
     Management → Maintenance → Performers runs it straight away; **Retry not found** looks up the names no site had.
   - Names that could be several people are listed per site in **Management → Maintenance → Performers** (**To review
     on …**). **Pick** shows the candidates and a search of that site; **This is the one** links it; **Not on …** leaves
-    the name alone on that site.
+    the name alone on that site. Point at a candidate's photo to see it bigger (3.17.1; on a phone, hold it).
   - **Profiles on the sites** on a performer's page: one row per site (in the order set in **Server Settings →
     Performers → Order of the sites**) with what's linked — **Refresh** (read it again), **Wrong person?** (pick another),
     **Unlink** — or **Find…** / **Pick…** when it isn't. **Unlink** leaves the name alone on that site from then on, so
@@ -587,7 +587,7 @@ How it works:
   StashDB). Each photo shows where it came from in its top corner: the site's own icon (fetched from the site once and
   kept in `data/site_icons`; its name when the site has none). Photos you added have no badge.
 - **Choose photos** (3.15.0, on a performer's page, people with the Performers permission): every photo ThePornDB,
-  FansDB, StashDB and Babepedia have for them, with what the app thought of each (**Not portrait**, **Same as another**,
+  FansDB, StashDB and Babepedia have for them, with what the app thought of each (**Landscape**, **Same as another**,
   **Two or more faces**). Click photos to choose up to 10, in the order to show them (arrows move one earlier / later);
   click a chosen one (or its pencil) to set **the part shown**: drag the 2:3 frame, change its size with the slider or
   the mouse wheel (arrow keys and + / − work too) — a landscape photo can be used this way. **Save** makes them the
@@ -699,8 +699,9 @@ How it works:
 - **ThePornDB, FansDB and StashDB together** (3.12.0; 3.14.0): a performer on ThePornDB can also be linked to FansDB
   and StashDB (**Profiles on the sites** on the profile).
   - **Photos:** in the order of the sites (ThePornDB's first by default, then FansDB's, then StashDB's), until there are 10 (ThePornDB's are looked for
-    among its main image and up to 30 posters). Only **portrait** photos are kept (the frame is 2:3: a landscape or
-    square one would sit in it with bands). A photo that is one already shown — from any site, or one of your own — is
+    among its main image and up to 30 posters). Only **portrait** and (3.17.1) **square** photos are kept (the frame is
+    2:3: a landscape one would sit in it with wide bands; a square one is shown whole, with narrow bands — FansDB and
+    StashDB often have a single 400 × 400 photo). A photo that is one already shown — from any site, or one of your own — is
     left out: the same photo at another size or quality, and (3.14.1) the same photo cropped, zoomed in or shifted
     (found by matching points between the two and comparing the pixels where they overlap; another photo from the same
     shoot, where the person moved, isn't the same). When the face models are there (Management → Faces), a photo with
@@ -711,7 +712,8 @@ How it works:
     performer's site photos once (**Checking performer photos** on
     Tasks, can be stopped; it carries on at the next start): landscape and square photos, duplicates and photos with
     two faces are removed, and the gaps are filled from the sites' other photos. Photos you added yourself are never
-    removed by this. Later, **Match & refresh performers** fills gaps (e.g. after a site link).
+    removed by this. Later, **Match & refresh performers** fills gaps (e.g. after a site link). The first start of
+    3.17.1 checks them once more and looks again at the photos left out as not portrait, keeping the square ones.
   - **Details:** when two or three sites are linked, each detail shows what most of them say — birthday, died,
     ethnicity, hair, eyes, height, measurements, cup size, enhanced, tattoos, piercings, career start and end — e.g.
     "34H-27-42" from two sites wins over "34H-42-27" from one, "H" over "34H". A tie goes to ThePornDB, then FansDB.
@@ -841,6 +843,9 @@ server. What's heard is **suggested**, never added by itself:
   syncs keep it); **Dismiss** hides it for good for that video. Listening again doesn't bring back songs you added or
   dismissed, nor songs the video already lists. **Add all sure ones** adds every song heard twice or more (not ones
   only the AI named).
+- **Stop** (3.17.1) in the Find songs window ends the scan after the sample it's listening to — e.g. when the first
+  sample already found the song of the whole video. The songs heard so far stay; ones still waiting from an earlier
+  scan stay too. Stop on **Tasks** does the same.
 - **Find songs now** listens to videos that have no music (and weren't listened to in the last 30 days), up to 20 per
   run, newest first. To do it regularly: **Scheduler → new job → Find songs in videos without music**. For picked
   videos: **Select** in the library → **Find songs**.

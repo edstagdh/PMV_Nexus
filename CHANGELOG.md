@@ -4,6 +4,22 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.1] - 2026-12-06
+
+### Added
+- **Stop in the Find songs window:** ends the scan after the sample it's listening to (e.g. the first sample already
+  found the song of the whole video). The songs heard so far stay, and so do songs waiting from an earlier scan.
+  Stop on Tasks does the same for a video's own scan; for a video in a batch (Scheduler, Select → Find songs) only
+  that video stops and the batch goes on.
+- **Bigger photo when matching performers:** pointing at a candidate's photo in the site picker (Pick / Find… for
+  ThePornDB, FansDB, StashDB) shows it bigger until you move away; on phones, hold it.
+
+### Changed
+- **Square performer photos are kept** — FansDB and StashDB often have only one photo, 400 × 400, which was left out
+  as "not portrait", so the performer had no photo. Square photos are now shown whole in the 2:3 frame (Performers
+  page, photos panel); landscape ones are still left out (now called **Landscape** in Choose photos). The first start
+  of 3.17.1 checks performer photos once and looks again at the ones left out before.
+
 ## [3.17.0] - 2026-12-05
 
 ### Added

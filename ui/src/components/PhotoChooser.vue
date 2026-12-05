@@ -16,7 +16,7 @@ import { askConfirm } from "../stores/confirm.js";
 const props = defineProps({ performerId: { type: String, required: true }, name: String });
 const emit = defineEmits(["close", "changed"]);
 const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB", babepedia: "Babepedia" };  // i18n-ignore: site names
-const VERDICTS = { wide: t("Not portrait"), same: t("Same as another"), faces: t("Two or more faces"), failed: t("Couldn't be downloaded") };
+const VERDICTS = { wide: t("Landscape"), same: t("Same as another"), faces: t("Two or more faces"), failed: t("Couldn't be downloaded") };
 
 const data = ref(null);
 const error = ref("");
