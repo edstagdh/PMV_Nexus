@@ -14,7 +14,7 @@ from ..resources import JOB, VIDEO, resources
 from .. import media_tools
 from .. import activity, stats_store
 from ..models import LibraryItem
-from ..notifications import notify, title_of, video_link
+from ..notifications import notify, resolve, title_of, video_link
 from .. import sources
 from ._helpers import extract_tags_performers_music_from_meta_dict, is_broken_file, safe_name
 from .. import atomic
@@ -248,10 +248,12 @@ class RepairWorkerMixin:
         self._bulk_repair_ids.discard(item.id)
         if status == "failed":
             notify("repair", "error", L('Repair / update failed: {title}', title=title_of(item)), body=(error or "")[:300],
-                   link=video_link(item), user_id=item.added_by)
+                   link=video_link(item), user_id=item.added_by, ref=f"repair:{item.id}")
         elif not bulk and status == "done":
             notify("repair", "success", L('Repaired/updated {title}', title=title_of(item)), body=item.repair_progress_label,
                    link=video_link(item), user_id=item.added_by)
+        if status == "done":
+            resolve(f"repair:{item.id}")   # 3.17.4: earlier failures of it (also during "Repair / update all")
         if status == "failed":
             logger.warning("Repair / update failed for {} ({}): {}", item.id, item.title or item.video_path, error)
         else:

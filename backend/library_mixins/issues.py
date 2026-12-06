@@ -136,6 +136,8 @@ class IssuesMixin:
         (rather than a looser "any of these ids") is applied."""
         self.db.ignore_issue(issue_type, item_ids)
         logger.info("Ignored {} issue for item(s) {}", issue_type, item_ids)
+        if issue_type == "duplicate":
+            self.resolve_duplicate_notices()   # 3.17.4
 
     def unignore_issue(self, issue_type: str, item_ids: list[str]) -> None:
         """Reverses ignore_issue() -- not currently wired to any frontend
@@ -273,5 +275,6 @@ class IssuesMixin:
         if undeleted:
             logger.warning("Merge into {}: {} file(s) are in use and were left on disk -- "
                            "see Maintenance -> Untracked files: {}", keep_id, len(undeleted), undeleted)
+        self.resolve_duplicate_notices()   # 3.17.4: notices about these duplicates are resolved
         return {"kept_id": keep_id, "merged_ids": merge_ids, "merged_count": merged_count,
                 "undeleted_files": undeleted}

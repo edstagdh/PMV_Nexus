@@ -43,6 +43,7 @@ class PerformerSettings(BaseModel):
     tpdb_timeout: int = 60   # 3.9.0
     tpdb_retries: int = 2
     site_order: Optional[list[str]] = None   # 3.17.0: tpdb / fansdb / stashdb, first wins a tie
+    animated_tags: Optional[list[str]] = None   # 3.17.4: videos with one of these: no faces looked for
 
 
 class SiteAction(BaseModel):
@@ -481,6 +482,8 @@ async def site_action(action: str, body: SiteAction, user: AuthContext = Depends
 def performer_settings(body: PerformerSettings, user: AuthContext = Depends(require_permission("settings.manage"))):
     if body.site_order is None:
         body.site_order = list(get_settings().performers.site_order)
+    if body.animated_tags is None:
+        body.animated_tags = list(get_settings().performers.animated_tags)
     save_overrides(performers={**body.model_dump(), "refresh_days": max(7, min(365, body.refresh_days)),
                                "tpdb_timeout": max(10, min(600, body.tpdb_timeout)),
                                "tpdb_retries": max(0, min(5, body.tpdb_retries))})

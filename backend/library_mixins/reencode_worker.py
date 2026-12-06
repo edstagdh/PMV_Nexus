@@ -14,7 +14,7 @@ from ..resources import VIDEO, resources
 from .. import media_tools, open_files, stats_store
 from ..config import HEVC_PRESETS
 from ..models import LibraryItem
-from ..notifications import notify, title_of, video_link
+from ..notifications import notify, resolve, title_of, video_link
 from .. import atomic
 
 PROGRESS_SAVE_EVERY = 10  # seconds between database writes of a running re-encode's progress
@@ -153,7 +153,7 @@ class ReencodeWorkerMixin:
                     item.touch()
                     self.db.save_item(item)
                 notify("reencode", "error", L('Re-encode failed: {title}', title=title_of(item)), body=str(exc)[:300],
-                       link=video_link(item), user_id=item.added_by)
+                       link=video_link(item), user_id=item.added_by, ref=f"reencode:{item.id}")
 
     async def _reencode_item(self, item: LibraryItem) -> None:
         """3.12.0: a re-encode keeps the CPU and the disk busy for its whole video: it waits for its
@@ -238,7 +238,7 @@ class ReencodeWorkerMixin:
                     item.touch()
                     self.db.save_item(item)
                 notify("reencode", "error", L('Not re-encoded, the file looks damaged: {title}', title=title_of(item)),
-                       body=reason[:500], link=video_link(item), user_id=item.added_by)
+                       body=reason[:500], link=video_link(item), user_id=item.added_by, ref=f"reencode:{item.id}")
                 return
             if self._cancel_requested:   # cancelled while checking
                 self._current_reencode_id = None
@@ -330,7 +330,7 @@ class ReencodeWorkerMixin:
                     item.reencode_status = "failed"
                     notify("reencode", "error", L('Re-encode failed: {title}', title=title_of(item)),
                            body=L("FFmpeg couldn't re-encode it; the original is kept."), link=video_link(item),
-                           user_id=item.added_by)
+                           user_id=item.added_by, ref=f"reencode:{item.id}")
                     item.reencode_error = (
                         "FFmpeg re-encode failed even after corruption-tolerant recovery attempts -- "
                         "this file may have real data corruption, not just an encoding-settings issue. "
@@ -372,7 +372,7 @@ class ReencodeWorkerMixin:
                     self.db.save_item(item)
                     notify("reencode", "error", L('Re-encode failed: {title}', title=title_of(item)),
                            body=L("The re-encoded copy didn't match the original (length, picture or sound), so it "
-                                  "wasn't used. The original is kept."), link=video_link(item), user_id=item.added_by)
+                                  "wasn't used. The original is kept."), link=video_link(item), user_id=item.added_by, ref=f"reencode:{item.id}")
             return
 
         # Swap the re-encoded file into place. Using Path.replace() instead of
@@ -471,6 +471,7 @@ class ReencodeWorkerMixin:
             item.touch()
             self.db.save_item(item)
         notify("reencode", "success", L('Re-encoded {title}', title=title_of(item)), link=video_link(item), user_id=item.added_by)
+        resolve(f"reencode:{item.id}")   # 3.17.4: earlier failures of it
 
         logger.info(
             "Re-encode complete for '{}' [{}] -> {}{}",

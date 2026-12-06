@@ -32,6 +32,8 @@ SYSTEM_JOBS = [
     ("performer_sync", "performer_sync", L("Match & refresh performers"), {"kind": "daily", "time": "05:00"}),
     # 2.11.0: the Stats page's history of disk space and library totals.
     ("stats_snapshot", "stats_snapshot", L("Daily stats snapshot"), {"kind": "daily", "time": "23:50"}),
+    # 3.17.4: problem notifications whose problem is gone -> "Resolved" (also 60 s after start)
+    ("notification_check", "notification_check", L("Check notifications"), {"kind": "daily", "time": "04:41"}),
 ]
 # Jobs created by 1.1-2.0 ("seeded" once, deletable); adopted as system jobs.
 _LEGACY_SEED_FLAGS = {"backup": "seeded_job_backup", "update_check": "seeded_job_update_check"}

@@ -339,7 +339,8 @@
   "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
  "Add a tag…": [
-  "ui/src/components/dialogs/EditDetailsDialog.vue"
+  "ui/src/components/dialogs/EditDetailsDialog.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Add a ThePornDB, FansDB or StashDB API key in Server Settings → Credentials first": [
   "backend/routers/performers.py"
@@ -686,6 +687,12 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "An encode uses {used} of {total} cores.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Animated video (no faces looked for)": [
+  "backend/library_mixins/faces.py"
+ ],
+ "Animated videos": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "another library video uses that file": [
@@ -1377,6 +1384,12 @@
  "Check for updates": [
   "backend/library_mixins/system_worker.py"
  ],
+ "Check notifications": [
+  "backend/library_mixins/system_worker.py"
+ ],
+ "Check notifications (resolve the problems that are fixed)": [
+  "backend/library_mixins/scheduler_worker.py"
+ ],
  "Check now": [
   "ui/src/components/admin/FileCheckPanel.vue",
   "ui/src/views/HelpView.vue"
@@ -1425,6 +1438,9 @@
  ],
  "Checking links…": [
   "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "Checking notifications": [
+  "backend/library_mixins/notification_check.py"
  ],
  "Checking performer photos": [
   "backend/library_mixins/performer_photos.py"
@@ -3996,6 +4012,9 @@
  ],
  "it's probably the file of a library video whose own file is missing -- link it back instead": [
   "backend/library_mixins/untracked_files.py"
+ ],
+ "It's tagged as an animated video (Server Settings → Performers → Animated videos): faces aren't looked for in it": [
+  "backend/library_mixins/faces.py"
  ],
  "It's tried again later.": [
   "ui/src/components/BabepediaPanel.vue"
@@ -7252,6 +7271,12 @@
  "Resolutions": [
   "ui/src/views/admin/StatsView.vue"
  ],
+ "Resolved": [
+  "ui/src/components/NotificationBell.vue"
+ ],
+ "Resolved {when}": [
+  "ui/src/components/NotificationBell.vue"
+ ],
  "Restore": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -10036,6 +10061,9 @@
  "Videos with music listed": [
   "ui/src/views/admin/StatsView.vue"
  ],
+ "Videos with one of these tags have no real people in them (e.g. HMV): Faces doesn't look for faces in them.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Videos with performers": [
   "ui/src/views/admin/StatsView.vue"
  ],
@@ -10796,6 +10824,9 @@
  ],
  "{n} older than {days} days": [
   "backend/library_mixins/system_worker.py"
+ ],
+ "{n} open problem notifications looked at, {resolved} resolved": [
+  "backend/library_mixins/notification_check.py"
  ],
  "{n} pages read": [
   "backend/library_mixins/babepedia_links.py"

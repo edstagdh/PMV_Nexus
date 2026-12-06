@@ -190,6 +190,11 @@ The **bell** (top of the sidebar; top right on a phone) keeps what happened in t
 Its badge counts unread **problems**. **Problems** shows only failures and warnings; **All** shows everything (the
 newest 100, plus every unread problem however old -- 3.17.3, so the badge always has something to point at).
 Reading or deleting them shows on every open page and, for the admins' notifications, for every admin.
+(3.17.4) A problem that went away is marked **Resolved** by itself — greyed, no longer in the badge, kept in the list
+for the history: duplicates merged, marked "not duplicates" or removed; a failed download, re-encode or repair that
+went through later (or whose video was removed); low disk space once there's room; a folder that's back. It happens
+as soon as it's fixed; **Checking notifications** (Tasks, a minute after start and daily — Scheduler → **Check
+notifications**) finds the rest, including notices from older versions where it can tell.
 Clicking one opens its menu: **Open the video** (or the page it's about), **Open Tasks** for downloads,
 re-encodes, repairs, uploads and jobs, **See the log from then** (for those allowed to view logs: the couple of
 minutes before it, only warnings and errors for a problem) and **Copy**. The **✕** on one deletes it (3.11.3);
@@ -724,7 +729,8 @@ How it works:
   - **Photos:** in the order of the sites (ThePornDB's first by default, then FansDB's, then StashDB's), until there are 10 (ThePornDB's are looked for
     among its main image and up to 30 posters). Only **portrait** and (3.17.1) **square** photos are kept (the frame is
     2:3: a landscape one would sit in it with wide bands; a square one is shown whole, with narrow bands — FansDB and
-    StashDB often have a single 400 × 400 photo). A photo that is one already shown — from any site, or one of your own — is
+    StashDB often have a single 400 × 400 photo). A landscape photo is recognised from its first bytes and left out
+    before it's converted or saved (3.17.4). A photo that is one already shown — from any site, or one of your own — is
     left out: the same photo at another size or quality, and (3.14.1) the same photo cropped, zoomed in or shifted
     (found by matching points between the two and comparing the pixels where they overlap; another photo from the same
     shoot, where the person moved, isn't the same). When the face models are there (Management → Faces), a photo with
@@ -989,6 +995,11 @@ fixed since; each problem is also written to the log. It can be scheduled too (S
 and frames under the player are compared with the photos of the performers in your library (ThePornDB's, FansDB's /
 StashDB's and your own). It's off until switched on in the settings at the bottom of the tab (Server Settings
 permission).
+
+**Animated videos** (3.17.4, **Server Settings → Performers → Animated videos**, **HMV** to begin with): videos with
+one of these tags have nobody real in them, so Faces never reads them — not by itself, not from the Library's
+selection, and their page's **Find faces** says why. Faces read in such a video before it got the tag are forgotten at
+the next scan, with its waiting suggestions; ones you approved stay.
 
 - **Find faces now** reads the videos not read yet (and those whose pictures changed); **Read every video again**
   reads all of them. It's a job on Tasks (**Stop** works), and takes its turn like the other heavy work. With **Read

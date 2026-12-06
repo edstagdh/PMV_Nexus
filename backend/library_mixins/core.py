@@ -1001,6 +1001,7 @@ class CoreMixin:
         if item is None:
             return {"existed": False, "deleted_files": 0}
         self.drop_dup_swap(video_id, "a video of it was removed")   # 3.17.3: never finished by a later download
+        self.forget_video_notices(video_id)   # 3.17.4: its problem notices are resolved
         self.remove_storyboard(video_id)  # seekbar previews: only useful with the video in the library
         self.remove_frames(video_id)  # video frames under the player (3.2.0)
         self.forget_watch_positions(video_id)  # everyone's place in it (2.24.0)
@@ -1129,6 +1130,7 @@ class CoreMixin:
         self._prune_task = asyncio.create_task(self.prune_installer_backups())   # 3.13.0: the installer's backups after N days
         self._faces_start_task = asyncio.create_task(self.faces_at_start())      # 3.13.0: approvals before it; new matching
         self._photos_start_task = asyncio.create_task(self.check_performer_photos_at_start())   # 3.14.0: portrait, no doubles, 3 sites
+        activity.spawn(self.notification_check_at_start(), "notification_check")   # 3.17.4: resolved problems
         from ..transcode import live_transcoder
         live_transcoder.clean(self.settings)
         activity.set_notifier(lambda: self.db._note_change(["activity"]))
@@ -1150,7 +1152,7 @@ class CoreMixin:
             notifications.notify("system", "warning", L("A folder can't be reached: {what}", what=what),
                                  body=L("{folder} isn't there (a drive unplugged?). The app uses its default folder "
                                         "meanwhile; performer photos aren't checked until it's back.", folder=folder),
-                                 link="/admin/server")
+                                 link="/admin/server", ref=f"folder:{what}")
         if self.db.get_app_state("stats_daily_since", None) is None:
             self.db.set_app_state("stats_daily_since", stats_store.today())
         self.seed_default_system_jobs()
@@ -1369,9 +1371,11 @@ class CoreMixin:
         # _shutdown_scheduler()'s own docstring in scheduler_worker.py.
         await self._shutdown_scheduler()
 
-        from .. import stashbox
+        from .. import stashbox, tpdb
         with contextlib.suppress(Exception):
             await stashbox.close()   # 3.17.3: the kept FansDB / StashDB connections
+        with contextlib.suppress(Exception):
+            await tpdb.close()       # 3.17.4: and ThePornDB's
         logger.info("LibraryManager shutdown complete")
 
 

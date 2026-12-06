@@ -76,6 +76,22 @@ def look(data: bytes) -> Optional[tuple[int, int, int]]:
     return w, h, bits
 
 
+def landscape_by_header(data: bytes) -> bool:
+    """3.17.4: True when the picture's header alone says it's landscape ("wide": not shown) -- read
+    without decoding it (about 0.02 ms, against ~200 ms to convert it to WebP and save it first, as
+    before). The EXIF orientation counts (a turned photo swaps width and height). Anything unsure
+    -> False, and the photo gets the full look as before."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            w, h = im.size
+            if im.getexif().get(0x0112) in (5, 6, 7, 8):
+                w, h = h, w
+    except Exception:  # noqa: BLE001 -- not readable here: the full look decides
+        return False
+    return bool(w and h) and not shown_shape((w, h))
+
+
 def look_file(path) -> Optional[tuple[int, int, int]]:
     try:
         return look(Path(path).read_bytes())
@@ -390,10 +406,14 @@ class PerformerPhotosMixin:
                 break
             if url in used or skip(tried.get(url)):
                 continue
-            saved = await tpdb.download_photo(url, folder / f"{pid}_{_url_id(url)}")
-            if not saved:
+            raw = await tpdb.fetch_photo(url)
+            if raw is None:
                 tried[url] = failed()   # tried again in a week
                 continue
+            if landscape_by_header(raw):   # 3.17.4: not converted and saved first just to be deleted
+                tried[url] = "wide"
+                continue
+            saved = await asyncio.to_thread(tpdb.save_photo, raw, folder / f"{pid}_{_url_id(url)}")
             try:
                 verdict, lk, pic = await self._judge(await asyncio.to_thread(saved.read_bytes), seen)
             except OSError:
@@ -484,7 +504,11 @@ class PerformerPhotosMixin:
             if url in used or skip(tried.get(url)):
                 continue
             try:
-                webp = await asyncio.to_thread(images.to_webp, await safe_fetch.fetch_image(url))
+                raw = await safe_fetch.fetch_image(url)
+                if landscape_by_header(raw):   # 3.17.4: not converted first just to be left out
+                    tried[url] = "wide"
+                    continue
+                webp = await asyncio.to_thread(images.to_webp, raw)
             except (safe_fetch.FetchRefused, ValueError) as exc:
                 logger.warning("{} photo not saved: {}", label, exc)
                 tried[url] = failed()

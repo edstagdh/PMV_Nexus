@@ -54,10 +54,12 @@ from .library_mixins.babepedia_links import BabepediaMixin
 from .library_mixins.tech_check import TechCheckMixin
 from .library_mixins.upload_link import UploadLinkMixin
 from .library_mixins.site_matching import SiteMatchingMixin
+from .library_mixins.notification_check import NotificationCheckMixin
 
 
 class LibraryManager(
     CoreMixin,
+    NotificationCheckMixin,
     DownloadWorkerMixin,
     MetadataWorkerMixin,
     ReencodeWorkerMixin,

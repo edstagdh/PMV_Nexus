@@ -125,6 +125,23 @@ class FacesMixin:
         self._face_task = asyncio.create_task(self._face_worker(source, video_ids, again, rematch))
         return True
 
+    # ------------------------------------------------------------ 3.17.4: animated videos
+    def is_animated(self, item) -> bool:
+        """The video has one of Server Settings -> Performers -> "Animated videos" tags (e.g. HMV):
+        nobody real in it, so no faces are looked for."""
+        tags = {fold(t) for t in self.settings.performers.animated_tags}
+        return bool(tags) and any(fold(t) in tags for t in (item.tags or []))
+
+    def _forget_animated_faces(self) -> int:
+        """BLOCKING. Animated videos read before: their faces and waiting suggestions go (approved
+        ones stay -- your decision). -> videos cleared."""
+        ids = [v for v in self.derived.face_scan_marks() if (i := self._items.get(v)) is not None and self.is_animated(i)]
+        if ids:
+            self.derived.delete_face_videos(ids)
+            n = self.db.delete_waiting_face_matches_of(ids)
+            logger.info("Faces: {} animated video(s) left out -- their faces and {} waiting suggestion(s) removed", len(ids), n)
+        return len(ids)
+
     def find_faces_in_video(self, video_id: str) -> dict:
         """3.14.1, the video page's "Find faces": read this video again and compare it -- now, or
         right after the scan that's running. -> {"started": bool}. KeyError: no such video;
@@ -134,6 +151,9 @@ class FacesMixin:
             raise KeyError(video_id)
         if item.status != "done":
             raise ValueError(L("The video isn't downloaded yet"))
+        if self.is_animated(item):
+            raise ValueError(L("It's tagged as an animated video (Server Settings → Performers → Animated videos): "
+                               "faces aren't looked for in it"))
         return {"started": self.find_faces_in_videos([video_id])["started"]}
 
     def find_faces_in_videos(self, video_ids: list[str]) -> dict:
@@ -147,6 +167,8 @@ class FacesMixin:
                 skipped.append({"id": vid, "reason": L("Video not found")})
             elif item.status != "done":
                 skipped.append({"id": vid, "reason": L("The video isn't downloaded yet")})
+            elif self.is_animated(item):
+                skipped.append({"id": vid, "reason": L("Animated video (no faces looked for)")})
             else:
                 ids.append(vid)
         if not ids:
@@ -200,6 +222,7 @@ class FacesMixin:
             if gone:
                 self.derived.delete_face_videos(gone)
                 self.db.delete_face_matches_of(gone)
+            await asyncio.to_thread(self._forget_animated_faces)   # 3.17.4: tagged as animated since
 
             # 1. performer photos
             people = self._face_people()
@@ -395,7 +418,7 @@ class FacesMixin:
         marks = self.derived.face_scan_marks()
         out = []
         for item in items:
-            if item.status != "done":
+            if item.status != "done" or self.is_animated(item):   # 3.17.4
                 continue
             sig, sources = self._face_signature(item, cfg)
             if not sources:

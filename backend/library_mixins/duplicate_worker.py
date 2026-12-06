@@ -216,12 +216,14 @@ class DuplicateWorkerMixin:
                 return
             if len(new) > self.DUP_NOTIFY_ONE_BY_ONE:
                 notifications.notify("duplicate", "warning", L('{count} possible duplicates found', count=len(new)),
-                                     L('Compare them side by side and keep the best copy.'), link="/admin/duplicates")
+                                     L('Compare them side by side and keep the best copy.'), link="/admin/duplicates",
+                                     ref="dups:" + ",".join(":".join(sorted((a, b))) for a, b, _p in new))
                 return
             for a, b, pct in new:
                 newer, older = sorted((self._items[a], self._items[b]), key=lambda i: i.created_at, reverse=True)
                 notifications.notify("duplicate", "warning", L('Possible duplicate: {title}', title=title_of(newer)),
-                                     L('Looks like {title} ({pct}% match).', title=title_of(older), pct=format(pct, '.0f')), link="/admin/duplicates")
+                                     L('Looks like {title} ({pct}% match).', title=title_of(older), pct=format(pct, '.0f')), link="/admin/duplicates",
+                                     ref="dup:" + ":".join(sorted((a, b))))
         except Exception:  # noqa: BLE001 -- never fail a scan over its notifications
             logger.opt(exception=True).warning("Couldn't announce the new duplicates")
 

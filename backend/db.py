@@ -645,6 +645,10 @@ class LibraryDB:
         # 3.7.0: the English templates of a notification / a job run's summary, so they can be
         # shown in each reader's language later (backend/i18n.py to_stored / from_stored).
         self._ensure_column("notifications", "msg", "TEXT")
+        # 3.17.4: what a problem notice is about ("dup:<a>:<b>", "reencode:<id>", "disk:low"...) and when it
+        # stopped being a problem (kept as "Resolved": out of the badge, still in the history)
+        self._ensure_column("notifications", "ref", "TEXT")
+        self._ensure_column("notifications", "resolved_at", "REAL")
         self._ensure_column("scheduled_job_runs", "result_msg", "TEXT")
         # 2.10.1: Favorites are always private (one made public before is made private again).
         self._conn.execute("UPDATE playlists SET visibility = 'private' WHERE system_key = 'favorites' AND visibility != 'private'")
@@ -1209,6 +1213,16 @@ class LibraryDB:
         self._note_change(["faces"])
         return cur.rowcount
 
+    def delete_waiting_face_matches_of(self, video_ids: Iterable[str]) -> int:
+        """3.17.4: waiting suggestions of these videos (approved / rejected ones stay)."""
+        n = 0
+        for v in video_ids:
+            n += self._conn.execute("DELETE FROM face_matches WHERE video_id = ? AND status = 'suggested'", (v,)).rowcount
+        self._conn.commit()
+        if n:
+            self._note_change(["faces"])
+        return n
+
     def delete_face_matches_of(self, video_ids: Iterable[str]) -> None:
         self._conn.executemany("DELETE FROM face_matches WHERE video_id = ?", [(v,) for v in video_ids])
         self._conn.commit()
@@ -1502,10 +1516,10 @@ class LibraryDB:
     # ------------------------------------------------------ stats snapshots
     # ------------------------------------------------------------ notifications
     def add_notification(self, user_id: Optional[str], category: str, level: str, title: str,
-                         body: Optional[str], link: Optional[str], msg: Optional[str] = None) -> int:
+                         body: Optional[str], link: Optional[str], msg: Optional[str] = None, ref: Optional[str] = None) -> int:
         cur = self._conn.execute(
-            "INSERT INTO notifications (created_at, user_id, category, level, title, body, link, msg) VALUES (?,?,?,?,?,?,?,?)",
-            (time.time(), user_id, category, level, title, body, link, msg))
+            "INSERT INTO notifications (created_at, user_id, category, level, title, body, link, msg, ref) VALUES (?,?,?,?,?,?,?,?,?)",
+            (time.time(), user_id, category, level, title, body, link, msg, ref))
         self._conn.commit()
         return cur.lastrowid
 
@@ -1521,14 +1535,14 @@ class LibraryDB:
         if problems_only:   # what the badge counts (notification_counts): warnings, errors, a new version
             sql += " AND (level IN ('warning', 'error') OR category = 'update')"
         if unread_only:
-            sql += " AND read = 0"
+            sql += " AND read = 0 AND resolved_at IS NULL"
         rows = self._conn.execute(sql + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
         return [dict(r) | {"read": bool(r["read"])} for r in rows]
 
     def notification_counts(self, user_id: str, admin: bool) -> dict:
         where, args = self._notif_where(user_id, admin)
         row = self._conn.execute(
-            f"SELECT MAX(id) AS last_id, SUM(CASE WHEN read = 0 AND (level IN ('warning','error') OR category = 'update') "
+            f"SELECT MAX(id) AS last_id, SUM(CASE WHEN read = 0 AND resolved_at IS NULL AND (level IN ('warning','error') OR category = 'update') "
             f"THEN 1 ELSE 0 END) AS unread "
             f"FROM notifications WHERE {where}", args).fetchone()
         return {"last_id": row["last_id"] or 0, "unread": row["unread"] or 0}
@@ -1551,6 +1565,29 @@ class LibraryDB:
             args = list(args) + list(ids)
         self._conn.execute(sql, args)
         self._conn.commit()
+
+    def open_problem_notifications(self) -> list[dict]:
+        """3.17.4: warnings / errors not resolved yet, everyone's (the notification check)."""
+        return [dict(r) for r in self._conn.execute(
+            "SELECT id, category, level, title, link, ref FROM notifications WHERE resolved_at IS NULL "
+            "AND level IN ('warning', 'error')").fetchall()]
+
+    def resolve_notifications(self, ids: list[int]) -> int:
+        """3.17.4: kept as "Resolved" (and read: out of the badge)."""
+        if not ids:
+            return 0
+        n = self._conn.execute(f"UPDATE notifications SET resolved_at = ?, read = 1 WHERE resolved_at IS NULL AND id IN "
+                               f"({','.join('?' * len(ids))})", (time.time(), *ids)).rowcount
+        self._conn.commit()
+        if n:
+            self._note_change(["notifications"])
+        return n
+
+    def notification_ids_by_ref(self, refs: list[str]) -> list[int]:
+        if not refs:
+            return []
+        return [r["id"] for r in self._conn.execute(
+            f"SELECT id FROM notifications WHERE resolved_at IS NULL AND ref IN ({','.join('?' * len(refs))})", list(refs))]
 
     def notifications_of(self, category: str) -> list[dict]:
         """Every notification of one kind, everyone's (3.11.5: the "new version" ones)."""

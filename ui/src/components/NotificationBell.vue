@@ -102,7 +102,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
           <button class="btn btn-ghost btn-sm" :disabled="!notes.items.length" @click="clearAll">{{ $t("Clear") }}</button>
         </div>
         <ul v-if="items.length" class="nc-list scroll-thin">
-          <li v-for="n in items" :key="n.id" :class="[n.level, { unread: !n.read && (n.level === 'error' || n.level === 'warning'), open: openId === n.id, update: isUpdate(n) }]">
+          <li v-for="n in items" :key="n.id" :class="[n.level, { unread: !n.read && (n.level === 'error' || n.level === 'warning'), open: openId === n.id, update: isUpdate(n), resolved: !!n.resolved_at }]">
             <div v-if="isUpdate(n)" class="upd">
               <span class="upd-ic"><Icon name="download" :size="18" /></span>
               <div class="upd-txt">
@@ -118,7 +118,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
               <span class="txt">
                 <span class="t">{{ n.title }}</span>
                 <span v-if="n.body" class="b">{{ n.body }}</span>
-                <span class="when">{{ formatDateTime(n.created_at) }}</span>
+                <span class="when">{{ formatDateTime(n.created_at) }}<span v-if="n.resolved_at" class="fixed"
+                  :title="$t('Resolved {when}', { when: formatDateTime(n.resolved_at) })"> · {{ $t("Resolved") }}</span></span>
               </span>
             </button>
             <button class="dismiss btn btn-ghost btn-icon btn-sm" type="button" :title="$t('Delete this notification')"
@@ -183,6 +184,10 @@ li.update .dismiss { top: 1rem; inset-inline-end: 1.125rem; opacity: 0.7; }
 .t { font-size: 0.84rem; font-weight: 600; overflow-wrap: anywhere; }
 .b { font-size: 0.78rem; color: var(--text-2); overflow-wrap: anywhere; margin-top: 0.1rem; }
 .when { font-size: 0.7rem; color: var(--text-dim); margin-top: 0.15rem; }
+/* 3.17.4: the problem went away by itself -- kept for the history, out of the badge */
+.nc-list li.resolved .row { opacity: 0.6; }
+.nc-list li.resolved .ic { filter: grayscale(1); }
+.fixed { color: var(--success, var(--text-dim)); font-weight: 600; }
 .nc-empty { padding: 2rem 1rem; text-align: center; flex: 1; }
 .nc-foot { font-size: 0.72rem; padding: 0.5rem 1rem; margin: 0; border-top: 1px solid var(--border); }
 .nc-enter-from, .nc-leave-to { opacity: 0; transform: translateX(calc(1rem * var(--dir-x))); }

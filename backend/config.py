@@ -420,6 +420,22 @@ class PerformersConfig(BaseModel):
         got = list(dict.fromkeys(got))
         return got + [s for s in sites if s not in got]
 
+    # 3.17.4: tags of animated videos (no real people in them): Faces doesn't look for faces there
+    # (library_mixins/faces.py, LibraryManager.is_animated)
+    animated_tags: list[str] = Field(default_factory=lambda: ["HMV"])
+
+    @field_validator("animated_tags", mode="before")
+    @classmethod
+    def _animated(cls, v):
+        if v is None:
+            return ["HMV"]
+        out = []
+        for t in v if isinstance(v, list) else str(v).split(","):
+            t = " ".join(str(t).split())[:60]
+            if t and t.casefold() not in {o.casefold() for o in out}:
+                out.append(t)
+        return out[:20]
+
 
 class ProxyConfig(BaseModel):
     """Admin -> Server Settings -> Proxy. The proxy's address and login are

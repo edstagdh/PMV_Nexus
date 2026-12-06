@@ -13,6 +13,7 @@ import ExtensionsPanel from "../../components/admin/ExtensionsPanel.vue";
 import { ext } from "../../stores/extensions.js";
 import { orderTabs } from "../../lib/tabOrder.js";
 import TabBar from "../../components/TabBar.vue";
+import TagInput from "../../components/TagInput.vue";
 import { api } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
 
@@ -81,7 +82,8 @@ function savePerformers() {
   const v = perf.value;
   return run("performers", () => api("/api/settings/performers", {
     method: "POST", body: { merge_aliases: !!v.merge_aliases, refresh_days: int(v.refresh_days, 7, 365),
-      tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5), site_order: v.site_order },
+      tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5), site_order: v.site_order,
+      animated_tags: v.animated_tags || [] },
   }));
 }
 const LOG_LEVELS = [
@@ -607,6 +609,10 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
             <button type="button" class="btn btn-ghost btn-icon btn-sm" :title="$t('Move down')" :disabled="i === perf.site_order.length - 1" @click="moveSite(i, 1)">↓</button>
           </li>
         </ol>
+      </div>
+      <div class="form-row">
+        <label class="label" for="pf-animated">{{ $t("Animated videos") }}<small>{{ $t("Videos with one of these tags have no real people in them (e.g. HMV): Faces doesn't look for faces in them.") }}</small></label>
+        <TagInput v-model="perf.animated_tags" field="tags" input-id="pf-animated" :placeholder="$t('Add a tag…')" />
       </div>
       <div class="form-row">
         <span class="label">{{ $t("Aliases") }}<small>{{ $t("e.g. “Luna P” and “Luna Prism”, when ThePornDB says they're the same person.") }}</small></span>

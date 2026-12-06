@@ -16,6 +16,12 @@ Categories: download, reencode, repair, upload, extension (2.30.0), job, duplica
 Levels: success, info, warning, error.
 
 Never put secrets, codes or phone numbers in a notification.
+
+Resolved (3.17.4): a problem notice can say what it's about (`ref`: "dup:<a>:<b>", "dups:<pairs>",
+"download:<video id>", "reencode:<id>", "repair:<id>", "disk:low", "folder:<what>"). When that stops
+being a problem -- the work later succeeds (resolve(ref)), or the notification check finds it fixed
+(library_mixins/notification_check.py: at start and daily) -- it's kept as "Resolved": out of the
+badge, still in the list, greyed.
 """
 from __future__ import annotations
 
@@ -41,8 +47,20 @@ def bind(db) -> None:
     _db = db
 
 
+def resolve(*refs: str) -> int:
+    """3.17.4: the problem notices about these refs are resolved (e.g. a re-encode that failed went
+    through now). Never raises. -> how many."""
+    if _db is None or not refs:
+        return 0
+    try:
+        return _db.resolve_notifications(_db.notification_ids_by_ref(list(refs)))
+    except Exception:  # noqa: BLE001
+        logger.opt(exception=True).warning("Couldn't mark notifications as resolved")
+        return 0
+
+
 def notify(category: str, level: str, title: str, body: Optional[str] = None, link: Optional[str] = None,
-           user_id: Optional[str] = None) -> None:
+           user_id: Optional[str] = None, ref: Optional[str] = None) -> None:
     """Never raises: a notification failing must not break the work it reports on."""
     global _added
     if _db is None:
@@ -51,7 +69,7 @@ def notify(category: str, level: str, title: str, body: Optional[str] = None, li
         stored = {"t": i18n.to_stored(title), "b": i18n.to_stored(body) if body else None}
         _db.add_notification(user_id, category if category in CATEGORIES else "system",
                              level if level in LEVELS else "info", title[:200], (body or None) and body[:1000], link,
-                             json.dumps(stored, ensure_ascii=False) if stored["t"] or stored["b"] else None)
+                             json.dumps(stored, ensure_ascii=False) if stored["t"] or stored["b"] else None, ref=ref)
         _db._note_change(["notifications"])
         if category in ("download", "reencode", "upload", "extension", "job") and level in ("success", "error"):
             from . import stats_store

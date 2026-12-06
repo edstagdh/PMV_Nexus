@@ -16,7 +16,7 @@ from loguru import logger
 from ..resources import VIDEO, resources
 from .. import media_tools, proxy, stats_store
 from ..models import LibraryItem
-from ..notifications import notify, title_of, video_link
+from ..notifications import notify, resolve, title_of, video_link
 from .. import sources
 from .. import activity, atomic
 from ._helpers import (
@@ -155,7 +155,7 @@ class DownloadWorkerMixin:
             what = title_of(item) if named else item.url
             notify("download", "error", L("Couldn't get the details of {title}", title=what) if retry_status == "fetching"
                    else L("Download failed: {title}", title=what),
-                   body=error[:300], link="/tasks", user_id=item.added_by)
+                   body=error[:300], link="/tasks", user_id=item.added_by, ref=f"download:{item.id}")
 
     async def _download_hls(self, item: LibraryItem, meta, video_path: Path) -> None:
         """Downloads an HLS-only video via ffmpeg instead of the plain
@@ -459,6 +459,7 @@ class DownloadWorkerMixin:
             # 3.12.0: a copy brought back from Duplicates -> Merged to swap: the other one is merged into it now
             activity.spawn(self.complete_dup_swap(item.id), "dup_swap")
             notify("download", "success", L('Downloaded {title}', title=title_of(item)), link=video_link(item), user_id=item.added_by)
+            resolve(f"download:{item.id}")   # 3.17.4: an earlier failure of it
             try:
                 stats_store.bump("download_bytes", Path(video_path).stat().st_size)
             except OSError:

@@ -4,6 +4,27 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.4] - 2026-12-06
+
+### Faster
+- **Checking performer photos:** a photo's shape is read from its header before anything else (about 0.02 ms). A
+  landscape photo -- never shown -- is no longer converted to WebP and saved first (about 0.2 s each) only to be
+  deleted again. Matters most for a pass that looks at many photos, like the one after 3.17.1's square-photo change.
+- **ThePornDB:** one kept-open connection for its API and its photos; every request and every photo used to open a
+  new HTTPS connection.
+
+### Added
+- **Problem notifications resolve by themselves.** A notice about a problem that went away is kept as **Resolved**
+  (greyed, out of the badge, still in the list): possible duplicates you merged, marked "not duplicates" or removed;
+  a download, re-encode or repair that failed and later went through (or whose video you removed); low disk space
+  once there's room again; a folder that couldn't be reached once it's back. It happens right when the problem is
+  fixed, and "Checking notifications" (on Tasks; 60 s after start and daily as the Scheduler's **Check
+  notifications**) catches anything fixed another way and notices from before this version. Notices of what
+  happened (downloaded, backup made...) are never touched.
+- **Animated videos** (Server Settings → Performers, **HMV** to begin with): videos with one of these tags have no
+  real people in them, so Faces never reads them -- less work for every face scan. Faces found in them before are
+  forgotten at the next scan, with their waiting suggestions (approved ones stay).
+
 ## [3.17.3] - 2026-12-06
 
 ### Fixed -- files that could be deleted

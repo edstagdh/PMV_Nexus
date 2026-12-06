@@ -41,6 +41,33 @@ def configured() -> bool:
     return bool(get_settings().tpdb_api_key)
 
 
+_clients: dict = {}   # 3.17.4: event loop -> (timeout, httpx.AsyncClient)
+
+
+def _http() -> httpx.AsyncClient:
+    """3.17.4: one kept-open client for ThePornDB's API and its photo server (each host keeps its
+    connection between requests); before, every request and every photo opened a new HTTPS
+    connection. A new one when "Wait for ThePornDB" changed, or on another event loop."""
+    loop = asyncio.get_running_loop()
+    timeout = float(get_settings().performers.tpdb_timeout)
+    old = _clients.get(loop)
+    if old and old[0] == timeout and not old[1].is_closed:
+        return old[1]
+    if old and not old[1].is_closed:
+        loop.create_task(old[1].aclose())
+    client = httpx.AsyncClient(timeout=httpx.Timeout(timeout), follow_redirects=True,
+                               limits=httpx.Limits(max_connections=4, max_keepalive_connections=2, keepalive_expiry=60))
+    _clients[loop] = (timeout, client)
+    return client
+
+
+async def close() -> None:
+    """At shutdown: the kept connections."""
+    old = _clients.pop(asyncio.get_running_loop(), None)
+    if old and not old[1].is_closed:
+        await old[1].aclose()
+
+
 async def _get(path: str, params: Optional[dict] = None) -> dict:
     global _last
     key = get_settings().tpdb_api_key
@@ -58,9 +85,8 @@ async def _get(path: str, params: Optional[dict] = None) -> dict:
                 await asyncio.sleep(wait)
             _last = time.monotonic()
         try:
-            async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=httpx.Timeout(float(cfg.tpdb_timeout)),
-                                         follow_redirects=True) as client:
-                r = await client.get(path, params=params)
+            r = await _http().get(BASE_URL.rstrip("/") + path if path.startswith("/") else f"{BASE_URL.rstrip('/')}/{path}",
+                                  params=params, headers=headers)
         except httpx.TimeoutException as exc:
             timeouts += 1
             if timeouts <= cfg.tpdb_retries:
@@ -143,24 +169,27 @@ async def similar(tpdb_id: str) -> list[dict]:
     return [{"tpdb_id": p.get("id"), "name": p.get("name")} for p in items if isinstance(p, dict) and p.get("id")]
 
 
-async def download_photo(url: str, dest_base: Path) -> Optional[Path]:
-    """Saves the photo as dest_base.webp (2.15.0, see images.py; a file that
-    can't be converted keeps its own format); None if it fails."""
+async def fetch_photo(url: str) -> Optional[bytes]:
+    """3.17.4: a ThePornDB photo's bytes (over the kept connection), None if it fails -- so the
+    caller can look at it before converting and saving it (save_photo)."""
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(float(get_settings().performers.tpdb_timeout)),
-                                     follow_redirects=True) as client:
-            r = await client.get(url)
-            r.raise_for_status()
+        r = await _http().get(url, headers={"User-Agent": "PMV-Nexus"})
+        r.raise_for_status()
     except httpx.HTTPError as exc:
         logger.warning("ThePornDB: photo {} not downloaded: {}", url, exc or exc.__class__.__name__)
         return None
-    ctype = r.headers.get("content-type", "").split(";")[0].strip()
-    content = r.content
+    return r.content
+
+
+def save_photo(content: bytes, dest_base: Path) -> Path:
+    """BLOCKING. Saves the photo as dest_base.webp (2.15.0, see images.py; a file that can't be
+    converted keeps its own format, told by its first bytes)."""
     try:
-        content = await asyncio.to_thread(images.to_webp, content)
+        content = images.to_webp(content)
         ext = ".webp"
     except ValueError:
-        ext = {"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"}.get(ctype, ".jpg")
+        ext = ".png" if content[:8] == b"\x89PNG\r\n\x1a\n" else ".gif" if content[:4] == b"GIF8" \
+            else ".webp" if content[8:12] == b"WEBP" else ".jpg"
     dest = dest_base.with_suffix(ext)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
@@ -170,3 +199,9 @@ async def download_photo(url: str, dest_base: Path) -> Optional[Path]:
         if old != dest and not old.name.endswith(".part"):
             old.unlink(missing_ok=True)
     return dest
+
+
+async def download_photo(url: str, dest_base: Path) -> Optional[Path]:
+    """Fetches and saves the photo (fetch_photo + save_photo); None if it fails."""
+    content = await fetch_photo(url)
+    return None if content is None else await asyncio.to_thread(save_photo, content, dest_base)
