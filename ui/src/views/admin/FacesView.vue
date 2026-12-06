@@ -282,6 +282,14 @@ const mb = (n) => `${((n || 0) / 1024 / 1024).toFixed(1)} MB`;
         <label>{{ $t("Compare with at most") }}<span><input v-model.number="cfg.max_refs" class="input input-num" type="number" min="5" max="200"> {{ $t("faces per performer (their photos first)") }}</span></label>
         <label>{{ $t("A face from the sites is sharp enough from") }}<span><input v-model.number="cfg.ref_min_sharpness" class="input input-num" type="number" min="0" max="1000"> {{ $t("(sharp faces: about 150 and up; blurred: under 50)") }}</span></label>
       </div>
+      <!-- 3.17.5: whose faces are looked for -->
+      <div class="genders">
+        <span>{{ $t("Look for the faces of") }}</span>
+        <label v-for="g in ['female', 'male', 'trans', 'unknown']" :key="g" class="switch">
+          <input v-model="cfg.genders" type="checkbox" :value="g">{{ { female: $t("Female"), male: $t("Male"), trans: $t("Trans"), unknown: $t("Gender not given") }[g] }}
+        </label>
+      </div>
+      <p class="muted small">{{ $t("For the others nothing is kept: their photos aren't read, no more of their photos are fetched from the sites, and their faces and waiting suggestions are removed (approved and rejected ones stay). A performer can also be left out on their page.") }}</p>
       <h3>{{ $t("Matching") }}</h3>
       <div class="grid">
         <label>{{ $t("Suggest from a score of") }}<span><input v-model.number="cfg.suggest_score" class="input input-num" type="number" min="20" max="100"> {{ $t("(waiting ones below are removed)") }}</span></label>
@@ -341,6 +349,7 @@ figcaption { font-size: 0.7rem; color: var(--text-2); max-width: var(--face); ov
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.6rem 1.25rem; }
 .grid label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.84rem; font-weight: 600; }
 .grid label span { display: flex; align-items: center; gap: 0.4rem; font-weight: 400; color: var(--text-2); }
+.genders { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; margin-top: 0.6rem; font-size: 0.84rem; font-weight: 600; }
 .switch { display: flex; flex-direction: row !important; align-items: center; gap: 0.4rem; font-size: 0.84rem; font-weight: 600; }
 @media (max-width: 40rem) { .face { width: min(var(--face), 38vw); height: min(var(--face), 38vw); } figcaption { max-width: 38vw; } }
 </style>

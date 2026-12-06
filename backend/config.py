@@ -496,6 +496,9 @@ class TasksConfig(BaseModel):
     disk_slots: int = Field(1, ge=1, le=8)     # heavy disk steps at once (reading counts too)
 
 
+FACE_GENDERS = ("female", "male", "trans", "unknown")   # 3.17.5: FacesConfig.genders
+
+
 class FacesConfig(BaseModel):
     """Management -> Faces (3.12.0, backend/faces.py, library_mixins/faces.py): faces in videos
     compared with the photos of performers, completely offline.
@@ -542,6 +545,18 @@ class FacesConfig(BaseModel):
     site_refs: bool = True
     max_refs: int = Field(50, ge=5, le=200)
     ref_min_sharpness: int = Field(50, ge=0, le=1000)
+    # 3.17.5: whose faces are looked for, by the performer's gender (female / male / trans, "unknown" =
+    # not given). The others' photos aren't read, no more of their photos are fetched from the sites,
+    # and what was kept for them goes (library_mixins/faces.py, _face_people / _forget_left_out_faces)
+    genders: list[str] = Field(default_factory=lambda: list(FACE_GENDERS))
+
+    @field_validator("genders", mode="before")
+    @classmethod
+    def _genders(cls, v):
+        if v is None:
+            return list(FACE_GENDERS)
+        got = [g for g in (v if isinstance(v, list) else []) if g in FACE_GENDERS]
+        return [g for g in FACE_GENDERS if g in got]
 
 
 class Settings(BaseModel):

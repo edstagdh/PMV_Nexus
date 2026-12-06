@@ -2040,6 +2040,7 @@
   "ui/src/components/dialogs/BulkEditDialog.vue",
   "ui/src/components/dialogs/EditDetailsDialog.vue",
   "ui/src/components/dialogs/PlaylistEditDialog.vue",
+  "ui/src/components/faces/FaceVideos.vue",
   "ui/src/components/faces/FacesOnVideo.vue",
   "ui/src/views/admin/DuplicatesView.vue",
   "ui/src/views/admin/FacesView.vue",
@@ -3058,6 +3059,9 @@
  "Faces compares videos with {photos} of their photos and {site} faces learnt from the sites' other photos.": [
   "ui/src/components/faces/FaceVideos.vue"
  ],
+ "Faces doesn't look for their face (their gender isn't chosen in the Faces settings).": [
+  "ui/src/components/faces/FaceVideos.vue"
+ ],
  "Faces found": [
   "ui/src/components/faces/FacesOnVideo.vue"
  ],
@@ -3087,6 +3091,9 @@
  ],
  "faces learnt from the sites' photos": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Faces looks for them again": [
+  "ui/src/components/faces/FaceVideos.vue"
  ],
  "faces per performer (their photos first)": [
   "ui/src/views/admin/FacesView.vue"
@@ -3179,7 +3186,8 @@
  ],
  "Female": [
   "ui/src/stores/performerBadges.js",
-  "ui/src/views/PerformerView.vue"
+  "ui/src/views/PerformerView.vue",
+  "ui/src/views/admin/FacesView.vue"
  ],
  "Fetching and checking the sites' photos": [
   "backend/library_mixins/photo_picks.py"
@@ -3454,6 +3462,9 @@
  "For pictures shown smaller than this.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "For the others nothing is kept: their photos aren't read, no more of their photos are fetched from the sites, and their faces and waiting suggestions are removed (approved and rejected ones stay). A performer can also be left out on their page.": [
+  "ui/src/views/admin/FacesView.vue"
+ ],
  "For the sign-in page and for accounts that keep “The server's default”.": [
   "ui/src/components/LanguageSettings.vue"
  ],
@@ -3580,6 +3591,9 @@
  ],
  "Gender must be female, male or trans": [
   "backend/library_mixins/performers.py"
+ ],
+ "Gender not given": [
+  "ui/src/views/admin/FacesView.vue"
  ],
  "Gender not known (not matched to ThePornDB)": [
   "ui/src/stores/performerBadges.js"
@@ -4239,6 +4253,9 @@
  "Leave empty to keep the current password": [
   "ui/src/views/admin/UsersView.vue"
  ],
+ "Leave out of Faces (their face is hidden or changed in their photos; what Faces kept for them is removed)": [
+  "ui/src/components/faces/FaceVideos.vue"
+ ],
  "Leave out tags on fewer videos than": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -4259,6 +4276,9 @@
  ],
  "Left out": [
   "ui/src/views/WallView.vue"
+ ],
+ "Left out of Faces": [
+  "ui/src/components/faces/FaceVideos.vue"
  ],
  "Length": [
   "ui/src/views/SettingsView.vue",
@@ -4462,6 +4482,9 @@
  "Look for performers' faces in this video now": [
   "ui/src/lib/actions.js"
  ],
+ "Look for the faces of": [
+  "ui/src/views/admin/FacesView.vue"
+ ],
  "Look up": [
   "ui/src/views/UploadView.vue"
  ],
@@ -4619,7 +4642,8 @@
  ],
  "Male": [
   "ui/src/stores/performerBadges.js",
-  "ui/src/views/PerformerView.vue"
+  "ui/src/views/PerformerView.vue",
+  "ui/src/views/admin/FacesView.vue"
  ],
  "Manage Tasks": [
   "backend/permissions.py"
@@ -9463,7 +9487,8 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Trans": [
-  "ui/src/views/PerformerView.vue"
+  "ui/src/views/PerformerView.vue",
+  "ui/src/views/admin/FacesView.vue"
  ],
  "Trans / non-binary": [
   "ui/src/stores/performerBadges.js"

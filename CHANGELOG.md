@@ -4,6 +4,15 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.5] - 2026-12-06
+
+### Added
+- **Leave performers out of Faces.** On a performer's page: **Leave out of Faces**, for someone whose face is hidden
+  or changed in every photo (they'd only bring wrong suggestions). In the Faces settings: **Look for the faces of**
+  Female / Male / Trans / Gender not given. For those left out, their photos aren't read, no more of their photos are
+  fetched from the sites, and the faces kept for them and their waiting suggestions are removed right away (approved
+  and rejected ones stay); the videos read so far are compared again without them.
+
 ## [3.17.4] - 2026-12-06
 
 ### Faster

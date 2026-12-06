@@ -1001,6 +1001,19 @@ one of these tags have nobody real in them, so Faces never reads them — not by
 selection, and their page's **Find faces** says why. Faces read in such a video before it got the tag are forgotten at
 the next scan, with its waiting suggestions; ones you approved stay.
 
+**Performers left out** (3.17.5): Faces looks only for the performers you want it to.
+- **By gender** — the Faces settings' **Look for the faces of**: Female, Male, Trans, Gender not given (all four to
+  begin with). The gender is ThePornDB's, or the one you set on a performer without a profile.
+- **One by one** — a performer's page: **Leave out of Faces**, for someone whose face is hidden or changed in their
+  photos on every site (it would only bring wrong suggestions). Untick it to look for them again. Kept by name, so it
+  holds after the name is linked to a profile.
+
+For a performer left out, their photos aren't read, no more of their photos are fetched from the sites (the ones in
+the Performers folder stay — they're the performer's photos, not Faces'), and what Faces kept for them — the faces
+read from their photos, the faces learnt from the sites and the suggestions waiting with them — is removed at once
+(and again at each scan, for any left behind). Suggestions you approved or rejected stay. The videos read so far are
+compared again without them.
+
 - **Find faces now** reads the videos not read yet (and those whose pictures changed); **Read every video again**
   reads all of them. It's a job on Tasks (**Stop** works), and takes its turn like the other heavy work. With **Read
   new videos by themselves** on, a video is read after its seekbar previews or frames are made.

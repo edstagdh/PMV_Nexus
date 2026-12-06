@@ -1213,6 +1213,12 @@ class LibraryDB:
         self._note_change(["faces"])
         return cur.rowcount
 
+    def delete_face_match_pairs(self, pairs: list[tuple[str, str]]) -> int:
+        """3.17.5: these (video, performer) rows."""
+        n = sum(self._conn.execute("DELETE FROM face_matches WHERE video_id = ? AND performer_id = ?", p).rowcount for p in pairs)
+        self._conn.commit()
+        return n
+
     def delete_waiting_face_matches_of(self, video_ids: Iterable[str]) -> int:
         """3.17.4: waiting suggestions of these videos (approved / rejected ones stay)."""
         n = 0

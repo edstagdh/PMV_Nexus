@@ -15,6 +15,7 @@ Faces (3.12.0, library_mixins/faces.py) -- Management -> Faces needs performers.
   POST /api/library/{id}/faces/scan                  (3.14.1) "Find faces" in this video (performers.manage)
   GET  /api/performers/faces?name=                   (library.view) waiting suggestions with this performer (count)
   POST /api/settings/faces                           the faces: settings (settings.manage)
+  POST /api/performers/faces/left-out {name, on}     3.17.5: leave a performer out of Faces (performers.manage)
 
 3.13.0: Approve adds the performer to the video's performers; Not them / Undo of an approval takes
 it off again (library_mixins/faces.py).
@@ -170,6 +171,16 @@ async def performer_faces(name: str = Query(..., min_length=1, max_length=300), 
     return library_manager.faces_waiting_for_performer(name)
 
 
+class LeftOutBody(BaseModel):
+    name: str = Field(..., min_length=1, max_length=300)
+    on: bool
+
+
+@router.post("/api/performers/faces/left-out")
+async def set_face_left_out(body: LeftOutBody, user: AuthContext = Depends(_manage)):
+    return library_manager.set_face_left_out(body.name, body.on)
+
+
 @router.post("/api/settings/faces")
 async def set_faces_settings(payload: FacesConfig, user: AuthContext = Depends(require_permission("settings.manage"))):
     before = get_settings().faces
@@ -177,7 +188,9 @@ async def set_faces_settings(payload: FacesConfig, user: AuthContext = Depends(r
     logger.info("Faces settings changed by {}: {}", user.username,
                 ", ".join(f"{k} {getattr(before, k)} -> {v}" for k, v in payload.model_dump().items() if getattr(before, k) != v) or "nothing")
     compare = ("suggest_score", "auto_approve_score", "min_support", "margin", "max_per_video",
-               "site_refs", "max_refs", "ref_min_sharpness")   # 3.15.0: the faces compared with
+               "site_refs", "max_refs", "ref_min_sharpness", "genders")   # 3.15.0: the faces compared with
+    if before.genders != payload.genders:
+        library_manager._forget_left_out_faces()   # 3.17.5: what was kept for the genders not looked for now
     if payload.enabled and any(getattr(before, k) != getattr(payload, k) for k in compare):
         library_manager.request_face_scan("manual", [], rematch=True)   # the videos read so far, compared again
     library_manager.db._note_change(["faces"])

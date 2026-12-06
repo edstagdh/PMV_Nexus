@@ -92,7 +92,8 @@ _LABELS = {
     "start_live": "Play converted (720p)",
     "end_live": "Stop converted playback",
     "scan_video": "Find songs",
-    "stop_scan": "Stop finding songs",                                 # 3.17.1
+    "stop_scan": "Stop finding songs",
+    "set_face_left_out": "Leave a performer out of Faces (or take them back)",   # 3.17.5                                 # 3.17.1
     # songs
     "add": "Add song to Music",
     "dismiss": "Dismiss suggested song",

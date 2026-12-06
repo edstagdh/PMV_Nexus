@@ -41,6 +41,8 @@ MATCH_VERSION = 3    # 3.13.0: how matches are made changed -> every video is co
 SORTS = ("score", "performer", "video", "found", "faces", "time")
 
 
+LEFT_OUT_KEY = "faces_left_out"   # 3.17.5: app_state, name keys left out of Faces on their page
+
 class FacesMixin:
     _face_task: Optional[asyncio.Task] = None
     _face_stop = False
@@ -58,13 +60,85 @@ class FacesMixin:
             return row["performer_id"]
         return self._local_id(key)
 
+    # ------------------------------------------------------------ 3.17.5: who's left out
+    def _face_left_out_keys(self) -> set[str]:
+        """Name keys you left out on their page ("Leave out of Faces"): a face hidden or changed in
+        every photo, say. Kept by name, so it holds when the name is linked to a profile later."""
+        v = self.db.get_app_state(LEFT_OUT_KEY, [])
+        return set(v) if isinstance(v, list) else set()
+
+    def _face_why_left_out(self, key: str, genders: Optional[dict] = None, left: Optional[set] = None) -> Optional[str]:
+        """"you" (left out on their page) / "gender" (Faces settings: not looked for) / None."""
+        pid = self._face_person_of_key(key)
+        left = self._face_left_out_keys() if left is None else left
+        if key in left or any(self._face_person_of_key(k) == pid for k in left):
+            return "you"
+        g = (genders if genders is not None else self.performer_genders()).get(key) or "unknown"
+        return None if g in self.settings.faces.genders else "gender"
+
+    def set_face_left_out(self, name: str, on: bool) -> dict:
+        """Performer page: leave a performer out of Faces (or take them back)."""
+        key = self._face_key_of_name(name)
+        left = self._face_left_out_keys()
+        pid = self._face_person_of_key(key)
+        same = {k for k in left if self._face_person_of_key(k) == pid}   # the profile's other names too
+        left = (left | {key}) if on else (left - {key} - same)
+        self.db.set_app_state(LEFT_OUT_KEY, sorted(left))
+        logger.info("Faces: '{}' {}", name, "left out" if on else "looked for again")
+        self.db._note_change(["faces"])
+        if on:
+            self._forget_left_out_faces()
+        if self.settings.faces.enabled:
+            self.request_face_scan("manual", [], rematch=True)   # compared again with / without them
+        return self.faces_waiting_for_performer(name)
+
+    def _face_key_of_name(self, name: str) -> str:
+        key = fold(name)
+        lib = self._library_performer_names()
+        if key not in lib and key not in self._perf_names:   # a profile's own name (as performer_profile)
+            key = self._key_for_shown_name(key, lib) or key
+        return key
+
+    def _forget_left_out_faces(self) -> dict:
+        """BLOCKING-free (quick). What Faces kept for the performers it leaves out goes: the faces read
+        from their photos, the faces learnt from the sites' other photos and the suggestions waiting
+        with them (ones you approved or rejected stay -- your decisions). -> counts."""
+        self._perf_load()
+        genders, left = self.performer_genders(), self._face_left_out_keys()
+        out = {self._face_person_of_key(k) for k in self._library_performer_names()
+               if self._face_why_left_out(k, genders, left)}
+        out -= set(self._face_people())   # a profile with another name that's looked for stays
+        if not out:
+            return {"people": 0, "faces": 0, "suggestions": 0}
+        refs = [(r["performer_id"], r["photo"]) for r in self.derived.face_ref_rows() if r["performer_id"] in out]
+        self.derived.delete_face_refs(refs)
+        site = sum(len(self.derived.face_site_ref_rows(pid)) for pid in out)
+        for pid in out:
+            self.derived.delete_face_site_refs(pid)
+        who = self._face_resolver()
+        waiting = [(r["video_id"], r["performer_id"]) for r in self.db.face_match_rows(status="suggested")
+                   if r["performer_id"] in out or who.canonical(r["performer_id"]) in out]
+        self.db.delete_face_match_pairs(waiting)
+        if refs or site or waiting:
+            logger.info("Faces: {} performer(s) left out -- {} photo face(s), {} site face(s) and {} waiting suggestion(s) removed",
+                        len(out), len(refs), site, len(waiting))
+            self.db._note_change(["faces"])
+        return {"people": len(out), "faces": len(refs) + site, "suggestions": len(waiting)}
+
     def _face_people(self) -> dict[str, dict]:
-        """BLOCKING-free. person id -> {"name", "photos": [paths]} for the performers of finished videos."""
+        """BLOCKING-free. person id -> {"name", "photos": [paths]} for the performers of finished videos.
+        3.17.5: not those left out (on their page, or their gender in the Faces settings) -- their photos
+        aren't read and no more of theirs are fetched from the sites (face_refs.py uses this too)."""
         self._perf_load()
         out: dict[str, dict] = {}
+        genders, left = self.performer_genders(), self._face_left_out_keys()
+        skip: set = set()
         for key, (name, _videos) in self._library_performer_names().items():
             pid = self._face_person_of_key(key)
-            if pid in out:
+            if pid in out or pid in skip:
+                continue
+            if self._face_why_left_out(key, genders, left):
+                skip.add(pid)
                 continue
             p = self._perf_by_id.get(pid)
             photos = self._all_photos(p) if p else self._local_photos(pid)
@@ -223,6 +297,7 @@ class FacesMixin:
                 self.derived.delete_face_videos(gone)
                 self.db.delete_face_matches_of(gone)
             await asyncio.to_thread(self._forget_animated_faces)   # 3.17.4: tagged as animated since
+            self._forget_left_out_faces()   # 3.17.5: left out on their page / by gender since
 
             # 1. performer photos
             people = self._face_people()
@@ -801,16 +876,17 @@ class FacesMixin:
         return out
 
     def faces_waiting_for_performer(self, name: str) -> dict:
-        """How many videos wait for you with this performer's face in them (performer page)."""
+        """How many videos wait for you with this performer's face in them (performer page);
+        3.17.5: whether Faces leaves them out, and why ("you" / "gender")."""
         who = self._face_resolver()
-        key = fold(name)
-        lib = self._library_performer_names()
-        if key not in lib and key not in self._perf_names:   # a profile's own name (as performer_profile)
-            key = self._key_for_shown_name(key, lib) or key
+        key = self._face_key_of_name(name)
         pid = self._face_person_of_key(key)
         n = sum(1 for r in self.db.face_match_rows(status="suggested")
                 if r["video_id"] in self._items and who.canonical(r["performer_id"]) == pid)
-        return {"performer_id": pid, "waiting": n, "refs": self.face_ref_count(pid)}   # 3.15.0: faces compared with
+        genders = self.performer_genders()
+        return {"performer_id": pid, "waiting": n, "refs": self.face_ref_count(pid),   # 3.15.0: faces compared with
+                "enabled": self.settings.faces.enabled, "left_out": self._face_why_left_out(key, genders),
+                "gender": genders.get(key) or "unknown"}
 
 
 class _Resolver:
