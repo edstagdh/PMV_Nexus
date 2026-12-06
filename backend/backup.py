@@ -39,12 +39,14 @@ restores and deletes the parts together under the backup's name (name.zip).
 Where (3.7.0): a backup made on the Backups page can go to another folder than the backups
 folder (e.g. a bigger or external drive). Such folders are remembered (data/backup_locations.json)
 and their backups listed, tested, restored and deleted like the others; only the backups
-folder's own are pruned to backup.keep. A folder that isn't there (a drive unplugged) is skipped.
+folder's own are pruned. A folder that isn't there (a drive unplugged) is skipped.
 
 Scheduled backup jobs (3.8.0, backend/backup_jobs.py): a backup made by a job records the job's
 id ("job" in its manifest and backup_info.json). Each job keeps its own number of backups
 (prune_backups(job=, keep=)); backups without a job (made on the Backups page, or before
-3.8.0) keep backup.keep. A job can copy each backup to other folders (copy_backup: every byte
+3.8.0) are never deleted by the app (3.17.3: they were pruned to backup.keep, which no page shows,
+so an 11th backup made by hand silently deleted the oldest one). Every backup the app deletes is
+logged by name. A job can copy each backup to other folders (copy_backup: every byte
 checked against the original) and keeps its own number there too (prune_copies -- only that
 job's backups, never anything else in the folder).
 """
@@ -54,6 +56,7 @@ from .resources import JOB, ThreadTurns
 from .split_file import SplitFile, base_of, part_path, parts_of
 
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -66,6 +69,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 from loguru import logger
+from . import atomic
 
 try:
     import pyzipper  # AES-encrypted zips (2.25.0)
@@ -139,7 +143,7 @@ def remember_location(settings, folder: Path) -> None:
     known = _known_locations()
     if str(folder) not in known:
         LOCATIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        LOCATIONS_FILE.write_text(json.dumps(known + [str(folder)], indent=2), encoding="utf-8")
+        atomic.write_text(LOCATIONS_FILE, json.dumps(known + [str(folder)], indent=2))
 
 
 def backup_dirs(settings) -> list[Path]:
@@ -712,22 +716,28 @@ def resolve_backup(settings, name: str) -> Path:
 
 
 def delete_backup(settings, name: str) -> None:
-    for f in files_of(resolve_backup(settings, name)):
+    path = resolve_backup(settings, name)
+    for f in files_of(path):
         f.unlink()
+    logger.info("Backups: deleted {} from {} (Delete on the Backups page)", name, path.parent)   # 3.17.3
 
 
 def prune_backups(settings, job: Optional[str] = None, keep: Optional[int] = None) -> int:
-    """The backups folder's oldest backups beyond `keep`: those of one scheduled job (3.8.0), or
-    without `job` those no job made (keeping backup.keep)."""
-    backups = [b for b in list_backups(settings, only_default=True) if (b.get("job") or None) == (job or None)]
+    """The backups folder's oldest backups of one scheduled job beyond `keep` (3.8.0). 3.17.3:
+    without `job` nothing -- backups made by hand are only deleted by hand."""
+    if not job:
+        return 0
+    backups = [b for b in list_backups(settings, only_default=True) if (b.get("job") or None) == job]
     removed = 0
     for b in backups[(keep or settings.backup.keep):]:
         try:
             for f in files_of(settings.backup_dir / b["name"]):
                 f.unlink()
             removed += 1
-        except OSError:
-            pass
+            logger.info("Backups: deleted {} from {} (job {} keeps its newest {})", b["name"], settings.backup_dir, job,
+                        keep or settings.backup.keep)
+        except OSError as exc:
+            logger.warning("Backups: {} not deleted: {}", b["name"], exc)
     return removed
 
 
@@ -869,8 +879,9 @@ def prune_copies(folder: Path, job: str, keep: int) -> int:
             for f in files_of(Path(folder) / b["name"]):
                 f.unlink()
             removed += 1
-        except OSError:
-            pass
+            logger.info("Backups: deleted the copy {} from {} (job {} keeps its newest {})", b["name"], folder, job, keep)
+        except OSError as exc:
+            logger.warning("Backups: the copy {} in {} not deleted: {}", b["name"], folder, exc)
     return removed
 
 
@@ -936,9 +947,9 @@ def stage_restore_file(path: Path, password: Optional[str] = None,
         part.replace(STAGED_FILE)
         source = STAGED_FILE
     PENDING_RESTORE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    PENDING_RESTORE_FILE.write_text(json.dumps({"zip": str(source), "name": path.name, "staged_at": time.time(),
-                                                "decrypted_copy": source == STAGED_FILE,
-                                                "saved_password": with_saved}), encoding="utf-8")
+    atomic.write_text(PENDING_RESTORE_FILE, json.dumps({"zip": str(source), "name": path.name, "staged_at": time.time(),
+                                                       "decrypted_copy": source == STAGED_FILE,
+                                                       "saved_password": with_saved}))
     return summary
 
 
@@ -1084,7 +1095,7 @@ def _save_test_result(name: str, result: dict) -> None:
                      "failed": [c["name"] for c in result["checks"] if not c["ok"]], "counts": result["counts"]}
     try:
         TEST_RESULTS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        TEST_RESULTS_FILE.write_text(json.dumps(results, indent=2), encoding="utf-8")
+        atomic.write_text(TEST_RESULTS_FILE, json.dumps(results, indent=2))
     except OSError:
         pass
 
@@ -1123,6 +1134,20 @@ def restore_plan(zip_path: Path):
     if "config" not in found:
         found["config"] = folders.current_settings()[0]  # a backup without config.yaml keeps this one
     return folders.plan_from(found["config"], found.get("overrides") or {}, manifest.get("root"))
+
+
+def _keep_earlier_copy(aside: Path) -> None:
+    """3.17.3: a ".pre-restore" copy from an earlier restore is renamed "<name>.pre-restore-<its date>"
+    instead of being replaced by this restore's (both restores stay undoable by hand)."""
+    if not aside.exists():
+        return
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(aside.stat().st_mtime))
+    dest = aside.with_name(aside.name.replace(".pre-restore", f".pre-restore-{stamp}", 1))
+    n = 2
+    while dest.exists():
+        dest = aside.with_name(aside.name.replace(".pre-restore", f".pre-restore-{stamp}-{n}", 1))
+        n += 1
+    os.replace(aside, dest)
 
 
 def apply_pending_restore(log=print, relocate: Optional[list[tuple[str, str]]] = None,
@@ -1192,7 +1217,16 @@ def _apply(zip_path: Path, log, relocate: list[tuple[Path, Path]],
             if entry.get("kind") == "video" and target.is_file() and entry.get("size") == target.stat().st_size:
                 continue  # (3.7.0) the same video is already there
             keep_old = entry.get("kind") not in ("cache", "video")
+            # 3.17.3: the new file is written beside the old one first and swapped in whole -- a crash
+            # mid-restore leaves each file old or new, never half written (and never missing: the
+            # old one used to be moved aside before the new one was written)
+            incoming = Path(str(target) + ".restoring")
+            with zf.open(entry["arc"]) as src, open(incoming, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+                dst.flush()
+                os.fsync(dst.fileno())
             if target.exists() and keep_old:
+                _keep_earlier_copy(Path(str(target) + ".pre-restore"))
                 shutil.move(str(target), str(target) + ".pre-restore")
             if entry.get("kind") in ("database", "derived"):
                 # Keep the old WAL with the old database (SQLite pairs
@@ -1200,6 +1234,7 @@ def _apply(zip_path: Path, log, relocate: list[tuple[Path, Path]],
                 for suffix in ("-wal", "-shm"):
                     side = Path(str(target) + suffix)
                     if side.exists():
+                        _keep_earlier_copy(Path(str(target) + ".pre-restore" + suffix))
                         shutil.move(str(side), str(target) + ".pre-restore" + suffix)
             if entry.get("kind") == "database" and not has_derived:
                 # 3.12.0: this computer's derived.db belongs to the database being replaced: set it
@@ -1210,8 +1245,7 @@ def _apply(zip_path: Path, log, relocate: list[tuple[Path, Path]],
                         aside = Path(str(target.parent / "derived.db") + ".pre-restore" + suffix)
                         aside.unlink(missing_ok=True)
                         shutil.move(str(side), str(aside))
-            with zf.open(entry["arc"]) as src, open(target, "wb") as dst:
-                shutil.copyfileobj(src, dst)
+            os.replace(incoming, target)
     log(f"[restore] {len(manifest.get('entries', [])) - skipped} file(s) written"
         + (f", {skipped} skipped -- their folder can't be reached here: "
            + ", ".join(sorted(unreachable)[:3]) + (" …" if len(unreachable) > 3 else "") if skipped else ""))

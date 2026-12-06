@@ -48,11 +48,13 @@ from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
 from ._helpers import safe_name, video_base_name
 from .upload_link import MODES, LinkError, clean_mine, merge_details
+from .. import atomic
 
 VIDEO_EXTENSIONS = set(upload_safety.VIDEO_EXTENSIONS)
 UPLOAD_TTL_SECONDS = 6 * 3600
 SPACE_MARGIN = 200 * 1024 * 1024  # keep this much free besides the file
 INCOMING = ".incoming"  # inside the download folder: files still being received or checked
+UPLOAD_NOTE = ".upload.json"   # 3.17.3: beside a fully received file -- who sent it (clean_incoming_uploads)
 ACTIVE_STATES = ("receiving", "queued", "checking", "scanning", "remuxing", "converting", "finishing")
 
 
@@ -98,18 +100,39 @@ class LocalUploadMixin:
 
     def clean_incoming_uploads(self) -> None:
         """At startup: nothing is being uploaded yet, so whatever is in the
-        .incoming folder was left by a crash or restart."""
+        .incoming folder was left by a crash or restart. (Uploads are only kept in memory: a
+        received file can't be finished without its details.) 3.17.3: a fully received upload
+        has a "<file>.upload.json" note beside it -- its uploader is told it has to be uploaded
+        again (was: deleted without a word), and every deleted file is logged by name."""
         d = self.settings.output_dir / INCOMING
         if not d.is_dir():
             return
+        notes = {}
+        for f in d.glob(f"*{UPLOAD_NOTE}"):
+            try:
+                notes[f.name[:-len(UPLOAD_NOTE)]] = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
         removed = 0
         for f in d.iterdir():
-            if f.is_file():
-                try:
-                    f.unlink()
-                    removed += 1
-                except OSError as exc:
-                    logger.warning("Could not delete the unfinished upload {}: {}", f, exc)
+            if not f.is_file():
+                continue
+            note = notes.get(f.name)
+            try:
+                size = f.stat().st_size
+                f.unlink()
+                removed += 1
+            except OSError as exc:
+                logger.warning("Could not delete the unfinished upload {}: {}", f, exc)
+                continue
+            if f.name.endswith(UPLOAD_NOTE):
+                continue
+            logger.info("Deleted the unfinished upload {} ({:,} bytes){}", f.name, size,
+                        f": '{note.get('title')}' from {note.get('user')}" if note else "")
+            if note:
+                notify("upload", "error", L("Upload lost: {title}", title=note.get("title") or note.get("filename") or f.name),
+                       body=L("The app was closed after the file arrived but before it was added to the library. "
+                              "Please upload it again."), link="/upload", user_id=note.get("user_id"))
         if removed:
             logger.info("Deleted {} unfinished upload file(s) left from before the restart", removed)
 
@@ -240,6 +263,11 @@ class LocalUploadMixin:
         base_name = video_base_name(f"{up['creator']} - {up['upload_date'] or 'unknown-date'} - {up['title']}", item_id)
         up.update(receiving=False, staged=str(staged), item_id=item_id, base_name=base_name, written=written,
                   state="queued")
+        try:   # 3.17.3: who's told if the app closes before it's added
+            atomic.write_json(Path(str(staged) + UPLOAD_NOTE), {"user_id": up.get("user_id"), "user": up.get("user"),
+                                                                "title": up.get("title"), "size": written})
+        except OSError as exc:
+            logger.debug("Upload note not written: {}", exc)
         logger.info("Received upload '{}' from {} ({:,} bytes); in line to be checked", up["title"], up["user"], written)
         self._enqueue_upload(upload_id)
         return self.local_upload_status(upload_id)
@@ -558,7 +586,7 @@ class LocalUploadMixin:
                     "tags": item.tags, "models": item.performers, "music": item.music,
                     "content_flags": up["flags"], "video_details": tech,
                 }
-            meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+            atomic.write_text(meta_path, json.dumps(meta, indent=2, ensure_ascii=False))
             async with self._lock:
                 if item.id not in self._items:
                     return

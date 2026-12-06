@@ -6,13 +6,15 @@ from pathlib import Path
 from functools import lru_cache
 import json
 import shutil
+import threading
+import time
 from typing import Literal, Optional
 
 import yaml
 from loguru import logger
 from dotenv import load_dotenv
 
-from . import secrets_store
+from . import atomic, secrets_store
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -22,11 +24,30 @@ load_dotenv(ROOT_DIR / ".env")
 OVERRIDES_FILE = ROOT_DIR / "data" / "settings_overrides.json"
 
 
+_overrides_lock = threading.Lock()
+UNREACHABLE_FOLDERS: dict[str, str] = {}   # 3.17.3: {what: set folder} that couldn't be used (see _own_folder)
+DAMAGED_SETTINGS: list[str] = []   # 3.17.3: copies of a settings file that couldn't be read (shown to admins)
+
+
 def _load_overrides() -> dict:
     if OVERRIDES_FILE.exists():
         try:
-            return json.loads(OVERRIDES_FILE.read_text(encoding="utf-8"))
-        except Exception:
+            data = json.loads(OVERRIDES_FILE.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("not a JSON object")
+            return data
+        except Exception as exc:  # noqa: BLE001
+            # 3.17.3: was silently {} -- the next saved setting then rewrote the file with only itself
+            # and every other setting was gone. Now the damaged file is moved aside (kept), said loudly,
+            # and the app runs on config.yaml's values until the settings are set again.
+            aside = OVERRIDES_FILE.with_name(f"settings_overrides.damaged-{time.strftime('%Y%m%d-%H%M%S')}.json")
+            try:
+                os.replace(OVERRIDES_FILE, aside)
+                DAMAGED_SETTINGS.append(str(aside))
+                logger.error("Settings: {} couldn't be read ({}) -- moved to {}; config.yaml's values are used until "
+                             "the settings are saved again", OVERRIDES_FILE, exc, aside)
+            except OSError as move_exc:
+                logger.error("Settings: {} couldn't be read ({}) nor moved aside ({})", OVERRIDES_FILE, exc, move_exc)
             return {}
     return {}
 
@@ -37,13 +58,12 @@ def save_overrides(**sections: dict) -> None:
     shallowly per section and clears the settings cache so the next
     get_settings() call picks up the change."""
     OVERRIDES_FILE.parent.mkdir(parents=True, exist_ok=True)
-    current = _load_overrides()
-    for section, values in sections.items():
-        current.setdefault(section, {}).update(values)
-    # 3.12.0: written whole or not at all (a crash mid-write can't leave half a settings file)
-    tmp = OVERRIDES_FILE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(current, indent=2), encoding="utf-8")
-    os.replace(tmp, OVERRIDES_FILE)
+    with _overrides_lock:   # 3.17.3: two settings saved at once both stay (read-change-write as one)
+        current = _load_overrides()
+        for section, values in sections.items():
+            current.setdefault(section, {}).update(values)
+        # 3.12.0: written whole or not at all (a crash mid-write can't leave half a settings file)
+        atomic.write_text(OVERRIDES_FILE, json.dumps(current, indent=2))
     get_settings.cache_clear()
 
 
@@ -576,16 +596,30 @@ class Settings(BaseModel):
 
     def _own_folder(self, raw: str, default: Path, what: str) -> Path:
         """3.12.0: a folder setting of its own; one that can't be made here (a drive this computer
-        doesn't have, e.g. after a restore) falls back to the default, so the app still starts."""
+        doesn't have, e.g. after a restore) falls back to the default, so the app still starts.
+        3.17.3: such a folder is noted in UNREACHABLE_FOLDERS (said once, admins notified at start);
+        work that would fill the default instead -- downloading every performer photo again into
+        it -- waits until the folder is back (folder_unreachable)."""
         if raw:
             p = (ROOT_DIR / raw).resolve()
             try:
                 p.mkdir(parents=True, exist_ok=True)
+                UNREACHABLE_FOLDERS.pop(what, None)
                 return p
             except OSError as exc:
-                logger.warning("The folder for {} ({}) can't be used here: {} -- using {} instead", what, p, exc, default)
+                if UNREACHABLE_FOLDERS.get(what) != str(p):
+                    logger.warning("The folder for {} ({}) can't be used here: {} -- using {} instead until it's back",
+                                   what, p, exc, default)
+                UNREACHABLE_FOLDERS[what] = str(p)
         default.mkdir(parents=True, exist_ok=True)
         return default
+
+    def folder_unreachable(self, what: str) -> Optional[str]:
+        """3.17.3: the set folder for `what` ("performer photos", "your own performer photos",
+        "generated files") when it can't be reached right now, else None."""
+        {"performer photos": lambda: self.performer_photos_dir, "your own performer photos": lambda: self.own_photos_dir,
+         "generated files": lambda: self.generated_dir}.get(what, lambda: None)()
+        return UNREACHABLE_FOLDERS.get(what)
 
     @property
     def performer_photos_dir(self) -> Path:

@@ -20,6 +20,11 @@ Runs: after you link something on a performer's page (routers/performers.py), wi
 performer job, at start before the photo check, and from Maintenance -> Performers -> "Check the
 sites' links now" (auto_link_all; only API calls when there's something new to link).
 
+3.17.3: the pass only looks at names with a link it could still make (a site listed but not
+linked, not unlinked by you, not tried in vain in the last RETRY_DAYS -- app_state "link_tries");
+before, every start walked every performer whose sites list anything (minutes on Tasks) and
+repeated the same failing look-ups each time. Nothing to do -> no Tasks entry.
+
 3.15.1: the pass is a job on Tasks ("Linking the sites to each other": progress, Stop) and only
 links -- the new links' photos are fetched and checked by "Checking performer photos" (on Tasks)
 afterwards, not here; it pauses a little between performers so the app stays responsive.
@@ -28,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 from typing import Optional
 
 from loguru import logger
@@ -37,6 +43,8 @@ from ..spellings import fold
 from .. import activity, babepedia, stashbox, tpdb
 
 PAUSE = 0.2          # seconds between two performers in the pass (the app stays responsive)
+RETRY_DAYS = 7       # 3.17.3: a link that couldn't be made is tried again after this
+TRIES_KEY = "link_tries"   # app_state {"<name key>|<what>": time it failed}
 
 TPDB_PAGE = re.compile(r"^https?://(?:www\.)?theporndb\.net/performers?/([A-Za-z0-9][A-Za-z0-9_-]{0,120})/?(?:[?#].*)?$", re.I)
 UUID = r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
@@ -88,6 +96,47 @@ class SiteLinksMixin:
             state.pop(key, None)
         self.db.set_app_state("sb_unlinked", state)
 
+    # ---------------------------------------------------- 3.17.3: what's left to try
+    def _link_tries(self) -> dict:
+        v = self.db.get_app_state(TRIES_KEY, {})
+        return v if isinstance(v, dict) else {}
+
+    def _tried_lately(self, key: str, what: str) -> bool:
+        at = self._link_tries().get(f"{key}|{what}")
+        return bool(at) and time.time() - at < RETRY_DAYS * 86400
+
+    def _note_link_failed(self, key: str, what: str) -> None:
+        tries = {k: v for k, v in self._link_tries().items() if time.time() - (v or 0) < RETRY_DAYS * 86400}
+        tries[f"{key}|{what}"] = time.time()
+        self.db.set_app_state(TRIES_KEY, tries)
+
+    def _links_to_try(self, key: str) -> list[str]:
+        """What the pass could still link for this name, without asking any site: "sb:<box>:<id>",
+        "bp", "tpdb:<ref>" -- not linked yet, not unlinked by you, not tried in vain lately."""
+        urls = self._known_urls(key)
+        if not urls:
+            return []
+        row = self._perf_names.get(key) or {}
+        pid = row.get("performer_id") if row.get("status") == "linked" and row.get("performer_id") in self._perf_by_id else None
+        unlinked = set(self._sb_unlinked().get(key) or [])
+        have = {b for _k, b in self._profile_links(pid)} if pid else {b for b in stashbox.BOXES if (key, b) in self._perf_sb}
+        out = []
+        for box in stashbox.BOXES:
+            if box in have or box in unlinked or not stashbox.configured(box):
+                continue
+            pattern = _box_page(box)
+            sb_id = next((m.group(1).lower() for u in urls if pattern and (m := pattern.match(u))), None)
+            if sb_id and not self._tried_lately(key, f"sb:{box}:{sb_id}"):
+                out.append(f"sb:{box}:{sb_id}")
+        has_bp = (pid and self._bp_of(pid)) or key in self._perf_bp
+        if not has_bp and key not in self._bp_unlinked() and any(babepedia.slug_of(u) for u in urls) \
+                and not self._tried_lately(key, "bp"):
+            out.append("bp")
+        if not pid and row.get("status") != "skipped" and tpdb.configured():
+            out += [f"tpdb:{m.group(1)}" for u in urls if (m := TPDB_PAGE.match(u))
+                    and not self._tried_lately(key, f"tpdb:{m.group(1)}")]
+        return out
+
     def _known_urls(self, key: str) -> list[str]:
         """The addresses the linked profiles of a name list (ThePornDB's, FansDB's, StashDB's)."""
         urls: list[str] = []
@@ -125,19 +174,20 @@ class SiteLinksMixin:
                     continue
                 pattern = _box_page(box)
                 sb_id = next((m.group(1).lower() for u in urls if pattern and (m := pattern.match(u))), None)
-                if not sb_id:
+                if not sb_id or self._tried_lately(key, f"sb:{box}:{sb_id}"):
                     continue
                 try:
                     await self.stashbox_link(name, box, sb_id, user, photos=photos)
                 except Exception as exc:  # noqa: BLE001 -- a site down, a profile gone: the others go on
-                    logger.info("Performer '{}': {} page {} not linked: {}", name, box, sb_id, exc)
+                    logger.info("Performer '{}': {} page {} not linked: {} (tried again in {} days)", name, box, sb_id, exc, RETRY_DAYS)
+                    self._note_link_failed(key, f"sb:{box}:{sb_id}")
                     continue
                 label = stashbox.BOXES[box]["label"]
                 logger.info("Performer '{}' linked to {} {} (listed by another site)", name, label, sb_id)
                 done.append(label)
                 changed = True
             has_bp = (pid and self._bp_of(pid)) or key in self._perf_bp
-            if not has_bp and key not in self._bp_unlinked():   # 3.15.0: Babepedia (read later)
+            if not has_bp and key not in self._bp_unlinked() and not self._tried_lately(key, "bp"):   # 3.15.0: Babepedia (read later)
                 page = next((u for u in urls if babepedia.slug_of(u)), None)
                 if page:
                     try:
@@ -146,6 +196,7 @@ class SiteLinksMixin:
                         changed = True
                     except Exception as exc:  # noqa: BLE001
                         logger.info("Performer '{}': Babepedia page {} not linked: {}", name, page, exc)
+                        self._note_link_failed(key, "bp")
             if not pid and row.get("status") != "skipped" and tpdb.configured():
                 blocked = set(row.get("blocked") or [])
                 for u in urls:
@@ -153,19 +204,25 @@ class SiteLinksMixin:
                     if not m:
                         continue
                     ref = m.group(1)
+                    if self._tried_lately(key, f"tpdb:{ref}"):
+                        continue
                     try:
                         prof = await tpdb.performer(ref)
                     except tpdb.TPDBError as exc:
                         logger.info("Performer '{}': ThePornDB page {} not found: {}", name, ref, exc)
+                        self._note_link_failed(key, f"tpdb:{ref}")
                         continue
                     if ref not in (str(prof.get("id")), str(prof.get("slug") or "")):
+                        self._note_link_failed(key, f"tpdb:{ref}")
                         continue      # the address led somewhere else: not linked
                     if any(self._perf_by_id.get(b, {}).get("tpdb_id") == prof["id"] for b in blocked):
+                        self._note_link_failed(key, f"tpdb:{ref}")
                         continue      # split off by you
                     try:
                         await self.link_performer(name, prof["id"])
                     except Exception as exc:  # noqa: BLE001
                         logger.info("Performer '{}': ThePornDB {} not linked: {}", name, prof["id"], exc)
+                        self._note_link_failed(key, f"tpdb:{ref}")
                         continue
                     logger.info("Performer '{}' linked to ThePornDB {} (listed by FansDB / StashDB)", name, prof["id"])
                     done.append("ThePornDB")
@@ -177,7 +234,8 @@ class SiteLinksMixin:
         return done
 
     def _link_pass_todo(self) -> list[str]:
-        """The names to follow the links of: one per profile, only those whose sites list any."""
+        """The names to follow the links of: one per profile, only those with a link left to make
+        (3.17.3: _links_to_try; was every name whose sites list any address)."""
         self._perf_load()
         todo, seen_profiles = [], set()
         for key, (name, _videos) in sorted(self._library_performer_names().items()):
@@ -187,7 +245,7 @@ class SiteLinksMixin:
                 if pid in seen_profiles:
                     continue
                 seen_profiles.add(pid)
-            if self._known_urls(key):
+            if self._links_to_try(key):
                 todo.append(name)
         return todo
 
@@ -199,6 +257,7 @@ class SiteLinksMixin:
 
         async def run() -> None:
             try:
+                self.db.set_app_state(TRIES_KEY, {})   # 3.17.3: asked by you -- links that failed are tried again too
                 await self.auto_link_all(source="manual")
                 await self.babepedia_all(source="manual")
                 await self.fill_all_performer_photos()

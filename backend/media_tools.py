@@ -915,6 +915,36 @@ def check_video_integrity(file_path: str, stop: Optional[dict] = None) -> dict:
     return {"ok": not problems, "problems": problems, "warnings": warnings, "seconds": round(time.monotonic() - started, 1)}
 
 
+def check_new_copy(source: str, output: str) -> Optional[str]:
+    """3.17.3: what's wrong with a re-encoded / converted copy before it replaces the original, or
+    None. It must have a video track and (when both lengths are known) the same length within
+    max(2 s, 2 %) -- FFmpeg can end "successfully" on a cut-short file."""
+    try:
+        if Path(output).stat().st_size <= 0:
+            return "the new file is empty"
+    except OSError as exc:
+        return f"the new file can't be read ({exc})"
+    new, old = probe_streams(output), probe_streams(source)
+    if not new.get("video"):
+        return "the new file has no video track FFprobe can read"
+    a, b = old.get("duration"), new.get("duration")
+    if a and b and abs(a - b) > max(2.0, a * 0.02):
+        return f"the new file is {b:.1f} s long, the original {a:.1f} s"
+    if old.get("audio") and not new.get("audio_codecs"):
+        return "the new file lost the sound"
+    return None
+
+
+def free_name(path: Path) -> Path:
+    """3.17.3: path itself, or "<stem> (2)<suffix>", "(3)"... -- the first name not taken."""
+    if not path.exists():
+        return path
+    n = 2
+    while (cand := path.with_name(f"{path.stem} ({n}){path.suffix}")).exists():
+        n += 1
+    return cand
+
+
 def probe_streams(file_path: str) -> dict:
     """{"video": codec, "pix_fmt", "audio": codec or None, "width", "height",
     "duration"} of the first real video track and first audio track, via

@@ -4,6 +4,7 @@ from ..i18n import L, Msg
 from .. import activity, notifications, stats_store
 import asyncio
 import contextlib
+import os
 import json
 import math
 import zlib
@@ -73,6 +74,29 @@ def _search_lines(item, field: Optional[str]) -> str:
     }.get(field) or [item.title, *item.made_or_uploaded_by(), item.url, item.description, *item.tags, *item.performers,
                      *spellings.canon_list("performers", item.performers), *item.music]
     return "\n".join(v or "" for v in values)
+
+
+
+def _reencode_swapped(item) -> bool:
+    """3.17.3: an item saved as "encoding" whose file already is the re-encoded one: no "<stem>_temp.mp4"
+    left, and the file's codec is the target while the details still say another one (a same-codec
+    re-encode can't be told apart: it's encoded again, as before)."""
+    from .. import media_tools
+    if not item.video_path or not item.reencode_target:
+        return False
+    path = Path(item.video_path)
+    if path.with_name(f"{path.stem}_temp.mp4").exists() or not path.is_file():
+        return False
+    before = {"avc": "h264"}.get(codec_family(item.tech_codec or "").lower(), codec_family(item.tech_codec or "").lower())
+    return bool(before) and before != item.reencode_target and media_tools.video_codec(str(path)) == item.reencode_target
+
+KEPT_THUMBNAILS = ("custom",)   # set by you (frame, upload): never made again from the site
+
+
+def _ever_finished(item) -> bool:
+    """3.17.3: had a finished download once (Download again / re-add of a video whose file went
+    missing keeps these) -- its cache files aren't leftovers of a first try."""
+    return bool(item.download_datetime or item.tech_codec or item.tech_duration)
 
 class JobBlockedError(RuntimeError):
     """Raised when an INVASIVE operation (one that writes/modifies data
@@ -252,6 +276,15 @@ class CoreMixin:
                 item.status = "pending"
                 dirty[item.id] = item
 
+            if item.reencode_status == "encoding" and _reencode_swapped(item):
+                # 3.17.3: the app closed after the new file replaced the original but before that was
+                # saved -- done; Repair / update refreshes its technical details (was: encoded again).
+                logger.info("Re-encode of '{}' [{}] had finished before the app closed -- marked done", item.title, item.id)
+                item.reencode_status = "done"
+                item.reencode_progress_percent = None
+                item.reencode_eta_seconds = None
+                item.repair_status = "queued"
+                dirty[item.id] = item
             if item.reencode_status == "encoding":
                 # the ffmpeg process that was encoding this died along with
                 # the old server process -- there's no partial result to
@@ -967,6 +1000,7 @@ class CoreMixin:
 
         if item is None:
             return {"existed": False, "deleted_files": 0}
+        self.drop_dup_swap(video_id, "a video of it was removed")   # 3.17.3: never finished by a later download
         self.remove_storyboard(video_id)  # seekbar previews: only useful with the video in the library
         self.remove_frames(video_id)  # video frames under the player (3.2.0)
         self.forget_watch_positions(video_id)  # everyone's place in it (2.24.0)
@@ -986,51 +1020,52 @@ class CoreMixin:
         await self._cancel_in_flight(video_id)
 
         deleted_files = 0
-        # A video that never finished downloading (queued, downloading or
-        # failed) has only its fetched details in the cache: thumbnail,
-        # preview clip and metadata JSON (plus maybe a funscript). Nothing
-        # usable is left once it's removed, so those always go.
-        if not delete_files and item.status not in ("done", "merged"):
-            for attr in ("funscript_path", "metadata_path", "thumbnail_path", "preview_path"):
-                file_path_str = getattr(item, attr, None)
-                if file_path_str and await asyncio.to_thread(delete_with_retry, Path(file_path_str), video_id):
-                    deleted_files += 1
-            for p in (item.thumbnail_path, item.preview_path, item.metadata_path):
-                if p:
-                    with contextlib.suppress(OSError):
-                        parent = Path(p).parent
-                        if parent.exists() and not any(parent.iterdir()):
-                            parent.rmdir()
-                    break
+        # 3.17.3: never a file another library video uses too (like Duplicates merges since 3.12.0).
+        in_use = {os.path.normcase(os.path.abspath(v)) for other in self._items.values() if other.status != "merged"
+                  for v in (other.video_path, other.funscript_path, other.metadata_path, other.thumbnail_path,
+                            other.preview_path) if v}
         if delete_files:
-            for attr in ("video_path", "funscript_path", "metadata_path", "thumbnail_path", "preview_path"):
-                file_path_str = getattr(item, attr, None)
-                if not file_path_str:
-                    continue
-                file_path = Path(file_path_str)
-                if await asyncio.to_thread(delete_with_retry, file_path, video_id):
-                    deleted_files += 1
-
-            # clean up an empty creator folder left behind, but only if it's
-            # actually empty -- never delete a folder that still has other
-            # videos in it.
-            if item.video_path:
-                creator_dir = Path(item.video_path).parent
-                try:
-                    if creator_dir.exists() and not any(creator_dir.iterdir()):
-                        creator_dir.rmdir()
-                except Exception:
-                    pass
-            if item.thumbnail_path or item.preview_path or item.metadata_path:
-                for p in (item.thumbnail_path, item.preview_path, item.metadata_path):
-                    if p:
-                        cache_creator_dir = Path(p).parent
-                        try:
-                            if cache_creator_dir.exists() and not any(cache_creator_dir.iterdir()):
-                                cache_creator_dir.rmdir()
-                        except Exception:
-                            pass
-                        break
+            attrs = ("video_path", "funscript_path", "metadata_path", "thumbnail_path", "preview_path")
+        elif item.status not in ("done", "merged") and not _ever_finished(item):
+            # A video that never finished downloading (queued, downloading or failed) has only the
+            # details fetched for it in the cache -- made again if it's added again. 3.17.3: a
+            # thumbnail you set yourself stays (it can't be made again).
+            attrs = ("funscript_path", "metadata_path", "preview_path") + \
+                (("thumbnail_path",) if (item.thumbnail_source or "original") not in KEPT_THUMBNAILS else ())
+        else:
+            # Done, or (3.17.3) finished once and being downloaded again: its details JSON may be the
+            # only copy left (a video gone from the site), so without "delete files" nothing goes --
+            # Maintenance -> Untracked files lists them.
+            attrs = ()
+        removed: list[str] = []
+        paths = [getattr(item, attr, None) for attr in attrs]
+        if delete_files and item.thumbnail_path:
+            # 3.17.3: and the site's thumbnail kept as "<name>_original.<ext>" when you set your own
+            # ("everything of the video" -- it used to be left for Untracked files)
+            thumb = Path(item.thumbnail_path)
+            base = thumb.stem[:-len("_custom")] if thumb.stem.endswith("_custom") else thumb.stem
+            paths += [str(p) for ext in (".jpg", ".jpeg", ".png", ".webp")
+                      if (p := thumb.with_name(f"{base}_original{ext}")).is_file()]
+        for file_path_str in paths:
+            if not file_path_str:
+                continue
+            if os.path.normcase(os.path.abspath(file_path_str)) in in_use:
+                logger.warning("Remove: {} of [{}] is also another video's file -- not deleted", file_path_str, video_id)
+                continue
+            if await asyncio.to_thread(delete_with_retry, Path(file_path_str), video_id):
+                deleted_files += 1
+                removed.append(file_path_str)
+        for raw in removed:   # 3.17.3: which ones, so a deletion can always be traced
+            logger.info("Removed '{}' [{}]: deleted {}", item.title or item.url, video_id, raw)
+        if removed:
+            # clean up an empty creator folder left behind, but only if it's actually empty --
+            # never a folder that still has anything in it.
+            folders = {str(Path(p).parent) for p in removed}
+            for folder in folders:
+                with contextlib.suppress(OSError):
+                    parent = Path(folder)
+                    if parent.exists() and not any(parent.iterdir()):
+                        parent.rmdir()
 
         return {"existed": True, "deleted_files": deleted_files}
 
@@ -1090,7 +1125,6 @@ class CoreMixin:
         # After a restore: find the files in the folders now set (2.25.1, backend/folders.py).
         self._relink_task = asyncio.create_task(self.run_pending_relink())
         self._ensure_disk_guard()
-        self.clean_incoming_uploads()
         self.update_notices()   # 3.11.5: drop a "new version" notice the app is now at (after an update)
         self._prune_task = asyncio.create_task(self.prune_installer_backups())   # 3.13.0: the installer's backups after N days
         self._faces_start_task = asyncio.create_task(self.faces_at_start())      # 3.13.0: approvals before it; new matching
@@ -1101,6 +1135,22 @@ class CoreMixin:
         activity.on_finish = _announce_job
         notifications.bind(self.db)
         stats_store.bind(self.db)
+        self.clean_incoming_uploads()   # 3.17.3: after bind -- it may tell an uploader
+        from ..config import DAMAGED_SETTINGS
+        for copy in DAMAGED_SETTINGS:   # 3.17.3: a settings file that couldn't be read -- tell the admins
+            notifications.notify("system", "error", L("Your Server Settings couldn't be read"),
+                                 body=L("The settings file was damaged and was moved to {file}. The app uses config.yaml's "
+                                        "values until you set them again in Server Settings.", file=copy),
+                                 link="/admin/server")
+        DAMAGED_SETTINGS.clear()
+        from ..config import UNREACHABLE_FOLDERS
+        for what in ("performer photos", "your own performer photos", "generated files"):
+            self.settings.folder_unreachable(what)
+        for what, folder in UNREACHABLE_FOLDERS.items():   # 3.17.3: said once, not only in the log
+            notifications.notify("system", "warning", L("A folder can't be reached: {what}", what=what),
+                                 body=L("{folder} isn't there (a drive unplugged?). The app uses its default folder "
+                                        "meanwhile; performer photos aren't checked until it's back.", folder=folder),
+                                 link="/admin/server")
         if self.db.get_app_state("stats_daily_since", None) is None:
             self.db.set_app_state("stats_daily_since", stats_store.today())
         self.seed_default_system_jobs()
@@ -1109,7 +1159,7 @@ class CoreMixin:
         self.seed_portrait_frames()  # 3.4.0: once, vertical videos' frames: 24 instead of 8
         self.seed_placeholder_frames()  # 3.4.2: once, site frames that are one placeholder -> from the file
         self.seed_creators()  # 3.6.0: once, creators from the saved site details
-        asyncio.get_running_loop().create_task(self._backfill_upload_dates())
+        activity.spawn(self._backfill_upload_dates(), "upload_dates")
 
     async def _backfill_upload_dates(self) -> None:
         """One-off for videos downloaded before upload_date was stored: read it
@@ -1319,6 +1369,9 @@ class CoreMixin:
         # _shutdown_scheduler()'s own docstring in scheduler_worker.py.
         await self._shutdown_scheduler()
 
+        from .. import stashbox
+        with contextlib.suppress(Exception):
+            await stashbox.close()   # 3.17.3: the kept FansDB / StashDB connections
         logger.info("LibraryManager shutdown complete")
 
 

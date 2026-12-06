@@ -20,6 +20,7 @@ photos come first. Babepedia is read from its pages and keeps its own panel (bab
 """
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Optional
 
@@ -230,13 +231,15 @@ class SiteMatchingMixin:
     # ------------------------------------------------------------ matching by name (daily job)
     async def match_sites_by_name(self, retry_none: bool = False) -> dict:
         """FansDB / StashDB: every library name not linked there and not looked up yet (or, with
-        retry_none, not found before). Returns {box: names looked up}."""
+        retry_none, not found before). Returns {box: names looked up}. 3.17.3: the sites are
+        looked up at the same time (each keeps its own gap between requests -- they're different
+        servers), so the first pass over a big library takes about half as long."""
         self._perf_load()
         self._load_site_status()
         self._index_people()
         names = self._library_performer_names()
-        done: dict = {}
         unlinked = self._sb_unlinked()
+        lists: dict[str, list] = {}
         for box in [s for s in self.site_order() if s != "tpdb"]:
             if not self.site_configured(box):
                 continue
@@ -254,21 +257,35 @@ class SiteMatchingMixin:
                 if st and not (retry_none and st["status"] == "none"):
                     continue
                 todo.append((key, name))
-            for n, (key, name) in enumerate(todo, 1):
+            if todo:
+                lists[box] = todo
+        state = {box: {"done": 0, "name": ""} for box in lists}
+
+        def show() -> None:
+            sites = " · ".join(f"{site_label(b)} {state[b]['done']}/{len(lists[b])}" for b in lists)
+            self._perf_busy = f"Matching performers… {sites}"
+            self._perf_step = {"stage": L("Looking up new names on {site}", site=" + ".join(site_label(b) for b in lists)),
+                               "done": sum(st["done"] for st in state.values()), "total": sum(len(t) for t in lists.values()),
+                               "detail": " · ".join(f"{site_label(b)}: {state[b]['name']}" for b in lists if state[b]["name"])}
+
+        async def one_site(box: str) -> None:
+            for key, name in lists[box]:
                 if self._shutting_down:
                     break
-                self._perf_busy = f"Matching performers on {site_label(box)}… {n}/{len(todo)} ({name})"
-                self._perf_step = {"stage": L("Looking up new names on {site}", site=site_label(box)), "done": n - 1,
-                                   "total": len(todo), "detail": name}
+                state[box]["name"] = name
+                show()
                 try:
                     await self._match_name_on(box, key, name)
                 except stashbox.StashBoxError as exc:
                     logger.warning("{}: looking up '{}' failed: {}", site_label(box), name, exc)
                     break   # the site isn't answering: the rest next time
-            if todo:
-                logger.info("Matched {} performer name(s) with {}", len(todo), site_label(box))
-            done[box] = len(todo)
-        return done
+                state[box]["done"] += 1
+            show()
+            logger.info("Matched {} of {} performer name(s) with {}", state[box]["done"], len(lists[box]), site_label(box))
+
+        if lists:
+            await asyncio.gather(*(one_site(b) for b in lists))
+        return {box: state[box]["done"] for box in lists}
 
     async def _match_name_on(self, box: str, key: str, name: str) -> str:
         st = self._site_status.get((key, box)) or {}
@@ -290,23 +307,43 @@ class SiteMatchingMixin:
         return status
 
     async def refresh_stale_site_links(self, force: bool = False) -> int:
-        """FansDB / StashDB links older than refresh_days are read again (like ThePornDB's profiles)."""
+        """FansDB / StashDB links older than refresh_days are read again (like ThePornDB's profiles).
+        3.17.3: stashbox.BATCH profiles per request (was one request each)."""
         self._perf_load()
         limit = time.time() - self.settings.performers.refresh_days * 86400
-        stale = [r for r in list(self._perf_sb.values())
-                 if r["box"] in stashbox.BOXES and stashbox.configured(r["box"]) and (force or (r.get("fetched_at") or 0) < limit)]
         lib = self._library_performer_names()
-        n = 0
-        for i, r in enumerate(stale, 1):
-            if self._shutting_down or r["name_key"] not in lib:
-                continue
-            self._perf_step = {"stage": L("Refreshing {site} profiles", site=site_label(r["box"])), "done": i - 1,
-                               "total": len(stale), "detail": r["name"]}
-            try:
-                await self.stashbox_link(lib[r["name_key"]][0], r["box"], r["sb_id"], r.get("linked_by") or "auto", photos=False)
-                n += 1
-            except Exception as exc:  # noqa: BLE001 -- one profile mustn't stop the rest
-                logger.warning("Couldn't refresh the {} profile of {}: {}", site_label(r["box"]), r["name"], exc)
+        stale = [r for r in list(self._perf_sb.values())
+                 if r["box"] in stashbox.BOXES and stashbox.configured(r["box"]) and r["name_key"] in lib
+                 and (force or (r.get("fetched_at") or 0) < limit)]
+        n = done = 0
+        for box in stashbox.BOXES:
+            rows = [r for r in stale if r["box"] == box]
+            for start in range(0, len(rows), stashbox.BATCH):
+                if self._shutting_down:
+                    return n
+                chunk = rows[start:start + stashbox.BATCH]
+                self._perf_step = {"stage": L("Refreshing {site} profiles", site=site_label(box)), "done": done,
+                                   "total": len(stale), "detail": chunk[0]["name"]}
+                try:
+                    found = await stashbox.performers(box, [r["sb_id"] for r in chunk])
+                except stashbox.StashBoxError as exc:
+                    logger.warning("Couldn't refresh {} profiles: {} -- the rest next time", site_label(box), exc)
+                    break   # the site isn't answering
+                for r in chunk:
+                    done += 1
+                    p = found.get(str(r["sb_id"]).lower())
+                    if p is None:
+                        logger.warning("Couldn't refresh the {} profile of {}: {} doesn't have it any more",
+                                       site_label(box), r["name"], site_label(box))
+                        continue
+                    try:
+                        await self.stashbox_link(lib[r["name_key"]][0], box, r["sb_id"], r.get("linked_by") or "auto",
+                                                 photos=False, profile=p)
+                        n += 1
+                    except Exception as exc:  # noqa: BLE001 -- one profile mustn't stop the rest
+                        logger.warning("Couldn't refresh the {} profile of {}: {}", site_label(box), r["name"], exc)
+        if stale:
+            logger.info("Refreshed {} of {} FansDB / StashDB profile(s)", n, len(stale))
         return n
 
     # ------------------------------------------------------------ Maintenance -> Performers

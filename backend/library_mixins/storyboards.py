@@ -139,6 +139,8 @@ class StoryboardsMixin:
             parts = [f"{state['done']} made"] + ([f"{state['failed']} failed (see the log)"] if state["failed"] else [])
             act.finish("cancelled" if self._sb_stop else ("failed" if state["failed"] and not state["done"] else "success"),
                        (f"Stopped by {act.stopped_by} · " if act.stopped_by else "") + ", ".join(parts))
-        except BaseException:
-            act.finish("failed", L('Stopped by an error (see the log)'))
+        except BaseException as exc:   # 3.17.3: the app closing is "interrupted", an error is logged
+            cancelled = isinstance(exc, asyncio.CancelledError)
+            act.finish("interrupted" if cancelled else "failed",
+                       L("The app was closed") if cancelled else L('Stopped by an error (see the log)'), exc=None if cancelled else exc)
             raise

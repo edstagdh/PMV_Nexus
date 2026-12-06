@@ -17,6 +17,7 @@ from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
 from .. import sources
 from ._helpers import extract_tags_performers_music_from_meta_dict, is_broken_file, safe_name
+from .. import atomic
 
 
 class RepairWorkerMixin:
@@ -103,7 +104,7 @@ class RepairWorkerMixin:
                 L("Cannot start a bulk repair while '{job}' is already running", job=self._invasive_lock_holder)
             )
         queued = self.request_repair_all(max_concurrent)
-        asyncio.create_task(self._watch_and_release_repair_lock(queued))
+        activity.spawn(self._watch_and_release_repair_lock(queued), "repair_all")
         return queued
 
     def _stop_repair_all(self) -> None:
@@ -369,9 +370,7 @@ class RepairWorkerMixin:
             if existing_meta_dict is not None and not existing_meta_dict.get("timeline_thumbnails"):
                 existing_meta_dict["timeline_thumbnails"] = item.timeline_thumbnails
                 try:
-                    meta_file_path.write_text(
-                        json.dumps(existing_meta_dict, indent=2, ensure_ascii=False), encoding="utf-8"
-                    )
+                    atomic.write_text(meta_file_path, json.dumps(existing_meta_dict, indent=2, ensure_ascii=False))
                     logger.info(
                         "Repair / update for {}: synced {} timeline thumbnail(s) from the database into the "
                         "metadata JSON file on disk (no PMVHaven fetch needed)",
@@ -675,7 +674,7 @@ class RepairWorkerMixin:
         meta_dict.setdefault("video_details", {})
         meta_dict["video_details"].update(tech_info)
         try:
-            meta_path.write_text(json.dumps(meta_dict, indent=2, ensure_ascii=False), encoding="utf-8")
+            atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
             if item.metadata_path != str(meta_path):
                 # recorded at once, so a problem reading the details below can't leave the file untracked
                 async with self._lock:

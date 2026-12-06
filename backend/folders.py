@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import yaml
+from . import atomic
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CONFIG = ROOT_DIR / "config.yaml"
@@ -212,11 +213,11 @@ def save(plan: Plan) -> None:
     if not plan.changed:
         return
     if not CONFIG.is_file():
-        CONFIG.write_text(TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+        atomic.write_text(CONFIG, TEMPLATE.read_text(encoding="utf-8"))
     text = CONFIG.read_text(encoding="utf-8")
     for section, key in sorted(plan.changed):
         text = set_yaml_value(text, section, key, plan.values[(section, key)])
-    CONFIG.write_text(text, encoding="utf-8")
+    atomic.write_text(CONFIG, text)
     try:
         overrides = json.loads(OVERRIDES.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -227,7 +228,7 @@ def save(plan: Plan) -> None:
             del overrides[section][key]
             touched = True
     if touched:
-        OVERRIDES.write_text(json.dumps(overrides, indent=2), encoding="utf-8")
+        atomic.write_text(OVERRIDES, json.dumps(overrides, indent=2))
 
 
 def queue_relink(plan: Plan) -> None:
@@ -240,7 +241,7 @@ def queue_relink(plan: Plan) -> None:
             old = str(Path(plan.old_root) / old)  # a relative folder, on the computer the backup came from
         jobs.append({"old": old, "new": str(resolve(plan.values[(section, key)])), "attrs": attrs})
     RELINK_FILE.parent.mkdir(parents=True, exist_ok=True)
-    RELINK_FILE.write_text(json.dumps(jobs, indent=2), encoding="utf-8")
+    atomic.write_text(RELINK_FILE, json.dumps(jobs, indent=2))
 
 
 # ------------------------------------------------------------------ entry points

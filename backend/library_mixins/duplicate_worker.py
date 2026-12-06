@@ -235,7 +235,7 @@ class DuplicateWorkerMixin:
         directly instead, since the scheduler needs to track its own
         run-history row around the call."""
         logger.debug("Duplicate scan requested")
-        asyncio.create_task(self._run_duplicate_scan_safely())
+        activity.spawn(self._run_duplicate_scan_safely(), "duplicate_scan")
 
     async def _run_duplicate_scan_safely(self) -> None:
         try:

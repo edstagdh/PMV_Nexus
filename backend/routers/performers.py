@@ -4,7 +4,6 @@ admin the review list and the matching actions. See library_mixins/performers.py
 """
 from __future__ import annotations
 
-import asyncio
 import re
 
 from pathlib import Path
@@ -406,7 +405,7 @@ async def performers_convert_photos(user: AuthContext = Depends(_manager)):
         return {"ok": True, "count": 0}
     if any(a.get("kind") == "performer_photos" for a in activity.running()):
         raise HTTPException(status_code=409, detail=L('Already converting — see Tasks'))
-    asyncio.get_running_loop().create_task(_convert_quietly())
+    activity.spawn(_convert_quietly(), "performer_photos_webp")
     return {"ok": True, "count": count}
 
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -21,9 +22,16 @@ from loguru import logger
 
 from ..i18n import L
 from .. import activity
+from ..notifications import notify, title_of, video_link
 from ..models import LibraryItem
 
-SWAPS_KEY = "dup_swaps"   # app_state: {brought-back id: id to merge into it once it's downloaded}
+SWAPS_KEY = "dup_swaps"   # app_state: {brought-back id: {"into": id to merge into it once it's downloaded, "at": ts}}
+SWAP_DAYS = 14            # 3.17.3: a swap not finished by then is dropped (both videos stay)
+
+
+def _swap_target(entry) -> Optional[str]:
+    """The kept id of a swap entry (3.17.3 dict, or the id itself as written before)."""
+    return entry.get("into") if isinstance(entry, dict) else entry
 
 
 class DupManagerMixin:
@@ -39,10 +47,10 @@ class DupManagerMixin:
                         "merged_at": item.merged_at or item.updated_at,
                         "kept": {"id": kept.id, "title": kept.title, "status": kept.status} if kept else None,
                         "swap_pending": item.id in swaps})
-        for vid, kept_id in swaps.items():   # brought back, waiting to finish downloading
+        for vid, entry in swaps.items():   # brought back, waiting to finish downloading
             item = self._items.get(vid)
             if item and item.status != "merged":
-                kept = self._items.get(kept_id)
+                kept = self._items.get(_swap_target(entry) or "")
                 out.append({"id": vid, "url": item.url, "site": item.site, "title": item.title, "merged_at": None,
                             "kept": {"id": kept.id, "title": kept.title, "status": kept.status} if kept else None,
                             "swap_pending": True, "coming_back": item.status})
@@ -112,7 +120,7 @@ class DupManagerMixin:
             raise
         if mode == "swap":
             swaps = self.db.get_app_state(SWAPS_KEY, {}) or {}
-            swaps[video_id] = kept_id
+            swaps[video_id] = {"into": kept_id, "at": time.time()}
             self.db.set_app_state(SWAPS_KEY, swaps)
         elif kept:
             self.db.ignore_issue("duplicate", sorted([video_id, kept.id]))   # you want both: not found again
@@ -122,23 +130,48 @@ class DupManagerMixin:
             await self.complete_dup_swap(video_id)
         return {"ok": True, "how": how, "mode": mode}
 
+    def drop_dup_swap(self, video_id: str, why: str) -> None:
+        """3.17.3: forget a swap without finishing it (its download failed, it was removed, too old)."""
+        swaps = self.db.get_app_state(SWAPS_KEY, {}) or {}
+        gone = {k for k, v in swaps.items() if k == video_id or _swap_target(v) == video_id}
+        if gone:
+            self.db.set_app_state(SWAPS_KEY, {k: v for k, v in swaps.items() if k not in gone})
+            logger.info("Duplicates: swap for {} dropped: {}", ", ".join(f"[{k}]" for k in sorted(gone)), why)
+
     async def complete_dup_swap(self, video_id: str) -> None:
         """After a brought-back copy is in the library (its file found, or downloaded): the video it
         had been merged into is merged into it. Never raises (it's called after a download)."""
         try:
             swaps = self.db.get_app_state(SWAPS_KEY, {}) or {}
-            kept_id = swaps.get(video_id)
+            entry = swaps.get(video_id)
+            kept_id = _swap_target(entry)
             if not kept_id:
                 return
             new = self._items.get(video_id)
             kept = self._items.get(kept_id)
+            # 3.17.3: an old swap (asked > SWAP_DAYS ago, or written before 3.17.3 without a time) never
+            # finishes by itself -- a video re-added months later must not take the kept copy's file
+            asked = entry.get("at") if isinstance(entry, dict) else None
+            if not asked or time.time() - asked > SWAP_DAYS * 86400:
+                self.drop_dup_swap(video_id, "it was asked for too long ago -- both videos stay")
+                return
             if not new or new.status != "done" or not new.video_path or not Path(new.video_path).is_file():
                 return       # not there yet: tried again when its download finishes
+            if not kept or kept.status != "done":
+                self.drop_dup_swap(video_id, f"[{kept_id}] isn't in the library any more")
+                return
+            # 3.17.3: the brought-back file must be a good copy before the kept one's file goes
+            from .. import media_tools
+            problem = await asyncio.to_thread(media_tools.check_new_copy, kept.video_path, new.video_path) \
+                if kept.video_path and Path(kept.video_path).is_file() else None
+            if problem:
+                self.drop_dup_swap(video_id, f"the brought-back copy doesn't match ({problem}) -- both videos stay")
+                notify("duplicate", "warning", L("Swap not finished: {title}", title=title_of(new)),
+                       body=L("The copy that was brought back doesn't match the one it would replace (length, picture "
+                              "or sound), so both videos stay in the library."), link=video_link(new))
+                return
             swaps.pop(video_id, None)
             self.db.set_app_state(SWAPS_KEY, swaps)
-            if not kept or kept.status != "done":
-                logger.info("Duplicates: swap for [{}] done -- [{}] isn't in the library any more", video_id, kept_id)
-                return
             async with activity.track("dup_swap", L("Duplicates: finishing a swap"), source="auto",
                                       item=activity.item_ref(new)):   # 3.15.1: on Tasks
                 result = await self.merge_items(video_id, [kept_id])

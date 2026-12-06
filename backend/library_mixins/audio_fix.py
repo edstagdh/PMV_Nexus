@@ -25,6 +25,7 @@ from ..i18n import L
 from ..resources import JOB, resources
 from .. import activity, media_tools, open_files
 from .core import JobBlockedError
+from .. import atomic
 
 SEED_FLAG = "seeded_job_audio_fix_301"
 _ACTIVE = ("queued", "encoding")
@@ -83,7 +84,7 @@ class AudioFixMixin:
                 meta_dict = json.loads(meta_path.read_text(encoding="utf-8"))
                 meta_dict.setdefault("video_details", {}).update(tech_info)
                 meta_dict["video_details"]["Audio converted to AAC"] = True
-                meta_path.write_text(json.dumps(meta_dict, indent=2, ensure_ascii=False), encoding="utf-8")
+                atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
             except (OSError, ValueError):
                 logger.warning("Could not update the metadata file of {} after converting its audio", item.id)
         source_hash = None

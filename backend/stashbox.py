@@ -6,7 +6,9 @@ the address or the log). 3.17.0: matched by name like ThePornDB, in the daily jo
 actions on a performer's page (library_mixins/site_matching.py).
 
 Requests are spaced out (MIN_GAP seconds per site) and wait at most the ThePornDB time
-(Server Settings -> Performers -> Wait for ThePornDB). Older stash-box servers lack a few newer
+(Server Settings -> Performers -> Wait for ThePornDB). 3.17.3: one connection per site is kept
+open and reused (_client) -- before, every request opened a new HTTPS connection (its handshake
+cost as much as a small search). Older stash-box servers lack a few newer
 fields (birth_date, cup_size...): the query falls back to the older field names once.
 """
 from __future__ import annotations
@@ -29,6 +31,30 @@ BOXES = {
 MIN_GAP = 1.0
 _locks: dict[str, asyncio.Lock] = {}
 _last: dict[str, float] = {}
+_clients: dict[str, tuple] = {}   # box -> (event loop, timeout, httpx.AsyncClient)
+
+
+def _client(box: str, timeout: float) -> httpx.AsyncClient:
+    """3.17.3: the site's open connection (kept alive between requests). A new one when the
+    "Wait for" time changed or on another event loop (a client belongs to the loop it was made on)."""
+    loop = asyncio.get_running_loop()
+    old = _clients.get(box)
+    if old and old[0] is loop and old[1] == timeout and not old[2].is_closed:
+        return old[2]
+    if old and old[0] is loop and not old[2].is_closed:
+        loop.create_task(old[2].aclose())
+    client = httpx.AsyncClient(timeout=httpx.Timeout(timeout), follow_redirects=False,
+                               limits=httpx.Limits(max_connections=2, max_keepalive_connections=1, keepalive_expiry=60))
+    _clients[box] = (loop, timeout, client)
+    return client
+
+
+async def close() -> None:
+    """At shutdown: the kept connections."""
+    for loop, _t, client in list(_clients.values()):
+        if loop is asyncio.get_running_loop() and not client.is_closed:
+            await client.aclose()
+    _clients.clear()
 
 _COMMON = "id name disambiguation aliases gender country ethnicity eye_color hair_color height breast_type " \
           "career_start_year career_end_year deleted images { url width height } "
@@ -85,9 +111,8 @@ async def _query(box: str, query: str, variables: dict) -> dict:
             await asyncio.sleep(wait)
         _last[box] = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(timeout), follow_redirects=False) as client:
-            r = await client.post(url, json={"query": query, "variables": variables},
-                                  headers={"ApiKey": key, "Accept": "application/json", "User-Agent": "PMV-Nexus"})
+        r = await _client(box, timeout).post(url, json={"query": query, "variables": variables},
+                                             headers={"ApiKey": key, "Accept": "application/json", "User-Agent": "PMV-Nexus"})
     except httpx.TimeoutException:
         logger.warning("{}: no answer within {}s", label, timeout)
         raise StashBoxError(L("{site} didn't answer within {s} seconds", site=label, s=int(timeout))) from None
@@ -139,6 +164,38 @@ async def performer(box: str, sb_id: str) -> dict:
     if not isinstance(p, dict) or not p.get("id"):
         raise StashBoxError(L("Not found on {site}", site=BOXES[box]["label"]))
     return p
+
+
+BATCH = 25   # 3.17.3: profiles read per request when refreshing (findPerformers)
+
+
+async def performers(box: str, ids: list[str]) -> dict[str, dict]:
+    """3.17.3: many profiles by id, BATCH per request (findPerformers) -- for refreshing linked
+    profiles: the same answers as one findPerformer each, in a 25th of the requests (no more work
+    for the site). -> {id (lower case): profile}; ids the site doesn't have are left out. A server
+    without findPerformers gets one request per id, as before."""
+    ids = [i for i in dict.fromkeys(str(x).lower() for x in ids) if re.fullmatch(r"[0-9a-f-]{8,64}", i)]
+    out: dict[str, dict] = {}
+    for n in range(0, len(ids), BATCH):
+        chunk = ids[n:n + BATCH]
+        try:
+            data = await _with_fields(box, "query($ids: [ID!]!) { findPerformers(ids: $ids) { FIELDS } }", {"ids": chunk})
+            found = data.get("findPerformers") or []
+        except StashBoxError as exc:
+            if not re.search(r"cannot query field|unknown field", str(exc), re.I):
+                raise
+            logger.info("{}: no findPerformers on this server -- one request per profile", BOXES[box]["label"])
+            found = []
+            for sb_id in chunk:
+                try:
+                    found.append(await performer(box, sb_id))
+                except StashBoxError as one:
+                    if "Not found" not in str(one):
+                        raise
+        for p in found:
+            if isinstance(p, dict) and p.get("id"):
+                out[str(p["id"]).lower()] = p
+    return out
 
 
 # ------------------------------------------------------------------ turning an answer into the app's shape

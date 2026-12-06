@@ -545,7 +545,8 @@ class ItemExtrasMixin:
         flag = "creators_from_files_360"
         if self.db.get_app_state(flag, False):
             return
-        self.db.set_app_state(flag, time.time())
+        # 3.17.3: marked done when it has finished (was: before it started -- closing the app
+        # meanwhile left it undone for good)
 
         def read() -> dict[str, list[str]]:
             found = {}
@@ -563,6 +564,7 @@ class ItemExtrasMixin:
         async def run() -> None:
             async with activity.track("creators_seed", L("Reading who made each video from the saved details"), source="auto"):
                 await fill()
+            self.db.set_app_state(flag, time.time())
 
         async def fill() -> None:   # 3.15.1: on Tasks (run)
             found = await asyncio.to_thread(read)
@@ -578,7 +580,7 @@ class ItemExtrasMixin:
             logger.info("Creators: filled in for {} video(s) from their saved details ({} made by someone else than "
                         "the uploader)", n, differ)
 
-        asyncio.create_task(run())
+        activity.spawn(run(), "creators_seed")
 
     async def ensure_playable_preview(self, video_id: str) -> Optional[str]:
         """Returns the item's preview path, first converting the file in place

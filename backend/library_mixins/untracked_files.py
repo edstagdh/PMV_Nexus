@@ -8,6 +8,7 @@ can be added back to the library (library_mixins/adopt.py).
 """
 from __future__ import annotations
 
+import re
 import asyncio
 import os
 import time
@@ -42,7 +43,7 @@ def _kind(path: Path) -> str:
     if ext in _VIDEO_EXT:
         if path.stem.endswith("_preview"):
             return "preview"
-        if path.stem.endswith("_old"):
+        if re.search(r"_old(?: \(\d+\))?$", path.stem):   # 3.17.3: also "_old (2)" (free_name)
             return "re-encode backup"
         if path.stem.endswith("_temp"):
             return "unfinished re-encode"

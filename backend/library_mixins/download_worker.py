@@ -18,6 +18,7 @@ from .. import media_tools, proxy, stats_store
 from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
 from .. import sources
+from .. import activity, atomic
 from ._helpers import (
     cleanup_partial_download_file,
     extract_tags_performers_music_from_meta_dict,
@@ -149,6 +150,7 @@ class DownloadWorkerMixin:
             item.touch()
             self.db.save_item(item)
         if item.status == "failed":
+            self.drop_dup_swap(item.id, "its download failed -- both videos stay")   # 3.17.3
             named = item.title and not item.title.startswith("Fetching")
             what = title_of(item) if named else item.url
             notify("download", "error", L("Couldn't get the details of {title}", title=what) if retry_status == "fetching"
@@ -381,7 +383,7 @@ class DownloadWorkerMixin:
                 # between) left that one behind as "untracked"
                 own_meta = Path(item.metadata_path) if item.metadata_path else None
                 meta_path = own_meta if own_meta is not None and own_meta.parent.is_dir() else cache_creator_dir / f"{base_name}.json"
-                meta_path.write_text(json.dumps(meta_dict, indent=2, ensure_ascii=False), encoding="utf-8")
+                atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
                 item.metadata_path = str(meta_path)
 
                 # surface the key technical facts directly on the item so the
@@ -455,7 +457,7 @@ class DownloadWorkerMixin:
                 self.db.save_item(item)
                 logger.info("Download complete for '{}' [{}] -> {}", item.title, item.id, video_path)
             # 3.12.0: a copy brought back from Duplicates -> Merged to swap: the other one is merged into it now
-            asyncio.get_running_loop().create_task(self.complete_dup_swap(item.id))
+            activity.spawn(self.complete_dup_swap(item.id), "dup_swap")
             notify("download", "success", L('Downloaded {title}', title=title_of(item)), link=video_link(item), user_id=item.added_by)
             try:
                 stats_store.bump("download_bytes", Path(video_path).stat().st_size)

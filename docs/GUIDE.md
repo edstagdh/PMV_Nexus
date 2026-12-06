@@ -138,6 +138,8 @@ The video's page offers the same (**Download again**) instead of a player that c
   20%"), how long it has been running, and whether it was scheduled, started by hand or started automatically.
 - **Videos being worked on** — **Running now / Waiting / Failed:** each video's download, re-encode or repair (and
   extensions' work). Failed downloads can be retried.
+- (3.17.3) Every library job also writes a line to the log when it starts and when it ends (how it ended, how long it
+  took, its summary; a failure with the error), so **Logs** still has them after a restart, when Tasks has forgotten.
 - **Sharing the computer** (3.12.0): which heavy steps hold the CPU and the disk now, and which wait for them. A job
   or video waiting for its turn says so ("Waiting for the CPU · Seekbar previews: … is using it"). See *Background
   work takes turns* below.
@@ -185,7 +187,9 @@ The **bell** (top of the sidebar; top right on a phone) keeps what happened in t
 - downloads, re-encodes, repairs and uploads that finished or failed (and what extensions report);
 - for admins, also jobs (scans, syncs, backups, performer matching) and low disk space.
 
-Its badge counts unread **problems**. **Problems** shows only failures and warnings; **All** shows everything.
+Its badge counts unread **problems**. **Problems** shows only failures and warnings; **All** shows everything (the
+newest 100, plus every unread problem however old -- 3.17.3, so the badge always has something to point at).
+Reading or deleting them shows on every open page and, for the admins' notifications, for every admin.
 Clicking one opens its menu: **Open the video** (or the page it's about), **Open Tasks** for downloads,
 re-encodes, repairs, uploads and jobs, **See the log from then** (for those allowed to view logs: the couple of
 minutes before it, only warnings and errors for a problem) and **Copy**. The **✕** on one deletes it (3.11.3);
@@ -219,6 +223,13 @@ Any codec can go to any other (HEVC ↔ AV1, either to AVC, AVC to either), only
 — except to make a video **larger than 1080p smaller** (3.4.0): with **Downscale to 1080p if larger** on, the
 Re-encode window also offers the codec it's in, e.g. an 8K HEVC video → 1080p HEVC. Making it smaller always means a
 re-encode (the picture itself changes). Library → Select → Re-encode still skips videos already in the chosen codec.
+
+Before the new file replaces the original (3.17.3), the app checks it: it must have a picture, keep the sound the
+original had, and be as long (within 2 seconds, or 2 % for long videos). If it isn't, the original stays, the new
+file is deleted and the re-encode shows as failed with the reason (and a notification). With **Keep the original
+file as "_old"** on, an earlier "_old" copy is never overwritten: the next one is "_old (2)", "_old (3)"... If the
+app was closed just after the new file was put in place, the video counts as re-encoded at the next start (it used
+to be re-encoded a second time).
 
 **Re-encode…** opens a window to pick the codec (the one the video is already in can't be picked; AV1 videos can be
 turned into HEVC or AVC for devices that struggle with AV1). It shows that codec's settings from Server Settings, which you
@@ -278,6 +289,10 @@ Repair just remakes the thumbnail, preview and details from the file.
 A video the library already has can't be uploaded this way (a failed download of it is replaced by your file; one
 still queued has to be removed from the queue first). If it was added while your file was being checked, the upload
 stops and your file is deleted — the library's video isn't touched. Only links of the configured sites work.
+
+If the app is closed after your file arrived but before it was added (3.17.3), the file is deleted at the next start
+— uploads waiting in line aren't kept over a restart — and you get a notification **Upload lost** to upload it again
+(before, it was deleted without a word).
 
 **Fingerprint check (VirusTotal):** with a free VirusTotal API key in **Server Settings → Credentials** (**Test key**
 there checks it with VirusTotal's harmless test file), the
@@ -604,7 +619,9 @@ How it works:
   the app follows those links: the FansDB / StashDB page is linked (when its API key is set), a name not on ThePornDB is
   linked to the ThePornDB profile the address leads to, and a Babepedia page is linked. Your decisions stay: a site you
   unlinked isn't linked again by itself (linking it by hand is), nor a name you left without a ThePornDB profile, nor
-  a profile you split a name off. It's **Linking the sites to each other** on Tasks (3.15.1: progress, Stop); it only
+  a profile you split a name off. It's **Linking the sites to each other** on Tasks (3.15.1: progress, Stop) — 3.17.3:
+  only for performers with a link left to make (it no longer walks every performer at each start), and a link that
+  couldn't be made is tried again a week later (**Check the sites' links now** tries them all again); it only
   links — the new links' photos come with **Checking performer photos** right after. **Check the sites' links now**
   (Management → Maintenance → Performers) runs it, the Babepedia pages due and the photo check on request. A Babepedia
   page that the sites list but that isn't linked shows in the performer's Babepedia panel with **Link it**.
@@ -639,6 +656,12 @@ How it works:
   and its photos are saved (3.14.0: by the photo rules below, up to 10 from the sites); for a ThePornDB profile its
   page and links are added, and it votes on the details. The site's button then opens their page there;
   **Refresh** fetches it again (fills only what's still empty), **Unlink** forgets the link (what was copied stays).
+  **Match & refresh performers** looks every name up once on each site that has a key (one exact match is linked,
+  several go to the review list, none is "not found"); later runs only look up new names. The first pass over a big
+  library can take hours: the app waits 1 second between two requests to the same site. Since 3.17.3 both sites
+  are looked up at the same time over one kept-open connection each, about twice as fast. Stopping it on Tasks
+  loses nothing: each name's answer is saved at once, and the next run carries on. Linked profiles older than the refresh time are read
+  again 25 per request (3.17.3).
   Links are read again every 30 days, like ThePornDB's.
 - **The Wall** (3.9.0; in the sidebar since 3.9.2, also Performers page → **The Wall**, or **On The Wall** on a
   performer's page): who appears with whom, as a graph you can turn in 3D. The flat 2D view is off unless you turn on
@@ -911,6 +934,12 @@ first. Performer photos in use are not listed (before 2.15.0 they were); a photo
 no performer uses any more is listed as "performer photo". A re-encode's work file (`…_temp.mp4`) isn't listed
 while it's being written; one left over from an interrupted re-encode is listed as "unfinished re-encode". Seekbar
 previews of videos no longer in the library are listed as "seekbar preview", their video frames as "video frame".
+(3.17.3) **Remove** without deleting files leaves every file of a video that was downloaded once — also one whose
+file had gone missing and whose new download failed: its details JSON may be the only copy left of a video gone
+from the site. Those files are listed here. Only a video that never finished its first download loses the details
+fetched for it (a thumbnail you set yourself stays). **Remove** with **delete files** deletes everything of the video,
+also your own thumbnail and the site's one kept beside it as "…_original". Remove never deletes a file another video in the library uses,
+and each file it deletes is written to the log.
 
 **Check technical details** (3.17.0): reads every video's codec, resolution, file size and duration from the file
 again and corrects the ones the library has wrong — for example a video re-encoded before a restore from an older
@@ -1160,7 +1189,10 @@ Changing any of them makes the next scan compare everything again.
   from its file when that's still in the download folder, otherwise downloaded again — only while the site still has
   it. **Server Settings → Duplicate scan → Switching a merged pair** decides how: **Get it back: keep both** (the
   pair isn't found as duplicates again), **Swap: keep it instead of the other one** (once it's back, the other is
-  merged into it — playlists, favorites, watch positions and history move over) or **Ask each time**.
+  merged into it — playlists, favorites, watch positions and history move over) or **Ask each time**. (3.17.3) A
+  swap only finishes when the copy that came back matches the other one (picture, sound and length) — otherwise both
+  stay and you get a notification. It's forgotten when the copy's download fails, when either video is removed, or
+  after 14 days, so a video you add again much later never takes the other's file away.
 - **Not duplicates** lists the groups marked so; **Show again** lets the next scan find them again.
 - A merge never deletes a file another video still uses, and the removed copy's watch positions and history move to
   the kept one.
@@ -1204,8 +1236,10 @@ backup, then run Repair / update if pictures or details are missing.
 folder…** (e.g. a bigger or external drive; not inside the videos or thumbnails folders). The free space and the
 check are that folder's. The page remembers your choice; **Back to the backups folder** undoes it. Backups saved to
 other folders are listed too (with their folder), and can be downloaded, tested, restored and deleted like the
-others; they're skipped while their drive isn't there, and only the backups folder keeps just the newest
-`backup.keep`. Scheduled backups go to the backups folder (and, 3.8.0, to their job's copy folders).
+others; they're skipped while their drive isn't there. Backups you make here are never deleted by the app
+(3.17.3; before, the backups folder kept only the newest `backup.keep`, 10) -- only scheduled jobs delete their own
+older backups, and every deletion is written to the log. Scheduled backups go to the backups folder (and, 3.8.0, to
+their job's copy folders).
 
 **Split into parts:** **Split big backups into parts** (same panel) writes any backup bigger than the size you set
 as numbered parts — `name.zip.001`, `name.zip.002`, … — of at most that size: 1.9 to 50 GB. It applies to scheduled
@@ -1221,7 +1255,8 @@ video frames and seekbar previews, keeps 4 — an install from before 3.8.0 keep
 you change it). Add more with **Add job → Backup**. Each backup job has its own options (**Edit**):
 - **What goes in** — the same parts as on this page.
 - **Keep** — how many of *this job's* backups stay, in the backups folder, in each copy folder and on Filester.
-  Older ones of the job are deleted; backups made here by hand (and before 3.8.0) keep `backup.keep` (10).
+  Older ones of the job are deleted (each one named in the log); backups made here by hand (and before 3.8.0) are
+  never deleted by the app (3.17.3).
 - **Also copy each backup to** — up to 5 other folders: an external drive, a second disk, a network share. Every
   copy is read back and checked byte for byte against the backup before it gets its name. A folder that can't be
   reached (a drive that isn't plugged in) is reported; the other copies are still made. Copy folders are listed

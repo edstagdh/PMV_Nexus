@@ -4,6 +4,73 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.3] - 2026-12-06
+
+### Fixed -- files that could be deleted
+- **Remove** without "delete files" no longer deletes the details JSON, thumbnail and preview of a video that had been
+  downloaded once and was being downloaded again (file missing -> Download again -> failed). For a video gone from the
+  site that JSON was the only copy. Only a video that never finished its first download loses what was fetched for
+  it, and a thumbnail you set yourself always stays. Remove never deletes a file another library video uses.
+- **Remove with "delete files"** also deletes the site's thumbnail kept as "…_original" when you had set your own
+  (it was left behind for Untracked files).
+- **Re-encode:** the new file is checked before it replaces the original (a picture, the sound the original had, the
+  same length within 2 s / 2 %). FFmpeg could end "successfully" with a cut-short file and the original was deleted.
+- **Re-encode, keep the original:** an earlier "_old" copy is never overwritten (the next is "_old (2)"); on Windows
+  that re-encode used to fail and leave its big "_temp" file behind. A failed swap now removes the "_temp" file.
+- **Duplicates -> Swap:** a swap only finishes when the brought-back copy matches the other one; it's forgotten when
+  the download fails, when either video is removed, or after 14 days. Before, a swap waited forever, and re-adding
+  that video months later merged the kept copy away and deleted its file.
+
+### Fixed -- data that could be damaged or lost
+- A **settings file** that can't be read is moved aside (`settings_overrides.damaged-<time>.json`), the admins get a
+  notification, and the log says so. It used to be ignored silently, and the next saved setting rewrote the file with
+  only that one -- every other setting was gone. Two settings saved at the same moment both stay now.
+- **Details JSON files** and the app's small state files (settings written at start-up, remembered backup folders,
+  restore tests, a pending restore, folder relinking) are written whole or not at all, so a crash or power cut can't
+  leave half a file.
+- **Restore** writes each file beside the old one and swaps it in whole (a crash mid-restore left a half-written
+  library.db), and an earlier restore's ".pre-restore" copy is kept as ".pre-restore-<date>" instead of overwritten.
+
+### Fixed -- logging
+- Every library job writes a log line when it starts and when it ends (how it ended, how long it took, its summary; a
+  failure with its traceback). Before, a job that failed without logging itself left nothing behind once Tasks forgot
+  it, and "See the log" could show nothing. Seekbar previews and video frames called the app closing a failure.
+- Every backup the app deletes is logged by name (Delete on the Backups page, a job keeping its newest ones, copies in
+  a job's folders). **Backups made by hand are never deleted by the app any more** -- they were pruned to the newest
+  10 (`backup.keep`, a setting no page shows). Remove logs each file it deletes.
+
+### Fixed -- jobs
+- **Linking the sites to each other** runs only for performers with a link left to make. It used to walk every
+  performer whose sites list any address at each start (minutes on Tasks) and repeat the same failing look-ups; one
+  that fails is now tried again a week later (**Check the sites' links now** tries them all).
+- A **performer photos folder** you set that can't be reached (a drive unplugged) no longer makes the photo check
+  download every photo again into the default folder: photo work waits until it's back, and the admins get a
+  notification (also for the own-photos and generated-files folders).
+- **Uploads lost at a restart:** a file that had arrived but wasn't added yet is still deleted at start (uploads aren't
+  kept over a restart), but its uploader now gets an **Upload lost** notification and the log names the file.
+- **One-time start-up jobs** (filling in creators, 24 frames for vertical videos, placeholder frames) count as done
+  only when nothing is left -- they were marked done before running, so closing the app meanwhile left them undone for
+  good. One that keeps failing stops after 3 starts.
+- A **re-encode** whose new file was already in place when the app closed counts as done at the next start (it was
+  encoded a second time).
+- Background work is held until it ends (Python could drop a task nobody held), and an error it ends with is logged.
+
+### Faster -- matching performers on FansDB / StashDB
+- **One connection per site is kept open** and reused; every request used to open a new HTTPS connection.
+- **FansDB and StashDB are looked up at the same time** in "Match & refresh performers" (each still waits 1 second
+  between its own requests); the first pass over a big library takes about half as long. Tasks shows both sites'
+  progress together.
+- **Refreshing linked FansDB / StashDB profiles** reads 25 profiles per request (findPerformers) instead of one
+  request each -- the same answers, a 25th of the requests. A profile the site no longer has is named in the log.
+
+### Fixed -- notifications
+- **A badge with an empty list:** the badge counts every unread problem, but the list held only the newest 100
+  notifications, so after a busy stretch (100+ "Downloaded" notices) an older unread warning wasn't in it and the
+  Problems list opened empty. The list now always includes every unread problem.
+- Reading, deleting or clearing notifications -- and a "new version" notice going away after an update -- now
+  refresh every open page: other tabs and the other admins (who share the admins' notifications) kept a stale badge
+  and list until the next new notification.
+
 ## [3.17.2] - 2026-12-06
 
 ### Fixed

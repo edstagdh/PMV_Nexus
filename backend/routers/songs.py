@@ -14,14 +14,13 @@ Songs (2.14.0, library_mixins/songs.py) -- all need songs.manage:
 """
 from __future__ import annotations
 
-import asyncio
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from ..i18n import L
-from .. import gemini
+from .. import activity, gemini
 from ..config import get_settings, save_overrides
 from ..library_manager import library_manager
 from ..security import AuthContext, require_permission
@@ -103,7 +102,7 @@ def methods(user: AuthContext = Depends(_songs)):
 async def scan_now(user: AuthContext = Depends(_songs)):
     if library_manager._songs_lock().locked():
         raise HTTPException(status_code=409, detail=L('Songs are already being looked for — see Tasks'))
-    asyncio.get_running_loop().create_task(_run_job_quietly())
+    activity.spawn(_run_job_quietly(), "song_scan_job")
     return {"ok": True}
 
 

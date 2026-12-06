@@ -720,6 +720,12 @@ class PerformerPhotosMixin:
         """Every profile / performer that needs it (see above). Shown on Tasks (3.15.1: always;
         inside the daily job, as its step), stoppable; what's done is kept. -> how many changed."""
         title = title or L("Checking performer photos")
+        # 3.17.3: the performer photos folder you set isn't there (a drive unplugged): wait for it --
+        # checking now would download every photo again into the default folder instead
+        for what in ("performer photos", "your own performer photos"):
+            if (gone := self.settings.folder_unreachable(what)):
+                logger.warning("Performer photos not checked: the folder for {} ({}) can't be reached", what, gone)
+                return 0
         self._perf_load()
         todo = [("p", p["id"], p["name"], why) for p in self._perf_by_id.values() if (why := self._profile_needs_photos(p))]
         todo += [("l", k, (self._perf_local.get(k) or {}).get("name") or k, why) for k, why in self._local_keys_with_site_photos()]

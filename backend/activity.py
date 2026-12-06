@@ -28,6 +28,9 @@ library manager: a notification for the admins).
 
 Finished activities are kept in memory (the last KEEP_FINISHED) for the
 "Finished recently" list; the Scheduler's run history is the lasting record.
+3.17.3: every job also writes to the log when it starts and when it ends (how it
+ended, how long it took, its summary; a failure with its traceback) -- Tasks
+forgets after a restart, the log doesn't.
 """
 from __future__ import annotations
 
@@ -110,10 +113,11 @@ class Activity:
     def set_stage(self, stage: Optional[str]) -> None:
         self.stage = stage
 
-    def finish(self, status: str, summary: Optional[str] = None) -> None:
+    def finish(self, status: str, summary: Optional[str] = None, exc: Optional[BaseException] = None) -> None:
         if self.finished_at is not None:
             return
         self.status, self.summary, self.finished_at = status, summary, time.time()
+        _log_end(self, exc)
         self.progress = None  # drop references to the job's state
         _running.pop(self.id, None)
         _finished.appendleft(self)
@@ -150,11 +154,29 @@ class Activity:
 
 
 def start(kind: str, title: str, source: str = "manual", job_id: Optional[str] = None,
-          progress: Optional[Callable[[], dict]] = None) -> Activity:
+          progress: Optional[Callable[[], dict]] = None, item: Optional[dict] = None) -> Activity:
     act = Activity(kind, title, source, job_id, progress)
+    act.item = item
     _running[act.id] = act
     _changed()
+    logger.bind(event="system.job").info("Job started: {} ({}, {}{})", act.title, act.kind, act.source,
+                                         f", {act.item['title']}" if getattr(act, "item", None) else "")
     return act
+
+
+def _log_end(act: "Activity", exc: Optional[BaseException] = None) -> None:
+    """3.17.3: one log line per finished job -- failures as warnings, with the traceback when there is one."""
+    took = act.finished_at - act.started_at
+    took_text = f"{took:.1f} s" if took < 120 else f"{took / 60:.1f} min"
+    line = "Job {}: {} ({}, {}) after {}{}"
+    args = ({"success": "finished", "cancelled": "stopped", "interrupted": "interrupted", "blocked": "waiting",
+             "failed": "FAILED"}.get(act.status, act.status), act.title, act.kind, act.source, took_text,
+            f" -- {act.summary}" if act.summary else "")
+    log = logger.bind(event="system.job")
+    if act.status == "failed":
+        (log.opt(exception=exc) if exc is not None else log).warning(line, *args)
+    else:
+        log.info(line, *args)
 
 
 def _current_task() -> Optional[asyncio.Task]:
@@ -196,9 +218,8 @@ async def track(kind: str, title: str, progress: Optional[Callable[[], dict]] = 
             if outer.finished_at is None and outer.stopped_by is None:
                 outer.progress, outer.stage, outer.stopper, outer.stop_when = prev
         return
-    act = start(kind, title, source, progress=progress)
+    act = start(kind, title, source, progress=progress, item=item)
     act.stage = stage
-    act.item = item
     if stop:
         act.stopper = stop if callable(stop) else act._cancel_task
         act.stop_when = stop_when
@@ -211,13 +232,32 @@ async def track(kind: str, title: str, progress: Optional[Callable[[], dict]] = 
             act.finish("cancelled", L('Stopped by {name}', name=act.stopped_by))
         else:
             status = "interrupted" if cancelled else ("blocked" if type(exc).__name__ == "JobBlockedError" else "failed")
-            act.finish(status, str(exc)[:300] or type(exc).__name__)
+            act.finish(status, str(exc)[:300] or type(exc).__name__, exc=exc if status == "failed" else None)
         raise
     else:
         act.finish("cancelled" if act.stopped_by else "success",
                    L('Stopped by {name}', name=act.stopped_by) if act.stopped_by else act.summary)
     finally:
         _current.reset(token)
+
+
+_background: set = set()
+
+
+def spawn(coro, name: Optional[str] = None) -> asyncio.Task:
+    """3.17.3: start background work and keep hold of it until it ends. asyncio keeps only a weak
+    reference to a task, so one nobody holds can be garbage-collected halfway (Python's docs);
+    an error it ends with is logged here instead of "Task exception was never retrieved" later."""
+    task = asyncio.get_running_loop().create_task(coro, name=name)
+    _background.add(task)
+
+    def done(t: asyncio.Task) -> None:
+        _background.discard(t)
+        if not t.cancelled() and t.exception() is not None:
+            logger.opt(exception=t.exception()).warning("Background work {} ended with an error", t.get_name())
+
+    task.add_done_callback(done)
+    return task
 
 
 def item_ref(item) -> Optional[dict]:

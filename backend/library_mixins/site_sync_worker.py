@@ -9,7 +9,6 @@ The metadata JSON sidecar is updated too (merged the same way repair does),
 otherwise "Sync database from files" would put the old values back."""
 from __future__ import annotations
 
-import asyncio
 import json
 import time
 from pathlib import Path
@@ -119,7 +118,7 @@ class SiteSyncWorkerMixin:
     def request_site_sync(self, dry_run: bool) -> None:
         if self._site_sync_running:
             raise JobBlockedError(L('A sync with PMVHaven is already running'))
-        asyncio.create_task(self._run_site_sync_safely(dry_run))
+        activity.spawn(self._run_site_sync_safely(dry_run), "site_sync")
 
     async def _run_site_sync_safely(self, dry_run: bool) -> None:
         try:

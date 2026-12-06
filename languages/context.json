@@ -158,6 +158,9 @@
  "A file with that name already exists": [
   "backend/library_mixins/item_extras.py"
  ],
+ "A folder can't be reached: {what}": [
+  "backend/library_mixins/core.py"
+ ],
  "A folder with that name already exists": [
   "backend/routers/settings.py"
  ],
@@ -8359,6 +8362,9 @@
  "Swap": [
   "ui/src/components/admin/DuplicateHistory.vue"
  ],
+ "Swap not finished: {title}": [
+  "backend/library_mixins/dup_manager.py"
+ ],
  "swap waiting": [
   "ui/src/components/admin/DuplicateHistory.vue"
  ],
@@ -8644,6 +8650,13 @@
  "The app detected {keys}:": [
   "ui/src/components/PanicKeysSetting.vue"
  ],
+ "The app was closed": [
+  "backend/library_mixins/frames.py",
+  "backend/library_mixins/storyboards.py"
+ ],
+ "The app was closed after the file arrived but before it was added to the library. Please upload it again.": [
+  "backend/library_mixins/local_upload.py"
+ ],
  "The backup failed": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -8697,6 +8710,9 @@
  ],
  "The copy in {folder} doesn't match the backup (the disk may be failing)": [
   "backend/backup.py"
+ ],
+ "The copy that was brought back doesn't match the one it would replace (length, picture or sound), so both videos stay in the library.": [
+  "backend/library_mixins/dup_manager.py"
  ],
  "the CPU": [
   "ui/src/lib/turns.js"
@@ -8883,6 +8899,9 @@
  "The proxy is turned on but has no address (Server Settings → Proxy)": [
   "backend/pmv_client.py"
  ],
+ "The re-encoded copy didn't match the original (length, picture or sound), so it wasn't used. The original is kept.": [
+  "backend/library_mixins/reencode_worker.py"
+ ],
  "The real address.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -8903,6 +8922,9 @@
  ],
  "The server's default": [
   "ui/src/components/LanguageSettings.vue"
+ ],
+ "The settings file was damaged and was moved to {file}. The app uses config.yaml's values until you set them again in Server Settings.": [
+  "backend/library_mixins/core.py"
  ],
  "The shortest is longer than the longest": [
   "ui/src/components/DurationRange.vue"
@@ -9683,6 +9705,9 @@
  "Upload failed: “{title}”": [
   "backend/library_mixins/local_upload.py"
  ],
+ "Upload lost: {title}": [
+  "backend/library_mixins/local_upload.py"
+ ],
  "Upload to Filester (a private folder)": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -10441,6 +10466,9 @@
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue"
  ],
+ "Your Server Settings couldn't be read": [
+  "backend/library_mixins/core.py"
+ ],
  "yours": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
@@ -10540,6 +10568,9 @@
  ],
  "{folder} can't be reached": [
   "backend/backup.py"
+ ],
+ "{folder} isn't there (a drive unplugged?). The app uses its default folder meanwhile; performer photos aren't checked until it's back.": [
+  "backend/library_mixins/core.py"
  ],
  "{from} – now": [
   "ui/src/views/PerformerView.vue"

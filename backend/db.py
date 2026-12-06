@@ -1514,12 +1514,14 @@ class LibraryDB:
         return ("(user_id = ? OR user_id IS NULL)", [user_id]) if admin else ("user_id = ?", [user_id])
 
     def list_notifications(self, user_id: str, admin: bool, after: int = 0, limit: int = 100,
-                           problems_only: bool = False) -> list[dict]:
+                           problems_only: bool = False, unread_only: bool = False) -> list[dict]:
         where, args = self._notif_where(user_id, admin)
         sql = f"SELECT * FROM notifications WHERE {where} AND id > ?"
         args.append(after)
-        if problems_only:
-            sql += " AND level IN ('warning', 'error')"
+        if problems_only:   # what the badge counts (notification_counts): warnings, errors, a new version
+            sql += " AND (level IN ('warning', 'error') OR category = 'update')"
+        if unread_only:
+            sql += " AND read = 0"
         rows = self._conn.execute(sql + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
         return [dict(r) | {"read": bool(r["read"])} for r in rows]
 
@@ -1559,6 +1561,7 @@ class LibraryDB:
         if ids:
             self._conn.execute(f"DELETE FROM notifications WHERE id IN ({','.join('?' * len(ids))})", list(ids))
             self._conn.commit()
+            self._note_change(["notifications"])   # 3.17.3: open pages drop it too (a "new version" notice)
 
     def prune_notifications(self, older_than: float, keep: int) -> None:
         self._conn.execute("DELETE FROM notifications WHERE created_at < ? OR id <= "

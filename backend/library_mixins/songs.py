@@ -206,7 +206,7 @@ class SongsMixin:
         if item_id in self._song_state:
             return self._song_state[item_id]
         self._set_song_state(item_id, state="waiting" if lock.locked() else "scanning", done=0, total=None, found=0)
-        asyncio.get_running_loop().create_task(self._manual_song_scan(item, user, method))
+        activity.spawn(self._manual_song_scan(item, user, method), "song_scan")
         return self._song_state[item_id]
 
     async def _manual_song_scan(self, item, user: str, method: Optional[str] = None) -> None:
@@ -305,8 +305,8 @@ class SongsMixin:
         self._songs_lock()
         items = [self._items[i] for i in dict.fromkeys(ids) if self._song_scannable(self._items.get(i))]
         if items:
-            asyncio.get_running_loop().create_task(
-                self._scan_many_quietly(items, f"Finding songs in {len(items)} picked video(s)", method))
+            activity.spawn(self._scan_many_quietly(items, f"Finding songs in {len(items)} picked video(s)", method),
+                           "song_scan_many")
         return {"queued": len(items), "skipped": len(set(ids)) - len(items)}
 
     async def _scan_many_quietly(self, items: list, title: str, method: Optional[str] = None) -> None:

@@ -33,14 +33,16 @@ export async function loadNotifications() {
   } catch { /* signed out or offline: try again on the next change */ }
 }
 
+// 3.17.3: after any change the list is loaded again (newest 100 + every unread problem), so it
+// always matches the badge -- also when another tab or another admin read, deleted or cleared some
+// (they used to stay in this list, and a busy day pushed unread problems out of it).
 async function fetchNew() {
   if (!notes.loaded) return loadNotifications();
   let r;
   try { r = await api(`/api/notifications?after=${notes.lastId}&limit=50`); } catch { return; }
   notes.unread = r.unread;
+  await loadNotifications();
   if (!r.items.length) return;
-  notes.lastId = Math.max(notes.lastId, r.last_id);
-  notes.items = [...r.items, ...notes.items].slice(0, 200);
   const fresh = r.items.filter(wantsToast).reverse(); // oldest first
   if (fresh.length > MAX_TOASTS_AT_ONCE) {
     const bad = fresh.filter((n) => n.level === "error").length;

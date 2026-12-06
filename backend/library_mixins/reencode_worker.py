@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import time
 from pathlib import Path
@@ -14,6 +15,7 @@ from .. import media_tools, open_files, stats_store
 from ..config import HEVC_PRESETS
 from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
+from .. import atomic
 
 PROGRESS_SAVE_EVERY = 10  # seconds between database writes of a running re-encode's progress
 
@@ -351,6 +353,28 @@ class ReencodeWorkerMixin:
         # before it.
         original_size = video_path.stat().st_size if video_path.exists() else None
 
+        # 3.17.3: the new file is checked before it may replace the original (FFmpeg can end
+        # "successfully" with a cut-short file; the original used to be deleted anyway). A recovery
+        # re-encode may drop damaged parts, so its length isn't compared (it keeps the original).
+        problem = None if use_recovery else await asyncio.to_thread(media_tools.check_new_copy, str(video_path), temp_output)
+        if problem:
+            with contextlib.suppress(OSError):
+                Path(temp_output).unlink()
+            logger.warning("Re-encode of '{}' [{}] not used: {} -- the original is kept", item.title, item.id, problem)
+            async with self._lock:
+                if item.id in self._items:
+                    item.reencode_attempts = (item.reencode_attempts or 0) + 1
+                    item.reencode_status = "failed"
+                    item.reencode_error = f"The re-encoded copy wasn't used: {problem}. The original is kept."
+                    item.reencode_progress_percent = None
+                    item.reencode_eta_seconds = None
+                    item.touch()
+                    self.db.save_item(item)
+                    notify("reencode", "error", L('Re-encode failed: {title}', title=title_of(item)),
+                           body=L("The re-encoded copy didn't match the original (length, picture or sound), so it "
+                                  "wasn't used. The original is kept."), link=video_link(item), user_id=item.added_by)
+            return
+
         # Swap the re-encoded file into place. Using Path.replace() instead of
         # unlink()+move() makes this a single atomic filesystem operation --
         # there's never a moment where video_path doesn't exist on disk, which
@@ -367,7 +391,9 @@ class ReencodeWorkerMixin:
         open_files.release(video_path)  # an open stream would block the swap on Windows
         try:
             if keep_original:
-                backup_video = video_path.with_name(f"{video_path.stem}_old{video_path.suffix}")
+                # 3.17.3: never over an "_old" copy kept from an earlier re-encode (Linux replaced it,
+                # Windows refused and the re-encode failed)
+                backup_video = media_tools.free_name(video_path.with_name(f"{video_path.stem}_old{video_path.suffix}"))
                 video_path.rename(backup_video)
                 Path(temp_output).replace(video_path)
             else:
@@ -375,6 +401,9 @@ class ReencodeWorkerMixin:
         except Exception as exc:
             if backup_video and backup_video.exists() and not video_path.exists():
                 backup_video.rename(video_path)
+            if video_path.exists() and Path(temp_output).exists():   # 3.17.3: no big "_temp" copy left behind
+                with contextlib.suppress(OSError):
+                    Path(temp_output).unlink()
             raise RuntimeError(L('Could not replace video file: {error}', error=exc)) from exc
 
         # Refresh technical details in the metadata JSON for the new file.
@@ -410,7 +439,7 @@ class ReencodeWorkerMixin:
                 meta_dict["video_details"]["Re-encoded"] = True
                 if use_recovery:
                     meta_dict["video_details"]["Re-encoded via corruption recovery"] = True
-                meta_path.write_text(json.dumps(meta_dict, indent=2, ensure_ascii=False), encoding="utf-8")
+                atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
             except Exception:
                 logger.warning("Could not update metadata JSON after re-encode for {}", item.id)
 

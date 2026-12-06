@@ -13,6 +13,7 @@ from .. import sources
 from ..video_meta import VideoMetadata
 from ..log_store import get_log_store
 from ._helpers import cleanup_partial_download_file, safe_name, video_base_name
+from .. import atomic
 
 
 class MetadataWorkerMixin:
@@ -166,7 +167,7 @@ class MetadataWorkerMixin:
                     else:
                         meta_dict = meta.to_dict()
                     meta_path = cache_creator_dir / f"{base_name}.json"
-                    meta_path.write_text(json.dumps(meta_dict, indent=2, ensure_ascii=False), encoding="utf-8")
+                    atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
                     metadata_path = str(meta_path)
                 except Exception:
                     logger.warning("Early metadata JSON write failed for {}, will retry during download", item.id)

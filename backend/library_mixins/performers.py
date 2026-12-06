@@ -957,7 +957,8 @@ class PerformersMixin:
         except stashbox.StashBoxError as exc:
             raise PerformerError(str(exc), 502) from None
 
-    async def stashbox_link(self, name: str, box: str, sb_id: str, user: str, photos: bool = True) -> dict:
+    async def stashbox_link(self, name: str, box: str, sb_id: str, user: str, photos: bool = True,
+                            profile: Optional[dict] = None) -> dict:
         """Links a name to a FansDB / StashDB profile. Not on ThePornDB: the profile's details
         fill what wasn't typed in (what was typed in is kept), its links are added, and its photos
         are saved as the performer's own (3.14.0: portrait ones, up to MAX_PHOTOS from the sites). On ThePornDB: only its
@@ -969,8 +970,8 @@ class PerformersMixin:
         lib = self._library_performer_names()
         if key not in lib:
             raise PerformerError(L('No videos with this performer'))
-        try:
-            p = await stashbox.performer(box, sb_id)
+        try:   # 3.17.3: profile = already read (refreshing many at once: stashbox.performers)
+            p = profile if profile is not None else await stashbox.performer(box, sb_id)
         except stashbox.StashBoxError as exc:
             raise PerformerError(str(exc), 502) from None
         label = stashbox.BOXES[box]["label"]
@@ -1269,7 +1270,11 @@ class PerformersMixin:
         - points saved photo paths whose file is gone at the same file in today's
           folders -- e.g. after a backup was restored with other folders (the
           paths in the database are those of the computer it came from).
-        Never raises: a photo that can't be found or moved stays as it was."""
+        Never raises: a photo that can't be found or moved stays as it was.
+        3.17.3: nothing while a photos folder you set can't be reached (nothing is moved into or
+        pointed at the default folder used meanwhile)."""
+        if any(self.settings.folder_unreachable(w) for w in ("performer photos", "your own performer photos")):
+            return
         new_dir, old_dir = self.performer_photos_dir(), self.settings.cache_dir / "performers"
         custom_dir = self._custom_photo_dir()
 
