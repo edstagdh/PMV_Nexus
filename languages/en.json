@@ -4,7 +4,7 @@
   "name": "English",
   "native": "English",
   "direction": "ltr",
-  "version": "3.17.5"
+  "version": "3.17.6"
  },
  "messages": {
   " (thorough)": " (thorough)",
@@ -486,8 +486,8 @@
   "Checking notifications": "Checking notifications",
   "Checking performer photos": "Checking performer photos",
   "Checking photos": "Checking photos",
+  "Checking the app's folders": "Checking the app's folders",
   "Checking the database": "Checking the database",
-  "Checking the download and cache folders": "Checking the download and cache folders",
   "Checking the downloaded file: {title}": "Checking the downloaded file: {title}",
   "Checking the file before re-encoding": "Checking the file before re-encoding",
   "Checking the file…": "Checking the file…",
@@ -1454,6 +1454,10 @@
   "Look for the faces of": "Look for the faces of",
   "Look up": "Look up",
   "Look up the names not found before again": "Look up the names not found before again",
+  "Looked in {n} folders": {
+   "one": "Looked in {n} folder",
+   "other": "Looked in {n} folders"
+  },
   "Looking for placeholder video frames": "Looking for placeholder video frames",
   "Looking for untracked files": "Looking for untracked files",
   "Looking up new names on ThePornDB": "Looking up new names on ThePornDB",
@@ -1808,6 +1812,7 @@
   "Not them: this page": "Not them: this page",
   "not there any more": "not there any more",
   "not there any more, or empty": "not there any more, or empty",
+  "not there yet": "not there yet",
   "Not used": "Not used",
   "Not what you pressed? Some keyboards don't report certain keys pressed together — try again, or pick other keys.": "Not what you pressed? Some keyboards don't report certain keys pressed together — try again, or pick other keys.",
   "not {words}": "not {words}",
@@ -2437,6 +2442,7 @@
   "Search": "Search",
   "Search codecs…": "Search codecs…",
   "Search creators…": "Search creators…",
+  "Search every site": "Search every site",
   "Search failed": "Search failed",
   "Search for {query}": "Search for {query}",
   "Search frame": "Search frame",
@@ -2448,6 +2454,7 @@
   "Search this frame": "Search this frame",
   "Search this frame on": "Search this frame on",
   "Search tips": "Search tips",
+  "Search {sites}": "Search {sites}",
   "Search {site}": "Search {site}",
   "Searching…": "Searching…",
   "Search…": "Search…",
@@ -3562,9 +3569,9 @@
   },
   "{n} titles differ on the site (titles are never changed)": "{n} titles differ on the site (titles are never changed)",
   "{n} unread problem(s)": "{n} unread problem(s)",
-  "{n} untracked files, {size} — in {downloads} and {cache}.": {
-   "one": "{n} untracked file, {size} — in {downloads} and {cache}.",
-   "other": "{n} untracked files, {size} — in {downloads} and {cache}."
+  "{n} untracked files, {size}.": {
+   "one": "{n} untracked file, {size}.",
+   "other": "{n} untracked files, {size}."
   },
   "{n} updates ({failed} failed) — see the notifications": {
    "one": "{n} update ({failed} failed) — see the notifications",
@@ -3630,6 +3637,7 @@
   "{site} refused the API key (check it in Server Settings → Credentials)": "{site} refused the API key (check it in Server Settings → Credentials)",
   "{site} refused this video (HTTP 401/403): it may be private, or need your API key (Server Settings → Credentials).": "{site} refused this video (HTTP 401/403): it may be private, or need your API key (Server Settings → Credentials).",
   "{site} skipped: {reason}": "{site} skipped: {reason}",
+  "{site}: {error}": "{site}: {error}",
   "{size} larger": "{size} larger",
   "{size} saved": "{size} saved",
   "{s} s": "{s} s",

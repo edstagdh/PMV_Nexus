@@ -312,9 +312,19 @@ class SiteMatchingMixin:
         self._perf_load()
         limit = time.time() - self.settings.performers.refresh_days * 86400
         lib = self._library_performer_names()
-        stale = [r for r in list(self._perf_sb.values())
-                 if r["box"] in stashbox.BOXES and stashbox.configured(r["box"]) and r["name_key"] in lib
-                 and (force or (r.get("fetched_at") or 0) < limit)]
+        linked = [r for r in list(self._perf_sb.values())
+                  if r["box"] in stashbox.BOXES and stashbox.configured(r["box"]) and r["name_key"] in lib]
+        stale = []
+        for box in stashbox.BOXES:   # 3.17.6: the oldest first, at most refresh_quota a run (performers.py)
+            due = sorted((r for r in linked if r["box"] == box and (force or (r.get("fetched_at") or 0) < limit)),
+                         key=lambda r: r.get("fetched_at") or 0)
+            if due and not force:
+                cap = self._refresh_cap(box, sum(1 for r in linked if r["box"] == box))
+                if len(due) > cap:
+                    logger.info("{}: {} profiles due to be read again -- the {} oldest now, the rest in the next runs",
+                                site_label(box), len(due), cap)
+                    due = due[:cap]
+            stale += due
         n = done = 0
         for box in stashbox.BOXES:
             rows = [r for r in stale if r["box"] == box]

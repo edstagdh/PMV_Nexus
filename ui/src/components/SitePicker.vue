@@ -2,17 +2,20 @@
 // 3.17.0: pick a performer's profile on ThePornDB, FansDB or StashDB -- the same way for all three
 // (backend/library_mixins/site_matching.py): the candidates found by name, or a search; "This is
 // the one" links it, "Not on <site>" leaves the name alone there. Profile page and Maintenance.
+// 3.17.6: the search row stays on top, the results under it; `results` / `query`: a search made
+// for every site at once (SitesPanel).
 import { t } from "../lib/i18n.js";
-import { ref, computed, onBeforeUnmount } from "vue";
+import { ref, computed, watch, onBeforeUnmount } from "vue";
 import Icon from "./Icon.vue";
 import { api, qs } from "../lib/api.js";
 import { toast } from "../stores/toast.js";
 
 const props = defineProps({ name: String, site: String, label: String, candidates: { type: Array, default: () => [] },
-  canSkip: { type: Boolean, default: true } });
+  canSkip: { type: Boolean, default: true }, results: { type: Array, default: null }, query: { type: String, default: "" } });
 const emit = defineEmits(["done"]);
-const q = ref(props.name);
-const results = ref(null);
+const q = ref(props.query || props.name);
+const results = ref(props.results);
+watch(() => props.results, (r) => { if (r) { results.value = r; q.value = props.query || q.value; } });
 const busy = ref("");
 const list = computed(() => results.value || props.candidates);
 
@@ -64,6 +67,12 @@ async function skip() {
 
 <template>
   <div class="picker">
+    <form class="search" @submit.prevent="search">
+      <input v-model="q" class="input" maxlength="100" :placeholder="$t('Search {site}', { site: label })" :aria-label="$t('Search {site}', { site: label })">
+      <button class="btn btn-sm" :disabled="!!busy || !q.trim()">{{ busy === "search" ? $t("Searching…") : $t("Search") }}</button>
+      <button v-if="canSkip" type="button" class="btn btn-ghost btn-sm" :disabled="!!busy" :title="$t('No {site} profile for this name: leave it alone there', { site: label })"
+              @click="skip">{{ $t("Not on {site}", { site: label }) }}</button>
+    </form>
     <ul v-if="list.length" class="cands">
       <li v-for="c in list" :key="c.id">
         <img v-if="c.image" :src="c.image" alt="" loading="lazy" referrerpolicy="no-referrer" class="thumb"
@@ -80,12 +89,6 @@ async function skip() {
       </li>
     </ul>
     <p v-else-if="results" class="muted small">{{ $t("Nothing found on {site}.", { site: label }) }}</p>
-    <form class="search" @submit.prevent="search">
-      <input v-model="q" class="input" maxlength="100" :placeholder="$t('Search {site}', { site: label })" :aria-label="$t('Search {site}', { site: label })">
-      <button class="btn btn-sm" :disabled="!!busy || !q.trim()">{{ busy === "search" ? $t("Searching…") : $t("Search") }}</button>
-      <button v-if="canSkip" type="button" class="btn btn-ghost btn-sm" :disabled="!!busy" :title="$t('No {site} profile for this name: leave it alone there', { site: label })"
-              @click="skip">{{ $t("Not on {site}", { site: label }) }}</button>
-    </form>
     <Teleport to="body">
       <div v-if="peek" class="site-peek" :style="peek.style" aria-hidden="true">
         <img :src="peek.src" alt="" referrerpolicy="no-referrer">

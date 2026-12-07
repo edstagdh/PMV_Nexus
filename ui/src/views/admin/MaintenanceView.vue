@@ -246,11 +246,18 @@ const when = (ts) => new Date(ts * 1000).toLocaleString(locale(), { dateStyle: "
       <p v-if="error" class="error">{{ error }}</p>
       <template v-if="scan">
         <p class="small">
-          <Tx msg="{n} untracked file, {size} — in {downloads} and {cache}." plural="{n} untracked files, {size} — in {downloads} and {cache}."
+          <Tx msg="{n} untracked file, {size}." plural="{n} untracked files, {size}."
               :n="scan.files.length" :params="{ size: size(scan.total_size) }">
-            <template #n><strong>{{ formatNumber(scan.files.length) }}</strong></template>
-            <template #downloads><code>{{ scan.roots.downloads }}</code></template><template #cache><code>{{ scan.roots.cache }}</code></template></Tx>
+            <template #n><strong>{{ formatNumber(scan.files.length) }}</strong></template></Tx>
         </p>
+        <!-- 3.17.6: every folder looked in (a folder inside another one is looked at as part of it) -->
+        <details class="small folders">
+          <summary>{{ $tn("Looked in {n} folder", "Looked in {n} folders", (scan.folders || []).length) }}</summary>
+          <ul>
+            <li v-for="f in scan.folders || []" :key="f.path"><span class="muted">{{ f.location }}:</span> <code>{{ f.path }}</code>
+              <span v-if="!f.found" class="muted"> — {{ $t("not there yet") }}</span></li>
+          </ul>
+        </details>
         <p v-if="scan.errors.length" class="error small">{{ $t("Some folders couldn't be read: {folders}", { folders: scan.errors.join("; ") }) }}</p>
         <div v-if="scan.files.length" class="bar">
           <select v-model="kindFilter" class="select select-sm" :aria-label="$t('Kind')">
@@ -318,6 +325,8 @@ const when = (ts) => new Date(ts * 1000).toLocaleString(locale(), { dateStyle: "
 h1 { font-size: 1.4rem; }
 header p { margin: 0.25rem 0 0; }
 .small { font-size: 0.8rem; }
+.folders ul { margin: 0.4rem 0 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.folders summary { cursor: pointer; }
 .block { padding: 1rem 1.125rem; display: flex; flex-direction: column; gap: 0.75rem; }
 .block-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .block-head h2 { font-size: 1.05rem; }

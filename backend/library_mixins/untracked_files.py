@@ -149,11 +149,13 @@ class UntrackedFilesMixin:
                     files.append(entry)
         files.sort(key=lambda f: (f["location"], f["relative"].lower()))
         return {"scanned_at": time.time(), "files": files, "total_size": sum(f["size"] for f in files),
-                "errors": errors[:20], "roots": {loc: str(root) for loc, root in roots}}
+                "errors": errors[:20], "roots": {loc: str(root) for loc, root in roots},
+                # 3.17.6: every folder looked in (the list showed only the download and cache folders)
+                "folders": [{"location": loc, "path": str(root), "found": root.is_dir()} for loc, root in roots]}
 
     async def find_untracked_files(self) -> dict:
         async with activity.track("untracked_files", L('Looking for untracked files'),
-                                  stage=L('Checking the download and cache folders')):
+                                  stage=L("Checking the app's folders")):
             result = await asyncio.to_thread(self._scan_untracked)
         logger.info("Untracked files scan: {} file(s), {} bytes", len(result["files"]), result["total_size"])
         return result

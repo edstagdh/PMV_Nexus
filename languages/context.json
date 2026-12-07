@@ -1448,11 +1448,11 @@
  "Checking photos": [
   "backend/library_mixins/performer_photos.py"
  ],
+ "Checking the app's folders": [
+  "backend/library_mixins/untracked_files.py"
+ ],
  "Checking the database": [
   "backend/backup.py"
- ],
- "Checking the download and cache folders": [
-  "backend/library_mixins/untracked_files.py"
  ],
  "Checking the downloaded file: {title}": [
   "backend/library_mixins/download_worker.py"
@@ -4491,6 +4491,9 @@
  "Look up the names not found before again": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
+ "Looked in {n} folders": [
+  "ui/src/views/admin/MaintenanceView.vue"
+ ],
  "Looking for placeholder video frames": [
   "backend/library_mixins/frames.py"
  ],
@@ -5590,6 +5593,9 @@
  ],
  "not there any more, or empty": [
   "backend/library_mixins/file_check.py"
+ ],
+ "not there yet": [
+  "ui/src/views/admin/MaintenanceView.vue"
  ],
  "Not used": [
   "ui/src/components/admin/ProxyPanel.vue"
@@ -7610,8 +7616,12 @@
  "Search creators…": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "Search every site": [
+  "ui/src/components/SitesPanel.vue"
+ ],
  "Search failed": [
-  "ui/src/components/SitePicker.vue"
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/SitesPanel.vue"
  ],
  "Search for {query}": [
   "ui/src/components/SearchHelp.vue"
@@ -7643,11 +7653,15 @@
  "Search tips": [
   "ui/src/components/SearchHelp.vue"
  ],
+ "Search {sites}": [
+  "ui/src/components/SitesPanel.vue"
+ ],
  "Search {site}": [
   "ui/src/components/SitePicker.vue"
  ],
  "Searching…": [
-  "ui/src/components/SitePicker.vue"
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/SitesPanel.vue"
  ],
  "Search…": [
   "ui/src/components/MultiSelect.vue"
@@ -10958,7 +10972,7 @@
  "{n} unread problem(s)": [
   "ui/src/components/NotificationBell.vue"
  ],
- "{n} untracked files, {size} — in {downloads} and {cache}.": [
+ "{n} untracked files, {size}.": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
  "{n} updates ({failed} failed) — see the notifications": [
@@ -11101,6 +11115,9 @@
  ],
  "{site} skipped: {reason}": [
   "ui/src/components/admin/SiteSyncPanel.vue"
+ ],
+ "{site}: {error}": [
+  "ui/src/components/SitesPanel.vue"
  ],
  "{size} larger": [
   "ui/src/views/admin/StatsView.vue"

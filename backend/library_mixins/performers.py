@@ -48,6 +48,16 @@ from ..spellings import fold, spellings
 
 JOB_KEY = "performer_sync"  # Scheduler system job (system_worker.SYSTEM_JOBS)
 MAX_CANDIDATES = 6
+REFRESH_MIN = 25          # 3.17.6: profiles read again per run at least (see refresh_quota)
+REFRESH_STAMP = "perf_refresh_runs"   # app_state: {site: last refresh run}
+
+
+def refresh_quota(total: int, refresh_days: int, days_since: float) -> int:
+    """3.17.6: how many of `total` linked profiles one run reads again -- the oldest first. Twice the
+    steady pace (every profile once per refresh_days) for the days since the last run, so profiles
+    matched on the same day (a first pass) are spread over the following runs instead of all being
+    read again on one day every refresh_days."""
+    return max(REFRESH_MIN, -(-total * 2 * max(1.0, days_since) // refresh_days))
 MAX_PHOTOS = 10  # from the sites per performer (2.18.0: was 8; 3.14.0: ThePornDB + FansDB + StashDB together), plus your own
 
 
@@ -460,10 +470,26 @@ class PerformersMixin:
             logger.info("Matched {} performer name(s) with ThePornDB", len(todo))
         return len(todo)
 
+    def _refresh_cap(self, site: str, total: int) -> int:
+        """3.17.6: refresh_quota for a site, from its last run (app_state); this run is noted."""
+        runs = self.db.get_app_state(REFRESH_STAMP, {}) or {}
+        last = runs.get(site) if isinstance(runs, dict) else None
+        days = (time.time() - last) / 86400 if isinstance(last, (int, float)) else 1.0
+        self.db.set_app_state(REFRESH_STAMP, {**(runs if isinstance(runs, dict) else {}), site: time.time()})
+        return int(refresh_quota(total, self.settings.performers.refresh_days, days))
+
     async def refresh_stale_performers(self, force: bool = False) -> int:
+        """ThePornDB profiles older than refresh_days are read again. 3.17.6: the oldest first, at
+        most refresh_quota a run (force: all of them)."""
         self._perf_load()
         limit = time.time() - self.settings.performers.refresh_days * 86400
-        stale = [p for p in self._perf_by_id.values() if p.get("tpdb_id") and (force or (p.get("fetched_at") or 0) < limit)]
+        linked = [p for p in self._perf_by_id.values() if p.get("tpdb_id")]
+        stale = sorted((p for p in linked if force or (p.get("fetched_at") or 0) < limit), key=lambda p: p.get("fetched_at") or 0)
+        if stale and not force:
+            cap = self._refresh_cap("tpdb", len(linked))
+            if len(stale) > cap:
+                logger.info("ThePornDB: {} profiles due to be read again -- the {} oldest now, the rest in the next runs", len(stale), cap)
+                stale = stale[:cap]
         for n, p in enumerate(stale, 1):
             if self._shutting_down:
                 break
@@ -524,6 +550,9 @@ class PerformersMixin:
         pid = existing["id"] if existing else uuid.uuid4().hex
         sim = await tpdb.similar(tpdb_id)
         photos = self._photos_of(existing) if existing else []   # 3.14.0: checked and filled below (performer_photos.py)
+        # 3.17.6: a profile read again whose photos ThePornDB lists the same way: its photos aren't
+        # checked again (each kept one was read and compared with the others every time)
+        same_photos = bool(existing) and self._tpdb_candidates(existing.get("data") or {}) == self._tpdb_candidates(data)
         row = {"id": pid, "tpdb_id": tpdb_id, "name": data.get("name") or (existing or {}).get("name") or "?",
                "data": json.dumps(data, ensure_ascii=False), "similar": json.dumps(sim),
                "photo_path": photos[0] if photos else None, "photos": json.dumps(photos),
@@ -533,7 +562,8 @@ class PerformersMixin:
         self._perf_by_id[pid] = row
         self._perf_by_tpdb[tpdb_id] = row
         spellings.invalidate()
-        await self.fill_profile_photos(pid)
+        if not (same_photos and not self._profile_needs_photos(row)):
+            await self.fill_profile_photos(pid)
         return self._perf_by_id.get(pid) or row
 
     # ---------------------------------------------------------------- admin actions
@@ -1178,12 +1208,13 @@ class PerformersMixin:
                         "_sites": {"tpdb"}, **self._browse_details(p)}
                 e["videos"] += videos
                 e["names"] += 1
+                e.setdefault("_names", []).append(name)
                 e["_sites"] |= boxes.get(key, set())
                 if videos > e["_best"]:  # link with the name most of the videos use
                     e["link"], e["_best"] = name, videos
             else:
                 info = self._local_info(key, name)
-                people[info["id"]] = {"name": name, "link": name, "linked": False, "videos": videos, "names": 1,
+                people[info["id"]] = {"name": name, "link": name, "linked": False, "videos": videos, "names": 1, "_names": [name],
                                       "_sites": set(boxes.get(key, set())),
                                       "gender": info["gender"], "photo": info["photo"],
                                       "status": row["status"] if row else "unchecked",
@@ -1191,13 +1222,57 @@ class PerformersMixin:
                                       **self._browse_details({"data": {"extras": info["details"]}}),
                                       # the gender set on their page (else not known)
                                       "gender_label": None if info["gender"] == "unknown" else info["gender"].title()}
-        out = list(people.values())
+        out = self._merge_shown_alike(list(people.values()))   # 3.17.6
+        self._count_like_the_filter(out)   # 3.17.6
         order = {"tpdb": 0, "stashdb": 1, "fansdb": 2}
         for e in out:
             e.pop("_best", None)
+            e.pop("_names", None)
             e["sites"] = sorted(e.pop("_sites"), key=lambda b: order.get(b, 9))
             e["matched"] = bool(e["sites"])
         return out
+
+    @staticmethod
+    def _merge_shown_alike(entries: list[dict]) -> list[dict]:
+        """3.17.6: names without a profile that the library shows as one name (a remembered name fix:
+        "aurora vael" -> "aurora vale") are one entry, under the name shown; their pages list the same videos."""
+        out, seen = [], {}
+        for e in entries:
+            if e["linked"]:
+                out.append(e)
+                continue
+            k = spellings.key("performers", e["link"])
+            kept = seen.get(k)
+            if kept is None:
+                seen[k] = e
+                out.append(e)
+                continue
+            if fold(e["link"]) == k and fold(kept["link"]) != k:   # the entry of the name shown leads
+                out[out.index(kept)] = e
+                seen[k], e, kept = e, kept, e
+            kept["names"] += 1
+            kept["_names"] = kept.get("_names", []) + (e.get("_names") or [])
+            kept["_sites"] |= e.get("_sites") or set()
+        return out
+
+    def _count_like_the_filter(self, entries: list[dict]) -> None:
+        """3.17.6: each entry's "videos" = the finished videos its page lists -- the library's performer
+        filter (core.py: spellings.key, so a remembered name fix and, with merge_aliases, an alias that
+        shows as the name count too; a video naming two of a person's names counts once). The count
+        by the exact name (_library_performer_names) said fewer than the page showed."""
+        by_key: dict[str, list[int]] = {}
+        for i, e in enumerate(entries):
+            for n in e.get("_names") or [e["link"]]:
+                by_key.setdefault(spellings.key("performers", n), []).append(i)
+        counts = [0] * len(entries)
+        for item in self._items.values():
+            if item.status != "done":
+                continue
+            hit = {i for n in item.performers or [] for i in by_key.get(spellings.key("performers", n), ())}
+            for i in hit:
+                counts[i] += 1
+        for e, n in zip(entries, counts):
+            e["videos"] = n
 
     def performer_wall(self, user_id: Optional[str] = None) -> dict:
         """3.9.0 "The wall" (/wall): who appears with whom. Only performers someone has

@@ -4,6 +4,26 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.6] - 2026-12-07
+
+### Added
+- **Search every site at once** on a performer's page: one box above **Profiles on the sites** searches ThePornDB,
+  FansDB and StashDB together (each site the name isn't linked on); each site's results open under its row.
+
+### Changed
+- **Match & refresh performers reads profiles again gradually.** Profiles older than the refresh time are read the
+  oldest first, about twice a day's share per run (25 at least), so the ones matched together on the first pass no
+  longer all come back on the same day each month. A ThePornDB profile read again whose photos are listed the same
+  way no longer has all its photos read and compared again.
+
+### Fixed
+- **Performers page counts** now match the videos on the performer's page. A name merged in Management → Names
+  with Remember ("DickForLily" → "DickForLilly") that came back on a later download or sync was listed on the page
+  but not counted (and showed as a second entry); a video naming two of a profile's names counted twice.
+- **Pickers:** the search box stays on top; results used to push it below them.
+- **Untracked files** said it looked in two folders; it lists every folder it looks in now (performer photos, your
+  own photos, playlist covers, generated files too).
+
 ## [3.17.5] - 2026-12-06
 
 ### Added

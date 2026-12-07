@@ -562,6 +562,8 @@ How it works:
     Performers → Order of the sites**) with what's linked — **Refresh** (read it again), **Wrong person?** (pick another),
     **Unlink** — or **Find…** / **Pick…** when it isn't. **Unlink** leaves the name alone on that site from then on, so
     the daily job doesn't link it again; a pick by hand does.
+  - 3.17.6: when the name isn't linked on two or more sites, the box on top of the rows searches them all at once;
+    each site's results open under its row. In every picker the search box stays above the results.
 - **Aliases:** names ThePornDB lists as aliases of the same person (e.g. "Luna P" for Luna Prism) are treated as
   that performer. With **Server Settings → Performers → merge aliases** on, they're shown under the main name
   everywhere.
@@ -668,6 +670,15 @@ How it works:
   loses nothing: each name's answer is saved at once, and the next run carries on. Linked profiles older than the refresh time are read
   again 25 per request (3.17.3).
   Links are read again every 30 days, like ThePornDB's.
+- **What a run does** (3.17.6): the job works on what changed, not on the whole library. Names are looked up once
+  (a name new in the library is looked up at the next run); profiles are read again when they're older than the
+  refresh time — the oldest first, at most about twice a day's share a run (all of a site's profiles once per refresh
+  time; 25 at least), so profiles matched together on the first pass are spread over the following runs instead of
+  all being read again on the same day each month. A ThePornDB profile read again whose photos are listed the same
+  way doesn't get its photos checked again. Photos are checked for the performers that need it (a photo not tried
+  yet, new photo rules, a chosen photo to make again), and faces learnt only from site photos not read yet.
+- **Video counts** on the Performers page (3.17.6) are the videos the performer's page lists: names that show as
+  theirs count too (a name fix remembered in Management → Names, an alias with alias merging on), each video once.
 - **The Wall** (3.9.0; in the sidebar since 3.9.2, also Performers page → **The Wall**, or **On The Wall** on a
   performer's page): who appears with whom, as a graph you can turn in 3D. The flat 2D view is off unless you turn on
   **My Settings → The Wall → 2D view** (3.14.0); a browser that can't draw 3D still shows it flat. Each dot is a performer (coloured by gender); a line joins two who share videos — thicker for more;
@@ -935,7 +946,9 @@ The videos themselves keep what PMVHaven wrote.
 
 **Maintenance → Untracked files** finds files in your download and cache folders — and (3.12.0) the performer-photo
 folders, playlist covers and the generated-files folder — that no video, performer or playlist uses, so you can
-delete them. Your own photos and playlist covers can't be downloaded again: they're marked so, and deleting one asks
+delete them. **Looked in … folders** (3.17.6) lists each one; a folder inside another one is looked at as part of
+it. The database, backup, log and model folders aren't looked in: their files are the app's own, not videos' or
+performers'. Your own photos and playlist covers can't be downloaded again: they're marked so, and deleting one asks
 first. Performer photos in use are not listed (before 2.15.0 they were); a photo
 no performer uses any more is listed as "performer photo". A re-encode's work file (`…_temp.mp4`) isn't listed
 while it's being written; one left over from an interrupted re-encode is listed as "unfinished re-encode". Seekbar
