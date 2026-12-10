@@ -10,7 +10,7 @@ A warning or error the app sent about something that can stop being a problem is
   notices from before 3.17.4, which don't say what they're about.
 
 What a notice is about is its `ref`: "dup:<a>:<b>" (one pair), "dups:<a>:<b>,<c>:<d>" (a summary),
-"download:<id>", "reencode:<id>", "repair:<id>", "disk:low", "folder:<what>". History notices
+"download:<id>", "reencode:<id>", "repair:<id>", "disk:low", "folder:<what>", "scenes:inexact" (3.17.7). History notices
 (downloaded, backup made, job finished...) have none and are never touched.
 """
 from __future__ import annotations
@@ -65,6 +65,8 @@ class NotificationCheckMixin:
             return bool(self._disk.get("low"))
         if kind == "folder":
             return self.settings.folder_unreachable(what) is not None
+        if kind == "scenes":   # 3.17.7: PMVStash matches that aren't exact, not looked at yet
+            return self.scenes_inexact_open() > 0
         item = self._items.get(what)
         if kind == "download":
             return item is not None and item.status != "done"

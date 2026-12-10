@@ -120,8 +120,8 @@ async function split(n) {
           <p v-if="shownAliases.length" class="muted small">{{ $t("Also known as {names}", { names: shownAliases.join(", ") }) }}</p>
           <p v-if="matchedTo.length || prof.status !== 'unknown'" class="small match" :class="matchedTo.length ? 'ok-text' : 'muted'">
             <template v-if="matchedTo.length">✓ {{ $t("Matched: {sites}", { sites: matchedTo.join(" · ") }) }}</template>
-            <template v-else-if="prof.status !== 'unknown'">{{ $t("Not matched to a profile yet (ThePornDB, StashDB or FansDB).") }}</template></p>
-          <p v-if="!anySiteKey && !matchedTo.length && prof.status !== 'unknown'" class="muted">{{ $t("Add a ThePornDB, StashDB or FansDB API key in Server Settings → Credentials to match performers to profiles.") }}</p>
+            <template v-else-if="prof.status !== 'unknown'">{{ $t("Not matched to a profile yet (ThePornDB, StashDB, FansDB or PMVStash).") }}</template></p>
+          <p v-if="!anySiteKey && !matchedTo.length && prof.status !== 'unknown'" class="muted">{{ $t("Add a ThePornDB, StashDB, FansDB or PMVStash API key in Server Settings → Credentials to match performers to profiles.") }}</p>
           <p v-if="prof.status === 'unknown'" class="muted">{{ $t("No videos with this performer.") }}</p>
           <dl v-if="facts.length" class="facts">
             <div v-for="[k, v] in facts" :key="k" class="fact"><dt>{{ k }}</dt><dd>{{ v }}</dd></div>

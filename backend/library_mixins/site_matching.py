@@ -30,8 +30,8 @@ from ..i18n import L
 from .. import stashbox, tpdb
 from ..spellings import fold
 
-SITES = ("tpdb", "fansdb", "stashdb")
-LABELS = {"tpdb": "ThePornDB", "fansdb": "FansDB", "stashdb": "StashDB"}
+SITES = ("tpdb", "fansdb", "stashdb", "pmvstash")   # 3.17.7: + PMVStash
+LABELS = {"tpdb": "ThePornDB", "fansdb": "FansDB", "stashdb": "StashDB", "pmvstash": "PMVStash"}
 MAX_CANDIDATES = 8
 STATUSES = ("linked", "review", "none", "skipped", "unchecked")
 

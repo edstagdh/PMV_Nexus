@@ -35,7 +35,7 @@ OUTLIER = 0.3        # median similarity to the performer's other faces below th
 FAIL_RETRY = 7 * 86400
 PAUSE = 0.4          # seconds between two photos from the sites
 MAX_URLS = 80        # photos looked at per performer (all sites together)
-SOURCE_ORDER = ("tpdb", "fansdb", "stashdb", "babepedia")
+SOURCE_ORDER = ("tpdb", "fansdb", "stashdb", "pmvstash", "babepedia")
 
 
 def url_id(url: str) -> str:
@@ -101,7 +101,7 @@ class FaceRefsMixin:
             links = self._profile_links(pid)
         else:
             named = self._local_name(pid)
-            links = [(named[0], b) for b in ("fansdb", "stashdb") if named and (named[0], b) in self._perf_sb]
+            links = [(named[0], b) for b in ("fansdb", "stashdb", "pmvstash") if named and (named[0], b) in self._perf_sb]
         for key, box in links:
             d = (self._perf_sb.get((key, box)) or {}).get("data") or {}
             tried = d.get("tried") or {}

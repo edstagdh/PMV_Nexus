@@ -4,6 +4,27 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.7] - 2026-12-10
+
+### Added
+- **PMVStash** (pmvstash.org, a stash-box for PMVs): its own API key in Server Settings → Credentials.
+  - **Videos matched with PMVStash scenes**: by themselves only by the video's PMVHaven link, or by PMVHaven's
+    perceptual hash when exactly one scene is within 8 bits and the lengths agree. Anything less clear waits in
+    **Management → Maintenance → PMVStash** and on the video's page (**To review**). Matches that aren't exact are
+    applied and reported (one notification per run; **Looks right** / **Undo**). Daily System job **Match videos with
+    PMVStash** (05:37), **Match now** / **Look again** in Maintenance.
+  - A match **adds the scene's tags and performers** (not the ones you removed by hand, ever), fills an empty title,
+    date, description or creator, and links the scene's performers to their PMVStash profiles by id (people only on
+    PMVStash too). **Undo match** takes it all back and leaves the video alone.
+  - Video page → **PMVStash**: the matched scene, **Find by title or scene address** (closest length first, hash
+    difference shown) or a pasted scene address, **Look up now**.
+  - **PMVStash as a performer site** next to ThePornDB, FansDB and StashDB (matching, review, photos, order of the
+    sites, Stats).
+
+### Changed
+- Repair / update and Sync from files compare tags and performers with the site's own list (not counting what
+  PMVStash added), so they don't report a change every time.
+
 ## [3.17.6] - 2026-12-07
 
 ### Added

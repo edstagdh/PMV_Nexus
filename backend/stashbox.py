@@ -1,4 +1,4 @@
-"""FansDB (fansdb.cc) and StashDB (stashdb.org): performer search by hand (3.9.0).
+"""FansDB (fansdb.cc), StashDB (stashdb.org) and PMVStash (pmvstash.org): performer search by hand (3.9.0).
 
 Both run stash-box, so they share one GraphQL API; each has its own endpoint address and its own
 API key (Server Settings -> Credentials -> FansDB / StashDB; the key goes in the "ApiKey" header, never in
@@ -10,6 +10,12 @@ Requests are spaced out (MIN_GAP seconds per site) and wait at most the ThePornD
 open and reused (_client) -- before, every request opened a new HTTPS connection (its handshake
 cost as much as a small search). Older stash-box servers lack a few newer
 fields (birth_date, cup_size...): the query falls back to the older field names once.
+
+3.17.7: PMVStash, a stash-box for PMVs, is a performer site like the other two and also the place
+videos are matched with (scenes: library_mixins/scene_matching.py). Scene queries checked against
+stash-box master (2026-12-10): queryScenes(input: {url}) ("like" search), findScenesBySceneFingerprints
+(at most 40 videos per request; the server decides how far a PHASH may differ, 0 by default),
+findScenes(ids), searchScenes (older servers: searchScene).
 """
 from __future__ import annotations
 
@@ -27,7 +33,9 @@ from .i18n import L
 BOXES = {
     "fansdb": {"label": "FansDB", "url": "fansdb_url", "key": "fansdb_api_key", "default": "https://fansdb.cc/graphql"},
     "stashdb": {"label": "StashDB", "url": "stashdb_url", "key": "stashdb_api_key", "default": "https://stashdb.org/graphql"},
+    "pmvstash": {"label": "PMVStash", "url": "pmvstash_url", "key": "pmvstash_api_key", "default": "https://pmvstash.org/graphql"},
 }
+SCENE_BOXES = ("pmvstash",)   # 3.17.7: the sites videos are matched with
 MIN_GAP = 1.0
 _locks: dict[str, asyncio.Lock] = {}
 _last: dict[str, float] = {}
@@ -90,9 +98,9 @@ def boxes() -> list[dict]:
     return [{"box": b, "label": d["label"], "configured": bool(creds.get(d["key"]))} for b, d in BOXES.items()]
 
 
-def site_url(box: str, sb_id: str) -> str:
+def site_url(box: str, sb_id: str, kind: str = "performers") -> str:
     base = re.sub(r"/graphql/?$", "", endpoint(box).rstrip("/"))
-    return f"{base}/performers/{sb_id}"
+    return f"{base}/{kind}/{sb_id}"
 
 
 async def _query(box: str, query: str, variables: dict) -> dict:
@@ -266,3 +274,129 @@ def slim(box: str, p: dict) -> dict:
             "aliases": d.get("aliases", [])[:12], "gender": gender(p), "birthday": d.get("birthday"),
             "country": p.get("country"), "scenes": p.get("scene_count"), "image": imgs[0] if imgs else None,
             "url": site_url(box, p["id"])}
+
+
+# ------------------------------------------------------------------ scenes (3.17.7, PMVStash)
+_SCENE_COMMON = "id title details duration code deleted studio { id name } tags { name } " \
+                "performers { as performer { id name disambiguation gender deleted } } images { url width height } " \
+                "fingerprints { hash algorithm duration } "
+SCENE_NEW = _SCENE_COMMON + "release_date urls { url site { name } }"
+SCENE_OLD = _SCENE_COMMON + "date urls { url type }"
+FP_BATCH = 40      # findScenesBySceneFingerprints takes at most 40 videos
+SCENE_BATCH = 25   # findScenes ids per request
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.I)
+_OLD_FIELD = re.compile(r"cannot query field|unknown field|field .* (is not|does not) (defined|exist)", re.I)
+
+
+async def _scene_query(box: str, template: str, variables: dict) -> dict:
+    try:
+        return await _query(box, template.replace("SCENE", SCENE_NEW), variables)
+    except StashBoxError as exc:
+        if not _OLD_FIELD.search(str(exc)):
+            raise
+        logger.info("{}: older server, using the older scene fields", BOXES[box]["label"])
+        return await _query(box, template.replace("SCENE", SCENE_OLD), variables)
+
+
+def scene_id_of(text: str) -> Optional[str]:
+    """A scene id from an id or a scene page address (…/scenes/<uuid>)."""
+    m = _UUID.search(text or "")
+    return m.group(0).lower() if m else None
+
+
+def _live(scenes) -> list[dict]:
+    return [s for s in scenes or [] if isinstance(s, dict) and s.get("id") and not s.get("deleted")]
+
+
+async def scenes_by_url(box: str, term: str) -> list[dict]:
+    """Scenes whose addresses contain `term` (a PMVHaven video id: any form of its page address)."""
+    data = await _scene_query(box, "query($input: SceneQueryInput!) { queryScenes(input: $input) { count scenes { SCENE } } }",
+                              {"input": {"url": term, "page": 1, "per_page": 10}})
+    return _live((data.get("queryScenes") or {}).get("scenes"))
+
+
+async def scenes_by_fingerprints(box: str, videos: list[list[str]]) -> list[list[dict]]:
+    """videos = per video its PHASH values -> per video the scenes found (same order)."""
+    out: list[list[dict]] = []
+    for n in range(0, len(videos), FP_BATCH):
+        chunk = videos[n:n + FP_BATCH]
+        query = [[{"hash": h, "algorithm": "PHASH"} for h in hashes] for hashes in chunk]
+        data = await _scene_query(box, "query($fp: [[FingerprintQueryInput!]!]!) { findScenesBySceneFingerprints(fingerprints: $fp) { SCENE } }",
+                                  {"fp": query})
+        found = data.get("findScenesBySceneFingerprints") or []
+        for i in range(len(chunk)):
+            out.append(_live(found[i] if i < len(found) else []))
+    return out
+
+
+async def scenes(box: str, ids: list[str]) -> dict[str, dict]:
+    """Scenes by id -> {id (lower case): scene}; ids the site doesn't have (or deleted) are left out."""
+    ids = [i for i in dict.fromkeys(str(x).lower() for x in ids) if _UUID.fullmatch(i)]
+    out: dict[str, dict] = {}
+    for n in range(0, len(ids), SCENE_BATCH):
+        data = await _scene_query(box, "query($ids: [ID!]!) { findScenes(ids: $ids) { SCENE } }", {"ids": ids[n:n + SCENE_BATCH]})
+        for s in _live(data.get("findScenes")):
+            out[str(s["id"]).lower()] = s
+    return out
+
+
+async def scene(box: str, scene_id: str) -> dict:
+    sid = scene_id_of(scene_id)
+    if not sid:
+        raise StashBoxError(L("Not found on {site}", site=BOXES.get(box, {}).get("label", "")))
+    data = await _scene_query(box, "query($id: ID!) { findScene(id: $id) { SCENE } }", {"id": sid})
+    s = data.get("findScene")
+    if not isinstance(s, dict) or not s.get("id") or s.get("deleted"):
+        raise StashBoxError(L("Not found on {site}", site=BOXES[box]["label"]))
+    return s
+
+
+async def search_scenes(box: str, term: str, limit: int = 15) -> list[dict]:
+    term, limit = term.strip()[:100], max(1, min(limit, 25))
+    try:
+        data = await _scene_query(box, "query($term: String!, $n: Int) { searchScenes(term: $term, per_page: $n) { scenes { SCENE } } }",
+                                  {"term": term, "n": limit})
+        return _live((data.get("searchScenes") or {}).get("scenes"))
+    except StashBoxError as exc:
+        if not _OLD_FIELD.search(str(exc)):
+            raise
+    data = await _scene_query(box, "query($term: String!, $n: Int) { searchScene(term: $term, limit: $n) { SCENE } }",
+                              {"term": term, "n": limit})
+    return _live(data.get("searchScene"))
+
+
+def scene_phashes(s: dict) -> list[str]:
+    return [str(f["hash"]).lower() for f in s.get("fingerprints") or []
+            if isinstance(f, dict) and f.get("algorithm") == "PHASH" and re.fullmatch(r"[0-9a-fA-F]{1,16}", str(f.get("hash") or ""))]
+
+
+def scene_duration(s: dict) -> Optional[int]:
+    if isinstance(s.get("duration"), int) and s["duration"] > 0:
+        return s["duration"]
+    ds = sorted(f["duration"] for f in s.get("fingerprints") or [] if isinstance(f, dict) and isinstance(f.get("duration"), int) and f["duration"] > 0)
+    return ds[len(ds) // 2] if ds else None
+
+
+def scene_urls(s: dict) -> list[str]:
+    return [str(u["url"]) for u in s.get("urls") or [] if isinstance(u, dict) and re.match(r"^https?://", str(u.get("url") or ""), re.I)]
+
+
+def scene_slim(box: str, s: dict) -> dict:
+    """What is kept and shown of a scene."""
+    date = s.get("release_date") or s.get("date")
+    imgs = images(s)
+    try:
+        url = site_url(box, s["id"], "scenes")
+    except StashBoxError:
+        url = None
+    return {"box": box, "id": str(s["id"]).lower(), "title": (s.get("title") or "").strip()[:300],
+            "details": (s.get("details") or "").strip()[:5000],
+            "date": date if re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(date or "")) else None,
+            "duration": scene_duration(s), "studio": ((s.get("studio") or {}).get("name") or None) if isinstance(s.get("studio"), dict) else None,
+            "tags": [t["name"].strip()[:120] for t in s.get("tags") or [] if isinstance(t, dict) and str(t.get("name") or "").strip()][:200],
+            "performers": [{"id": str(a["performer"]["id"]).lower(), "name": str(a["performer"].get("name") or "").strip()[:120],
+                            "as": (a.get("as") or None), "gender": gender(a["performer"])}
+                           for a in s.get("performers") or []
+                           if isinstance(a, dict) and isinstance(a.get("performer"), dict) and a["performer"].get("id")
+                           and a["performer"].get("name") and not a["performer"].get("deleted")][:100],
+            "phashes": scene_phashes(s)[:20], "urls": scene_urls(s)[:20], "image": imgs[0] if imgs else None, "url": url}

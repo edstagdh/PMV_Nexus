@@ -537,8 +537,9 @@ video.
 
 ![Performers](screenshots/performers.webp)
 
-Click a performer on a video's page to open their profile. With an API key for ThePornDB, FansDB or StashDB
-(**Server Settings → Credentials** — any of them, all three are treated the same since 3.17.0), the profile shows:
+Click a performer on a video's page to open their profile. With an API key for ThePornDB, FansDB, StashDB or PMVStash
+(**Server Settings → Credentials** — any of them, all are treated the same since 3.17.0; PMVStash since 3.17.7), the
+profile shows:
 - photo, age, details, bio and aliases;
 - similar performers you have, and all their videos (**Videos in the library** opens them in the library).
 
@@ -549,7 +550,7 @@ on ThePornDB, **Gender: Female / Male / Trans** on their page sets it (and the p
 badges are grey and the placeholder is a neutral one — matching the name to ThePornDB fills it in.
 
 How it works:
-- **Matching** (3.17.0: ThePornDB, FansDB and StashDB the same way): each performer name is looked up once on every
+- **Matching** (3.17.0: ThePornDB, FansDB and StashDB the same way; 3.17.7: PMVStash too): each performer name is looked up once on every
   site you have an API key for, and the links are kept. Not everyone is on every site — a performer counts as
   **matched** when any site has them (Performers page: **Everyone / Matched / Not matched**).
   - Clear matches (one profile with exactly that name or alias) link by themselves when the **Match & refresh
@@ -774,6 +775,34 @@ How it works:
   They're kept when the profile refreshes, saved in the app's `data/performer_photos` folder, and included in every
   backup (they can't be downloaded again). Performers not on ThePornDB can have photos too (the first one replaces
   their placeholder); if they're matched to ThePornDB later, their photos move to the profile.
+
+### PMVStash (3.17.7)
+
+[PMVStash](https://pmvstash.org) is a stash-box for PMVs (like StashDB / FansDB, but for PMVs). With its API key in
+**Server Settings → Credentials → PMVStash**, your videos are matched with its scenes — handy for videos PMVHaven
+removed — and PMVStash is a performer site like the others (above).
+
+- **Matched by itself** only two ways: the video's **PMVHaven link** (every PMVStash scene links its PMVHaven page), or
+  its **perceptual hash** (PMVHaven's own, which is StashBox-compatible; after a re-encode the app's own hash is tried
+  too) when exactly one scene is within 8 bits and the lengths agree (2 s, or 2 % for long videos).
+- **To review** (Management → Maintenance → PMVStash, and the video's page): two scenes fit, the link and the hash point
+  at different scenes, the scene links another PMVHaven video, or the hash fits but the length doesn't. Pick **This is
+  the one**, or **None of these**.
+- **Not exact**: a match whose hash differs a little or whose length differs by more than a second is applied, and you
+  get one notification per run. Check them in **Maintenance → PMVStash**: **Looks right** or **Undo**. The notification
+  is marked resolved once every one is looked at.
+- **What a match adds**: the scene's **tags and performers** are added to the video's own (shown with a dashed border on
+  the video's page). A tag or performer you take off by hand (**Edit details**, bulk edit) is never added again, even
+  when the scene is read again. An empty title, date, description or creator is filled; nothing you or PMVHaven gave is
+  replaced. The scene's performers are linked to their PMVStash profiles by id — also people who are only on PMVStash.
+- **Undo match** takes the scene's tags and performers off again and leaves the video alone (that scene is never
+  matched with it again). Picking a scene by hand always works.
+- **By hand** (the video's page → **PMVStash**): **Find by title or scene address** — results with their length, the
+  closest to the video's first, and the hash difference when known; or paste a PMVStash scene address. **Look up now**
+  tries the link and hash right away.
+- **When**: the System job **Match videos with PMVStash** (Scheduler, daily at 05:37) looks up videos not matched yet,
+  the ones not found again after 14 days, and reads matched scenes again after the performers' **Refresh after** days (a
+  share of them each run). **Match now** / **Look again** (also the not found and to review ones) in Maintenance.
 
 ### Currently Playing
 **Currently Playing** (sidebar) shows the videos being played right now, by anyone — a way to find what others are

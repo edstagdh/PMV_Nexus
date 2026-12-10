@@ -49,7 +49,7 @@ class PerformerSettings(BaseModel):
 class SiteAction(BaseModel):
     """3.17.0: one of ThePornDB / FansDB / StashDB, the same way (site_matching.py)."""
     name: str = Field(..., min_length=1, max_length=200)
-    site: str = Field(..., pattern="^(tpdb|fansdb|stashdb)$")
+    site: str = Field(..., pattern="^(tpdb|fansdb|stashdb|pmvstash)$")
     id: Optional[str] = Field(None, max_length=100)
 
 
@@ -159,7 +159,7 @@ def performers_local_details(body: LocalDetails, user: AuthContext = Depends(_ma
 
 
 # 3.9.0: FansDB / StashDB, searched and linked by hand (backend/stashbox.py)
-_BOX = "^(fansdb|stashdb)$"
+_BOX = "^(fansdb|stashdb|pmvstash)$"
 
 
 @router.get("/api/performers/stashbox/search")
@@ -421,8 +421,8 @@ async def _convert_quietly() -> None:
 async def performers_match_now(retry_none: bool = False, user: AuthContext = Depends(_manager)):
     """Runs the Scheduler job "Match & refresh performers" now (with retry_none
     the names not found before are looked up again too)."""
-    if not any(library_manager.site_configured(s) for s in ("tpdb", "fansdb", "stashdb")):
-        raise HTTPException(status_code=400, detail=L('Add a ThePornDB, FansDB or StashDB API key in Server Settings → Credentials first'))
+    if not any(library_manager.site_configured(s) for s in ("tpdb", "fansdb", "stashdb", "pmvstash")):
+        raise HTTPException(status_code=400, detail=L('Add a ThePornDB, FansDB, StashDB or PMVStash API key in Server Settings → Credentials first'))
     if retry_none:
         library_manager._perf_load()
         for row in list(library_manager._perf_names.values()):
@@ -445,7 +445,7 @@ async def performers_match_now(retry_none: bool = False, user: AuthContext = Dep
 
 
 @router.get("/api/performer-sites/search")
-async def site_search(site: str = Query(..., pattern="^(tpdb|fansdb|stashdb)$"), q: str = Query(..., min_length=1, max_length=100),
+async def site_search(site: str = Query(..., pattern="^(tpdb|fansdb|stashdb|pmvstash)$"), q: str = Query(..., min_length=1, max_length=100),
                       user: AuthContext = Depends(_manager)):
     """3.17.0: search ThePornDB, FansDB or StashDB the same way (one result shape)."""
     try:

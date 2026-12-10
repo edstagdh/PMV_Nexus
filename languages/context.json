@@ -338,17 +338,20 @@
  "Add a performer…": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
+ "Add a PMVStash API key in Server Settings → Credentials first.": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "Add a tag…": [
   "ui/src/components/dialogs/EditDetailsDialog.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
- "Add a ThePornDB, FansDB or StashDB API key in Server Settings → Credentials first": [
+ "Add a ThePornDB, FansDB, StashDB or PMVStash API key in Server Settings → Credentials first": [
   "backend/routers/performers.py"
  ],
- "Add a ThePornDB, FansDB or StashDB API key in {link1}.": [
+ "Add a ThePornDB, FansDB, StashDB or PMVStash API key in {link1}.": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
- "Add a ThePornDB, StashDB or FansDB API key in Server Settings → Credentials to match performers to profiles.": [
+ "Add a ThePornDB, StashDB, FansDB or PMVStash API key in Server Settings → Credentials to match performers to profiles.": [
   "ui/src/views/PerformerView.vue"
  ],
  "Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app.": [
@@ -462,6 +465,12 @@
  ],
  "added": [
   "backend/activity.py"
+ ],
+ "Added from PMVStash": [
+  "ui/src/views/VideoView.vue"
+ ],
+ "Added from PMVStash: {list}": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "added out of added + dismissed": [
   "ui/src/views/admin/StatsView.vue"
@@ -664,6 +673,9 @@
  "Also the player's shortcut:": [
   "ui/src/components/PanicKeysSetting.vue"
  ],
+ "Also the videos not found before and the ones waiting for a pick": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "Also their other tags": [
   "ui/src/views/WallView.vue"
  ],
@@ -754,6 +766,9 @@
   "backend/secrets_store.py"
  ],
  "API key from https://pmvhaven.com/api-keys (format pmvh_...). Used to sync videos with the site; the same key works on porntubeai.com and hmvhaven.com.": [
+  "backend/secrets_store.py"
+ ],
+ "API key from https://pmvstash.org → your user page → API key (an account is needed). Used to match your videos with PMVStash (by their PMVHaven link and perceptual hash) for extra tags, performers and details, and as a performer site. Change the address only if they move it.": [
   "backend/secrets_store.py"
  ],
  "API key from https://stashdb.org → your user page → API key (an account is needed). Used to search performers by hand from a performer's page (Find on FansDB / StashDB); ThePornDB stays the automatic match. Change the address only if they move it.": [
@@ -1201,6 +1216,15 @@
  "by hand": [
   "ui/src/views/admin/BackupsView.vue"
  ],
+ "by hash": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "By its PMVHaven link and perceptual hash": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "by link": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "By time, or when it reaches a size. Old files are zipped.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -1423,7 +1447,8 @@
   "backend/library_mixins/scheduler_worker.py"
  ],
  "checked": [
-  "backend/activity.py"
+  "backend/activity.py",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Checking": [
   "backend/library_mixins/audio_fix.py",
@@ -2154,6 +2179,7 @@
  "Couldn't start it": [
   "ui/src/components/admin/FileCheckPanel.vue",
   "ui/src/components/admin/FramesPanel.vue",
+  "ui/src/components/admin/PmvStashPanel.vue",
   "ui/src/components/admin/SharedScenesPanel.vue",
   "ui/src/components/admin/StoryboardsPanel.vue"
  ],
@@ -2802,7 +2828,7 @@
  "Each one waits a little longer first. 0: give up after the first.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
- "Each performer name in your library is looked up on every site you have an API key for — ThePornDB, FansDB and StashDB, the same way — for the performer's profile page: photos, details, bio and aliases. Clear matches link by themselves; names that could be several people wait here for you to pick, per site. Not everyone is on every site. Options and the order of the sites:": [
+ "Each performer name in your library is looked up on every site you have an API key for — ThePornDB, FansDB, StashDB and PMVStash, the same way — for the performer's profile page: photos, details, bio and aliases. Clear matches link by themselves; names that could be several people wait here for you to pick, per site. Not everyone is on every site. Options and the order of the sites:": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
  "Each Scheduler run": [
@@ -3330,6 +3356,9 @@
   "ui/src/views/WallView.vue",
   "ui/src/views/admin/NamesView.vue"
  ],
+ "Find by title or scene address": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Find faces": [
   "ui/src/lib/actions.js",
   "ui/src/views/LibraryView.vue"
@@ -3715,6 +3744,10 @@
  "Has error details": [
   "ui/src/views/admin/LogsView.vue"
  ],
+ "hash differs by {n} bits": [
+  "ui/src/components/admin/PmvStashPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "hashed": [
   "ui/src/views/admin/LogsView.vue"
  ],
@@ -4051,6 +4084,12 @@
  "Its own codec: stays {codec}, only made 1080p": [
   "ui/src/components/ReencodeOptions.vue"
  ],
+ "its perceptual hash": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "its PMVHaven link": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Its thumbnail, preview clip and details file are deleted too.": [
   "ui/src/components/dialogs/RemoveDialog.vue"
  ],
@@ -4284,6 +4323,13 @@
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue"
  ],
+ "length differs by {s} s": [
+  "ui/src/components/admin/PmvStashPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "length unknown": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "Level": [
   "ui/src/views/admin/LogsView.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -4384,12 +4430,16 @@
  "Linked {n} videos to their files": [
   "ui/src/components/admin/FileCheckPanel.vue"
  ],
+ "Linking performers": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "Linking the sites to each other": [
   "backend/library_mixins/site_links.py"
  ],
  "Linking…": [
   "ui/src/components/BabepediaPanel.vue",
-  "ui/src/components/SitePicker.vue"
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Links": [
   "ui/src/components/PerformerDetailsForm.vue"
@@ -4479,6 +4529,9 @@
  "Longest: minutes or minutes:seconds; empty = no limit": [
   "ui/src/components/DurationRange.vue"
  ],
+ "Look again": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "Look for performers' faces in this video now": [
   "ui/src/lib/actions.js"
  ],
@@ -4487,6 +4540,9 @@
  ],
  "Look up": [
   "ui/src/views/UploadView.vue"
+ ],
+ "Look up now": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Look up the names not found before again": [
   "ui/src/components/admin/PerformersPanel.vue"
@@ -4506,14 +4562,27 @@
  "Looking up new names on {site}": [
   "backend/library_mixins/site_matching.py"
  ],
+ "Looking up perceptual hashes": [
+  "backend/library_mixins/scene_matching.py"
+ ],
+ "Looking up PMVHaven links": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "Looking up…": [
   "ui/src/views/UploadView.vue"
+ ],
+ "Looking…": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Looks": [
   "ui/src/views/SettingsView.vue"
  ],
  "Looks like {title} ({pct}% match).": [
   "backend/library_mixins/duplicate_worker.py"
+ ],
+ "Looks right": [
+  "ui/src/components/admin/PmvStashPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Looks up the file's SHA-256 — only the fingerprint is sent, never the file. It catches files already known to be malicious; a file nobody has seen before (most videos) is “unknown” and passes.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -4677,6 +4746,10 @@
  "Marked as not duplicates": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
+ "Marked as right": [
+  "ui/src/components/admin/PmvStashPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "masked": [
   "ui/src/views/admin/LogsView.vue"
  ],
@@ -4692,7 +4765,21 @@
   "ui/src/components/admin/PerformersPanel.vue"
  ],
  "Match now": [
-  "ui/src/components/admin/PerformersPanel.vue"
+  "ui/src/components/admin/PerformersPanel.vue",
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "Match undone": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "Match undone — left alone by the automatic matching. Pick a scene below to match it again.": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "Match undone: its tags and performers were taken off": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "Match videos with PMVStash": [
+  "backend/library_mixins/scheduler_worker.py",
+  "backend/library_mixins/system_worker.py"
  ],
  "Matched": [
   "ui/src/views/PerformersView.vue"
@@ -4700,11 +4787,23 @@
  "matched": [
   "backend/activity.py"
  ],
+ "Matched by a perceptual hash that differs a little, or lengths that differ. Check them in Maintenance → PMVStash: “Looks right” or “Undo”.": [
+  "backend/library_mixins/scene_matching.py"
+ ],
+ "Matched by {how}": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "Matched with “{title}”": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Matched: {sites}": [
   "ui/src/views/PerformerView.vue"
  ],
  "Matches per page": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Matches your videos with PMVStash scenes — by their PMVHaven link, or by a perceptual hash with one scene and the same length — and adds the scene's tags and performers (not the ones you removed by hand), fills an empty title, date, description or creator, and links the performers to their PMVStash profiles. Daily in the Scheduler; picking a scene by title is on each video's page.": [
+  "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "Matching": [
   "ui/src/views/admin/FacesView.vue",
@@ -4712,6 +4811,19 @@
  ],
  "Matching performers": [
   "backend/library_mixins/performers.py"
+ ],
+ "Matching videos with PMVStash": [
+  "backend/library_mixins/scene_matching.py"
+ ],
+ "Matching videos with PMVStash — follow it on Tasks": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "Matching with PMVStash is already running": [
+  "backend/library_mixins/scene_matching.py",
+  "backend/routers/scenes.py"
+ ],
+ "Matching…": [
+  "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "Max": [
   "ui/src/components/FilterPanel.vue",
@@ -4832,6 +4944,9 @@
  ],
  "More than 2 will most likely cause problems.": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "More than one scene could be this video, or its link and hash disagree: pick the right one.": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "More than {max} keys were pressed — only the first {max} were kept.": [
   "ui/src/components/PanicKeysSetting.vue"
@@ -5269,6 +5384,9 @@
  "No playlists yet. Make one with {b1}.": [
   "ui/src/views/PlaylistsView.vue"
  ],
+ "No PMVStash API key": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "No preview available": [
   "backend/routers/library.py"
  ],
@@ -5369,7 +5487,9 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "No {site} API key (Server Settings → Credentials → {site})": [
+  "backend/library_mixins/scene_matching.py",
   "backend/library_mixins/site_matching.py",
+  "backend/routers/scenes.py",
   "backend/stashbox.py"
  ],
  "No {site} profile for this name: leave it alone there": [
@@ -5402,6 +5522,9 @@
  ],
  "None of them": [
   "ui/src/views/admin/StatsView.vue"
+ ],
+ "None of these": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "None of these videos is downloaded": [
   "ui/src/views/LibraryView.vue"
@@ -5446,6 +5569,9 @@
  "Not an easy-to-guess password (like 12345678 or password1)": [
   "backend/security.py"
  ],
+ "Not an exact match — check that it's the same video.": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Not authenticated": [
   "backend/security.py"
  ],
@@ -5471,6 +5597,9 @@
  "not enough: it needs about {needed}. Choose a folder on a bigger drive, or leave something out.": [
   "ui/src/views/admin/BackupsView.vue"
  ],
+ "Not exact — check these ({n})": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "Not Found": [
   "backend/main.py"
  ],
@@ -5478,6 +5607,7 @@
   "backend/library_mixins/item_extras.py",
   "backend/library_mixins/reencode_worker.py",
   "backend/library_mixins/repair_worker.py",
+  "backend/library_mixins/scene_matching.py",
   "backend/routers/faces.py",
   "backend/routers/library.py",
   "backend/routers/performers.py",
@@ -5486,6 +5616,9 @@
  ],
  "not found": [
   "ui/src/views/HelpView.vue"
+ ],
+ "Not found on PMVStash (looked {time}).": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Not found on the site ({n})": [
   "ui/src/components/admin/SiteSyncPanel.vue"
@@ -5531,11 +5664,17 @@
  "Not looked up yet": [
   "ui/src/components/SitesPanel.vue"
  ],
+ "Not looked up yet.": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Not matched": [
   "ui/src/views/PerformersView.vue"
  ],
- "Not matched to a profile yet (ThePornDB, StashDB or FansDB).": [
+ "Not matched to a profile yet (ThePornDB, StashDB, FansDB or PMVStash).": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "Not matched with {site}": [
+  "backend/library_mixins/scene_matching.py"
  ],
  "not on the site any more": [
   "ui/src/components/admin/FileCheckPanel.vue"
@@ -5622,7 +5761,8 @@
   "ui/src/components/PhotoChooser.vue"
  ],
  "Nothing found on {site}.": [
-  "ui/src/components/SitePicker.vue"
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Nothing in this range yet": [
   "ui/src/components/MiniChart.vue"
@@ -5815,6 +5955,9 @@
  "Only failures.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Only finished videos can be matched": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "Only hides them for you; Remove below… on the Faces page deletes waiting ones for everyone.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -5937,6 +6080,7 @@
  "Open on {site}": [
   "ui/src/components/SitePicker.vue",
   "ui/src/components/SitesPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue",
   "ui/src/lib/actions.js"
  ],
  "Open Songs": [
@@ -6228,7 +6372,7 @@
  "Performers (also model:)": [
   "ui/src/components/SearchHelp.vue"
  ],
- "Performers (ThePornDB, FansDB, StashDB)": [
+ "Performers (ThePornDB, FansDB, StashDB, PMVStash)": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
  "Performers added": [
@@ -6518,6 +6662,9 @@
  ],
  "PMVHaven returned invalid JSON for {path}": [
   "backend/pmv_api.py"
+ ],
+ "PMVStash": [
+  "backend/secrets_store.py"
  ],
  "Pointing at a video with the mouse plays its preview, muted like in the library.": [
   "ui/src/views/SettingsView.vue"
@@ -6904,6 +7051,9 @@
  "Reading frames": [
   "backend/library_mixins/scenes.py"
  ],
+ "Reading matched scenes again": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "Reading performer photos": [
   "backend/library_mixins/faces.py"
  ],
@@ -7114,6 +7264,9 @@
  ],
  "Removed and deleted {n} files": [
   "ui/src/components/dialogs/RemoveDialog.vue"
+ ],
+ "Removed by you, not added again: {list}": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Removed from Favorites": [
   "ui/src/components/FavoriteButton.vue"
@@ -7435,6 +7588,12 @@
  "same file name, another folder": [
   "ui/src/components/admin/FileCheckPanel.vue"
  ],
+ "same hash": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "same length": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Same quality, codec, size and duration": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -7608,6 +7767,7 @@
  "Search": [
   "backend/permissions.py",
   "ui/src/components/SitePicker.vue",
+  "ui/src/components/scenes/ScenePanel.vue",
   "ui/src/views/admin/LogsView.vue"
  ],
  "Search codecs…": [
@@ -7621,7 +7781,8 @@
  ],
  "Search failed": [
   "ui/src/components/SitePicker.vue",
-  "ui/src/components/SitesPanel.vue"
+  "ui/src/components/SitesPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Search for {query}": [
   "ui/src/components/SearchHelp.vue"
@@ -7657,11 +7818,13 @@
   "ui/src/components/SitesPanel.vue"
  ],
  "Search {site}": [
-  "ui/src/components/SitePicker.vue"
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Searching…": [
   "ui/src/components/SitePicker.vue",
-  "ui/src/components/SitesPanel.vue"
+  "ui/src/components/SitesPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Search…": [
   "ui/src/components/MultiSelect.vue"
@@ -8516,6 +8679,9 @@
  "tags: {values}": [
   "ui/src/lib/libraryQuery.js"
  ],
+ "Takes its tags and performers off; this scene is never matched with the video again": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Task": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -8591,11 +8757,13 @@
   "ui/src/components/PhotoChooser.vue",
   "ui/src/components/SitePicker.vue",
   "ui/src/components/SitesPanel.vue",
+  "ui/src/components/admin/PmvStashPanel.vue",
   "ui/src/components/dialogs/BulkActionDialog.vue",
   "ui/src/components/dialogs/MediaInfoDialog.vue",
   "ui/src/components/dialogs/PlaylistDialog.vue",
   "ui/src/components/dialogs/ReencodeDialog.vue",
   "ui/src/components/playlists/CoverDialog.vue",
+  "ui/src/components/scenes/ScenePanel.vue",
   "ui/src/components/songs/SongSuggestion.vue",
   "ui/src/lib/actions.js",
   "ui/src/views/PerformerView.vue",
@@ -9019,7 +9187,7 @@
  "The site's frames have no times": [
   "backend/video_frames.py"
  ],
- "The sites have no photos of this performer (link them to ThePornDB, FansDB or StashDB first).": [
+ "The sites have no photos of this performer (link them to ThePornDB, FansDB, StashDB or PMVStash first).": [
   "ui/src/components/PhotoChooser.vue"
  ],
  "The sites' links are being checked already -- see Tasks": [
@@ -9278,7 +9446,8 @@
   "ui/src/components/VideoPlayer.vue"
  ],
  "This is the one": [
-  "ui/src/components/SitePicker.vue"
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "This isn't a supported video file (it's {format})": [
   "backend/library_mixins/local_upload.py"
@@ -9380,6 +9549,9 @@
  "This video's source ({key}) isn't available -- its extension may be missing": [
   "backend/sources/__init__.py"
  ],
+ "This video: {length} — closest length first.": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Thorough": [
   "ui/src/components/admin/FileCheckPanel.vue"
  ],
@@ -9452,6 +9624,9 @@
  "title on site": [
   "ui/src/components/admin/SiteSyncPanel.vue"
  ],
+ "Title, or a PMVStash scene address": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "to": [
   "ui/src/components/DurationRange.vue",
   "ui/src/components/FilterPanel.vue",
@@ -9465,6 +9640,12 @@
  ],
  "To restore one, download its file(s) from your Filester account and choose them in Setup (or put them in the backups folder). Filester deletes files nobody downloads for 45 days.": [
   "ui/src/views/admin/BackupsView.vue"
+ ],
+ "to review": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "To review ({n}) — pick the scene on the video's page": [
+  "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "To review on {site} ({n})": [
   "ui/src/components/admin/PerformersPanel.vue"
@@ -9561,7 +9742,11 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Undo": [
+  "ui/src/components/admin/PmvStashPanel.vue",
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Undo match": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Unexpected response from PMVHaven (HTTP {status})": [
   "backend/routers/credentials.py"
@@ -10386,6 +10571,9 @@
  "Wrong person?": [
   "ui/src/components/SitesPanel.vue"
  ],
+ "Wrong scene? Find another": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Wrong setup code -- copy it from the app's console window or log": [
   "backend/security.py"
  ],
@@ -10423,6 +10611,9 @@
  "Yes, cancel": [
   "ui/src/lib/actions.js",
   "ui/src/views/UploadView.vue"
+ ],
+ "you": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "You already have a playlist called “{name}”": [
   "backend/library_mixins/playlists.py"
@@ -10688,6 +10879,9 @@
  "{linked} linked · {review} to review · {none} not found · {skipped} left alone · {unchecked} not looked up yet": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
+ "{linked} matched ({inexact} not exact), {review} to review, {none} not found, {performers} performers linked": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "{made} of {videos} videos have them · {size}": [
   "ui/src/components/admin/FramesPanel.vue",
   "ui/src/components/admin/StoryboardsPanel.vue"
@@ -10832,6 +11026,9 @@
  "{n} likes": [
   "ui/src/views/VideoView.vue"
  ],
+ "{n} matched": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "{n} matches": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -10854,6 +11051,12 @@
  ],
  "{n} new": [
   "ui/src/views/admin/DuplicatesView.vue"
+ ],
+ "{n} not found": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "{n} not looked up yet": [
+  "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "{n} of them are your own pictures, which can't be downloaded again.": [
   "ui/src/views/admin/MaintenanceView.vue"
@@ -10912,6 +11115,9 @@
  "{n} plays": [
   "ui/src/views/admin/StatsView.vue"
  ],
+ "{n} PMVStash matches aren't exact": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "{n} possible": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
@@ -10930,7 +11136,8 @@
   "ui/src/views/UploadView.vue"
  ],
  "{n} scenes": [
-  "ui/src/components/SitePicker.vue"
+  "ui/src/components/SitePicker.vue",
+  "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "{n} selected": [
   "ui/src/views/LibraryView.vue",
@@ -10968,6 +11175,12 @@
  ],
  "{n} titles differ on the site (titles are never changed)": [
   "ui/src/components/admin/SiteSyncPanel.vue"
+ ],
+ "{n} to review": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "{n} undone": [
+  "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "{n} unread problem(s)": [
   "ui/src/components/NotificationBell.vue"

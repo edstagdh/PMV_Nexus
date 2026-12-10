@@ -1002,6 +1002,7 @@ class CoreMixin:
             return {"existed": False, "deleted_files": 0}
         self.drop_dup_swap(video_id, "a video of it was removed")   # 3.17.3: never finished by a later download
         self.forget_video_notices(video_id)   # 3.17.4: its problem notices are resolved
+        self.forget_video_scene(video_id)     # 3.17.7: its PMVStash match
         self.remove_storyboard(video_id)  # seekbar previews: only useful with the video in the library
         self.remove_frames(video_id)  # video frames under the player (3.2.0)
         self.forget_watch_positions(video_id)  # everyone's place in it (2.24.0)

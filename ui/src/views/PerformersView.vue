@@ -144,7 +144,7 @@ const num = (e) => (e.target.value === "" ? null : Number(e.target.value));
 // A favourite (3.6.0): any of their names is one of yours (their page favourites all of them).
 const fav = (p) => isFavorite(p.link) || isFavorite(p.name);
 const matched = (p) => p.matched ?? p.linked;
-const SITE_NAMES = { tpdb: "ThePornDB", stashdb: "StashDB", fansdb: "FansDB" };   // i18n-ignore: site names
+const SITE_NAMES = { tpdb: "ThePornDB", stashdb: "StashDB", fansdb: "FansDB", pmvstash: "PMVStash" };   // i18n-ignore: site names
 const sitesOf = (p) => (p.sites || []).map((b) => SITE_NAMES[b] || b).join(" · ");
 const SHOW_TEST = { all: () => true, matched, unmatched: (p) => !matched(p), favorites: fav };
 const list = computed(() => {

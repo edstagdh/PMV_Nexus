@@ -18,7 +18,7 @@ import PerformerPlaceholder from "./PerformerPlaceholder.vue";
 const props = defineProps({ photos: { type: Array, default: () => [] }, alt: String, interval: { type: Number, default: 5000 },
   gender: { type: String, default: "unknown" }, // placeholder without photos (2.17.0)
   sources: { type: Array, default: () => [] } });
-const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB", babepedia: "Babepedia" };   // 3.15.0: Babepedia; i18n-ignore: site names
+const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB", pmvstash: "PMVStash", babepedia: "Babepedia" };   // 3.15.0: Babepedia; i18n-ignore: site names
 const index = ref(0);
 const loaded = ref(new Set([0]));
 const box = ref(null);

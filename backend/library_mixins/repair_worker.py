@@ -692,8 +692,8 @@ class RepairWorkerMixin:
             # a routine check that confirmed everything's still current.
             metadata_changed = (
                     meta_broken
-                    or new_tags != item.tags
-                    or new_performers != item.performers
+                    or new_tags != item.site_value("tags")   # 3.17.7: PMVStash's added values aren't a change
+                    or new_performers != item.site_value("performers")
                     or new_music != item.music
                     or new_description != item.description
                     or new_ratings != item.ratings

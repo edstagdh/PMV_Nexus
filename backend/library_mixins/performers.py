@@ -196,7 +196,7 @@ SITE_ADDED = ("FansDB", "StashDB", "Babepedia")   # created_by of photos a FansD
 def _safe_photo_name(name) -> bool:
     """A photo name a FansDB / StashDB link saved (3.12.0): never a path, never anything else."""
     return isinstance(name, str) and (
-        re.fullmatch(r"sb-(fansdb|stashdb)-[0-9A-Za-z-]{1,64}-(\d{1,2}|[0-9a-f]{10})\.webp", name) is not None
+        re.fullmatch(r"sb-(fansdb|stashdb|pmvstash)-[0-9A-Za-z-]{1,64}-(\d{1,2}|[0-9a-f]{10})\.webp", name) is not None
         or re.fullmatch(r"bp-[0-9a-f]{10}-[0-9a-f]{10}\.webp", name) is not None)   # 3.15.0: Babepedia's
 
 
@@ -424,7 +424,7 @@ class PerformersMixin:
     async def run_performer_sync(self) -> dict:
         """Scheduler job: look up new performer names on ThePornDB, FansDB and StashDB (3.17.0: every
         site with a key, site_matching.py), refresh profiles older than refresh_days, fetch missing photos."""
-        if not any(self.site_configured(s) for s in ("tpdb", "fansdb", "stashdb")):
+        if not any(self.site_configured(s) for s in ("tpdb", "fansdb", "stashdb", "pmvstash")):
             raise PerformerError(L('No ThePornDB, FansDB or StashDB API key -- add one in Server Settings -> Credentials'))
         if self._perf_running:
             raise JobBlockedError(L('Performer matching is already running'))
@@ -762,7 +762,8 @@ class PerformersMixin:
         ThePornDB first), MAX_PHOTOS at most."""
         segs: dict = {"tpdb": [("tpdb", f) for f in self._photos_of(p)]}
         for f in self._perf_sb_photos.get(p["id"], []):
-            box = "fansdb" if Path(f).name.startswith("sb-fansdb-") else "stashdb"
+            name = Path(f).name
+            box = next((b for b in ("fansdb", "pmvstash") if name.startswith(f"sb-{b}-")), "stashdb")   # 3.17.7: + PMVStash
             segs.setdefault(box, []).append((box, f))
         out: list = []
         for site in self.site_order():
@@ -1224,7 +1225,7 @@ class PerformersMixin:
                                       "gender_label": None if info["gender"] == "unknown" else info["gender"].title()}
         out = self._merge_shown_alike(list(people.values()))   # 3.17.6
         self._count_like_the_filter(out)   # 3.17.6
-        order = {"tpdb": 0, "stashdb": 1, "fansdb": 2}
+        order = {"tpdb": 0, "stashdb": 1, "fansdb": 2, "pmvstash": 3}
         for e in out:
             e.pop("_best", None)
             e.pop("_names", None)
@@ -1492,7 +1493,7 @@ class PerformersMixin:
         review.sort(key=lambda r: -r["videos"])
         return {"configured": tpdb.configured(), "counts": counts, "total": len(lib), "review": review,
                 "sites": self.sites_overview(),          # 3.17.0: every site the same way (site_matching.py)
-                "any_configured": any(self.site_configured(s) for s in ("tpdb", "fansdb", "stashdb")),
+                "any_configured": any(self.site_configured(s) for s in ("tpdb", "fansdb", "stashdb", "pmvstash")),
                 "photos_to_convert": self.performer_photos_to_convert(),
                 "links_running": self.link_pass_running(),   # 3.15.1 (site_links.py)
                 "profiles": len(self._perf_by_id), "busy": self._perf_busy, "error": self._perf_last_error,

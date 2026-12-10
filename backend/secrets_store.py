@@ -54,6 +54,9 @@ FIELDS: dict[str, dict] = {
     "fansdb_api_key": {"group": "fansdb", "label": L('API key'), "kind": "secret"},
     "stashdb_url": {"group": "stashdb", "label": L('GraphQL address'), "kind": "text", "default": "https://stashdb.org/graphql"},
     "stashdb_api_key": {"group": "stashdb", "label": L('API key'), "kind": "secret"},
+    # 3.17.7: PMVStash -- performers like the two above, and videos matched with its scenes
+    "pmvstash_url": {"group": "pmvstash", "label": L('GraphQL address'), "kind": "text", "default": "https://pmvstash.org/graphql"},
+    "pmvstash_api_key": {"group": "pmvstash", "label": L('API key'), "kind": "secret"},
     "proxy_url": {"group": "proxy", "label": L('Address'), "kind": "text"},
     "proxy_username": {"group": "proxy", "label": L('Username'), "kind": "text"},
     "proxy_password": {"group": "proxy", "label": L('Password'), "kind": "secret"},
@@ -81,6 +84,8 @@ GROUPS = [
      L("API key from https://fansdb.cc → your user page → API key (an account is needed). Used to search performers by hand from a performer's page (Find on FansDB / StashDB); ThePornDB stays the automatic match. Change the address only if they move it.")),
     ("stashdb", L('StashDB'),
      L("API key from https://stashdb.org → your user page → API key (an account is needed). Used to search performers by hand from a performer's page (Find on FansDB / StashDB); ThePornDB stays the automatic match. Change the address only if they move it.")),
+    ("pmvstash", L('PMVStash'),
+     L("API key from https://pmvstash.org → your user page → API key (an account is needed). Used to match your videos with PMVStash (by their PMVHaven link and perceptual hash) for extra tags, performers and details, and as a performer site. Change the address only if they move it.")),
     ("proxy", L('Proxy'),
      L("e.g. socks5://192.168.1.10:1080 or http://proxy.example:8080; username/password only if it needs them. Where it's used, and a speed test: Server Settings → Proxy.")),
 ]

@@ -201,7 +201,7 @@ class StatsWorkerMixin:
             pid = row.get("performer_id") if row.get("status") == "linked" and row.get("performer_id") in self._perf_by_id else None
             e = people.setdefault(pid or ("n:" + key), {"tpdb": bool(pid), "keys": set(), "pid": pid})
             e["keys"].add(key)
-        sites = {"tpdb": 0, "fansdb": 0, "stashdb": 0, "babepedia": 0, "none": 0}
+        sites = {"tpdb": 0, "fansdb": 0, "stashdb": 0, "pmvstash": 0, "babepedia": 0, "none": 0}
         photos = chosen = 0
         for owner, e in people.items():
             keys = set(e["keys"])
@@ -210,12 +210,14 @@ class StatsWorkerMixin:
                 keys |= {k for k, r in self._perf_names.items() if r.get("performer_id") == e["pid"]}
             fans = any((k, "fansdb") in self._perf_sb for k in keys)
             stash = any((k, "stashdb") in self._perf_sb for k in keys)
+            pmv = any((k, "pmvstash") in self._perf_sb for k in keys)   # 3.17.7
             bp = any(k in self._perf_bp for k in keys)
             sites["tpdb"] += e["tpdb"]
             sites["fansdb"] += fans
             sites["stashdb"] += stash
+            sites["pmvstash"] += pmv
             sites["babepedia"] += bp
-            sites["none"] += not (e["tpdb"] or fans or stash or bp)
+            sites["none"] += not (e["tpdb"] or fans or stash or pmv or bp)
             if e["pid"]:
                 p = self._perf_by_id[e["pid"]]
                 photos += bool(self._all_photos(p))

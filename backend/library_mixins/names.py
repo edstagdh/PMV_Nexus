@@ -198,8 +198,8 @@ class NamesMixin:
                     if result == current:
                         continue
                     if field not in item.user_edits:
-                        item.site_values[field] = current
-                    item.user_edits[field] = result[:300]
+                        item.site_values[field] = list(item.site_value(field))   # 3.17.7: without PMVStash's
+                    item.user_edits[field] = item.note_hand_edit(field, current, result[:300])
                     setattr(item, field, result[:300])
                     touched = True
                 if touched:

@@ -43,8 +43,8 @@ async function match(retryNone = false) {
   <section class="card block">
     <div class="block-head">
       <div>
-        <h2>{{ $t("Performers (ThePornDB, FansDB, StashDB)") }}</h2>
-        <p class="muted small">{{ $t("Each performer name in your library is looked up on every site you have an API key for — ThePornDB, FansDB and StashDB, the same way — for the performer's profile page: photos, details, bio and aliases. Clear matches link by themselves; names that could be several people wait here for you to pick, per site. Not everyone is on every site. Options and the order of the sites:") }} <RouterLink :to="{ name: 'server', query: { tab: 'performers' } }">{{ $t("Server Settings → Performers") }}</RouterLink>.</p>
+        <h2>{{ $t("Performers (ThePornDB, FansDB, StashDB, PMVStash)") }}</h2>
+        <p class="muted small">{{ $t("Each performer name in your library is looked up on every site you have an API key for — ThePornDB, FansDB, StashDB and PMVStash, the same way — for the performer's profile page: photos, details, bio and aliases. Clear matches link by themselves; names that could be several people wait here for you to pick, per site. Not everyone is on every site. Options and the order of the sites:") }} <RouterLink :to="{ name: 'server', query: { tab: 'performers' } }">{{ $t("Server Settings → Performers") }}</RouterLink>.</p>
       </div>
       <div class="bar">
         <button class="btn btn-sm" :disabled="!ov?.any_configured || ov?.job?.running" @click="match(false)">{{ ov?.job?.running ? $t("Running…") : $t("Match now") }}</button>
@@ -53,7 +53,7 @@ async function match(retryNone = false) {
                 @click="linkSites">{{ ov?.links_running ? $t("Checking links…") : $t("Check the sites' links now") }}</button>
       </div>
     </div>
-    <p v-if="ov && !ov.any_configured" class="error-text small"><Tx msg="Add a ThePornDB, FansDB or StashDB API key in {link1}."><template #link1><RouterLink :to="{ name: 'server', query: { tab: 'credentials' } }">{{ $t("Server Settings → Credentials") }}</RouterLink></template></Tx></p>
+    <p v-if="ov && !ov.any_configured" class="error-text small"><Tx msg="Add a ThePornDB, FansDB, StashDB or PMVStash API key in {link1}."><template #link1><RouterLink :to="{ name: 'server', query: { tab: 'credentials' } }">{{ $t("Server Settings → Credentials") }}</RouterLink></template></Tx></p>
     <template v-if="ov">
       <ul class="site-counts">
         <li v-for="st in ov.sites" :key="st.site" class="small">

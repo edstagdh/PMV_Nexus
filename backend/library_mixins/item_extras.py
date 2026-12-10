@@ -649,7 +649,9 @@ class ItemExtrasMixin:
                     continue
                 cleaned = list(dict.fromkeys(v.strip()[:120] for v in value if v and v.strip()))[:300]
                 if field in EDITABLE_ITEM_FIELDS and field not in item.user_edits:
-                    item.site_values[field] = list(getattr(item, field))
+                    item.site_values[field] = list(item.site_value(field))   # 3.17.7: without PMVStash's
+                if field in EDITABLE_ITEM_FIELDS:
+                    cleaned = item.note_hand_edit(field, list(getattr(item, field)), cleaned)   # 3.17.7
                 item.user_edits[field] = cleaned
             item.touch()
             self.db.save_item(item)
@@ -750,10 +752,10 @@ class ItemExtrasMixin:
                     changed = True
 
                 tags, performers, music = extract_tags_performers_music_from_meta_dict(meta_dict)
-                if tags != item.tags:
+                if tags != item.site_value("tags"):   # 3.17.7: PMVStash's added tags aren't a change
                     item.tags = tags
                     changed = True
-                if performers != item.performers:
+                if performers != item.site_value("performers"):
                     item.performers = performers
                     changed = True
                 if music != item.music:

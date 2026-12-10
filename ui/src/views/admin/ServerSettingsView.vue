@@ -72,7 +72,7 @@ function saveTray() {
     method: "POST", body: { open_browser: !!v.open_browser, ...(v.browser_editable ? { browser: v.browser || "" } : {}) },
   }));
 }
-const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB" };   // i18n-ignore: site names
+const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB", pmvstash: "PMVStash" };   // i18n-ignore: site names
 function moveSite(i, d) {
   const order = [...perf.value.site_order];
   [order[i], order[i + d]] = [order[i + d], order[i]];

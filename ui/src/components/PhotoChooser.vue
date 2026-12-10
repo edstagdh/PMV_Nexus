@@ -15,7 +15,7 @@ import { askConfirm } from "../stores/confirm.js";
 
 const props = defineProps({ performerId: { type: String, required: true }, name: String });
 const emit = defineEmits(["close", "changed"]);
-const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB", babepedia: "Babepedia" };  // i18n-ignore: site names
+const SITE_NAMES = { tpdb: "ThePornDB", fansdb: "FansDB", stashdb: "StashDB", pmvstash: "PMVStash", babepedia: "Babepedia" };  // i18n-ignore: site names
 const VERDICTS = { wide: t("Landscape"), same: t("Same as another"), faces: t("Two or more faces"), failed: t("Couldn't be downloaded") };
 
 const data = ref(null);
@@ -185,7 +185,7 @@ async function automatic() {
       </section>
 
       <h4 class="sub">{{ $t("The sites' photos ({n})", { n: data.choices.length }) }}</h4>
-      <p v-if="!data.choices.length" class="muted small">{{ $t("The sites have no photos of this performer (link them to ThePornDB, FansDB or StashDB first).") }}</p>
+      <p v-if="!data.choices.length" class="muted small">{{ $t("The sites have no photos of this performer (link them to ThePornDB, FansDB, StashDB or PMVStash first).") }}</p>
       <ul v-else class="choices">
         <li v-for="c in data.choices" :key="c.id">
           <button type="button" class="choice" :class="{ picked: pickedAt(c.id) >= 0, broken: broken.has(c.id) }"

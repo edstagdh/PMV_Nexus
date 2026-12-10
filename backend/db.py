@@ -251,6 +251,27 @@ CREATE TABLE IF NOT EXISTS performer_site_status (
     checked_at REAL NOT NULL,
     PRIMARY KEY (name_key, box)
 );
+-- 3.17.7 a video matched with a PMVStash scene (library_mixins/scene_matching.py). status: linked |
+-- review (candidates to pick from) | none (not found; looked again later) | unlinked (undone by you:
+-- left alone, blocked scenes never matched again). matched_by: link | phash | manual. distance: the
+-- closest perceptual-hash difference (None = no hash to compare), duration_diff in seconds.
+-- confirmed: an inexact automatic match you looked at (or any match picked by hand).
+CREATE TABLE IF NOT EXISTS video_scenes (
+    item_id       TEXT NOT NULL,
+    box           TEXT NOT NULL,
+    status        TEXT NOT NULL,
+    scene_id      TEXT,
+    matched_by    TEXT,
+    distance      INTEGER,
+    duration_diff INTEGER,
+    confirmed     INTEGER NOT NULL DEFAULT 0,
+    data          TEXT NOT NULL DEFAULT '{}',
+    candidates    TEXT NOT NULL DEFAULT '[]',
+    blocked       TEXT NOT NULL DEFAULT '[]',
+    checked_at    REAL NOT NULL,
+    linked_by     TEXT,
+    PRIMARY KEY (item_id, box)
+);
 -- 3.12.0 faces (library_mixins/faces.py): a performer recognised in a video by their face.
 -- Your decisions live here (the faces themselves are in data/derived.db and can be made again).
 -- performer_id: a ThePornDB profile id, or the local id of a name without one.
@@ -961,6 +982,41 @@ class LibraryDB:
             self._conn.execute("DELETE FROM performer_site_status WHERE name_key = ? AND box = ?", (name_key, box))
         self._conn.commit()
         self._note_change(["performers"])
+
+    # 3.17.7 videos matched with PMVStash scenes
+    _SCENE_COLS = ("status", "scene_id", "matched_by", "distance", "duration_diff", "confirmed", "data", "candidates",
+                   "blocked", "checked_at", "linked_by")
+
+    def video_scene_rows(self, box: str) -> list[dict]:
+        out = []
+        for r in self._conn.execute("SELECT * FROM video_scenes WHERE box = ?", (box,)):
+            r = dict(r)
+            for k, empty in (("data", "{}"), ("candidates", "[]"), ("blocked", "[]")):
+                try:
+                    r[k] = json.loads(r[k] or empty)
+                except ValueError:
+                    r[k] = json.loads(empty)
+            r["confirmed"] = bool(r["confirmed"])
+            out.append(r)
+        return out
+
+    def set_video_scene(self, item_id: str, box: str, **fields) -> None:
+        row = {"status": "none", "scene_id": None, "matched_by": None, "distance": None, "duration_diff": None,
+               "confirmed": False, "data": {}, "candidates": [], "blocked": [], "checked_at": time.time(), "linked_by": None,
+               **fields}
+        values = [json.dumps(row[k]) if k in ("data", "candidates", "blocked") else int(row[k]) if k == "confirmed" else row[k]
+                  for k in self._SCENE_COLS]
+        self._conn.execute(f"INSERT OR REPLACE INTO video_scenes (item_id, box, {', '.join(self._SCENE_COLS)}) "
+                           f"VALUES (?, ?, {', '.join('?' * len(self._SCENE_COLS))})", (item_id, box, *values))
+        self._conn.commit()
+        self._note_change([item_id, "scenes"])
+
+    def delete_video_scene(self, item_id: str, box: Optional[str] = None) -> None:
+        if box:
+            self._conn.execute("DELETE FROM video_scenes WHERE item_id = ? AND box = ?", (item_id, box))
+        else:
+            self._conn.execute("DELETE FROM video_scenes WHERE item_id = ?", (item_id,))
+        self._conn.commit()
 
     # 3.9.0 FansDB / StashDB links
     def performer_stashbox_rows(self) -> list[dict]:

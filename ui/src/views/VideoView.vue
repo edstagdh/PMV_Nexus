@@ -13,6 +13,7 @@ import ActionBar from "../components/ActionBar.vue";
 import FavoriteButton from "../components/FavoriteButton.vue";
 import VideoFrames from "../components/VideoFrames.vue";
 import FacesOnVideo from "../components/faces/FacesOnVideo.vue";
+import ScenePanel from "../components/scenes/ScenePanel.vue";
 import { api, qs } from "../lib/api.js";
 import { toast } from "../stores/toast.js";
 import { normalizeMetadata } from "../lib/metadata.js";
@@ -120,6 +121,8 @@ const title = computed(() => item.value?.title || view.value?.title || item.valu
 // The library keeps the full vote-ranked tag list; the metadata file only has the site's top 5.
 const tags = computed(() => (item.value?.tags?.length || edited("tags") ? item.value.tags : view.value?.tags || []));
 const performers = computed(() => (item.value?.performers?.length || edited("performers") ? item.value.performers : view.value?.performers || []));
+// 3.17.7: tags / performers a matched PMVStash scene added (ScenePanel)
+const fromStash = (field, v) => (item.value?.meta_added?.[field] || []).some((x) => x.toLowerCase() === String(v).toLowerCase());
 const music = computed(() => (item.value?.music?.length || edited("music") ? item.value.music : view.value?.music || []));
 const flags = computed(() => item.value?.user_edits?.flags ?? view.value?.flags ?? []);
 // Fields changed by hand (Edit details) -- kept through syncs and repairs.
@@ -288,11 +291,12 @@ function viewAllFrom(names) {
           <div v-if="performers.length" class="group">
             <h4>{{ $t("Performers") }}<span v-if="edited('performers')" class="edited" :title="$t('Edited by hand')">✎</span></h4>
             <div class="chips"><RouterLink v-for="p in performers" :key="p" :to="{ name: 'performer', params: { name: p } }" class="chip chip-performer"
-                                           :class="perfClass(p)" :title="faceAdded[p.toLowerCase()] != null ? $t('{name} — added because their face was recognised (score {score})', { name: perfTitle(p), score: Math.round(faceAdded[p.toLowerCase()]) }) : $t('{name} — profile and videos', { name: perfTitle(p) })">{{ p }}<span v-if="faceAdded[p.toLowerCase()] != null" class="face-mark" aria-hidden="true">☺</span></RouterLink></div>
+                                           :class="[perfClass(p), { stash: fromStash('performers', p) }]" :title="faceAdded[p.toLowerCase()] != null ? $t('{name} — added because their face was recognised (score {score})', { name: perfTitle(p), score: Math.round(faceAdded[p.toLowerCase()]) }) : $t('{name} — profile and videos', { name: perfTitle(p) })">{{ p }}<span v-if="faceAdded[p.toLowerCase()] != null" class="face-mark" aria-hidden="true">☺</span></RouterLink></div>
           </div>
           <div v-if="tags.length" class="group">
             <h4>{{ $t("Tags") }}<span v-if="edited('tags')" class="edited" :title="$t('Edited by hand')">✎</span></h4>
-            <div class="chips"><button v-for="t in tags" :key="t" class="chip chip-tag" @click="filterLibrary('tag', t)">#{{ t }}</button></div>
+            <div class="chips"><button v-for="t in tags" :key="t" class="chip chip-tag" :class="{ stash: fromStash('tags', t) }"
+                                     :title="fromStash('tags', t) ? $t('Added from PMVStash') : undefined" @click="filterLibrary('tag', t)">#{{ t }}</button></div>
           </div>
           <div v-if="music.length" class="group">
             <h4>{{ $t("Music") }}<span v-if="edited('music')" class="edited" :title="$t('Edited by hand')">✎</span></h4>
@@ -334,6 +338,7 @@ function viewAllFrom(names) {
           </ul>
         </details>
 
+        <ScenePanel v-if="item.status === 'done'" :id="props.id" :title="item.title" />
         <FacesOnVideo :id="props.id" @added="faceAdded = $event" />
 
         <section v-if="sameCreator.length" class="same">
@@ -428,4 +433,5 @@ function viewAllFrom(names) {
 .makers { display: inline; }
 .creator.uploader { font-weight: 500; font-size: inherit; }
 .uploaded-by { font-size: 0.85rem; }
+.chip.stash { border-style: dashed; }   /* 3.17.7: added from PMVStash */
 </style>

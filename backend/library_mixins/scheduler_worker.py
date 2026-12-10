@@ -110,6 +110,11 @@ JOB_REGISTRY: dict[str, dict] = {
         "method": "run_notification_check",  # see library_mixins/notification_check.py (3.17.4)
         "category": "non_invasive",
     },
+    "scene_match": {
+        "label": L('Match videos with PMVStash'),
+        "method": "run_scene_match",  # see library_mixins/scene_matching.py (3.17.7)
+        "category": "non_invasive",
+    },
     "backup": {
         "label": L('Backup'),
         "method": "run_backup",  # see library_mixins/system_worker.py; options: backend/backup_jobs.py (3.8.0)

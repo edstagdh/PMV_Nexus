@@ -143,6 +143,11 @@ _LABELS = {
     "start_tech_check": "Check technical details",                    # 3.17.0
     "look_up_upload_link": "Look up a PMVHaven link to upload",       # 3.17.0
     "site_action": "Performer profile on a site: link / unlink / not on it / refresh",   # 3.17.0
+    "link_video_scene": "Match a video with a PMVStash scene",        # 3.17.7
+    "unlink_video_scene": "Undo a video's PMVStash match",
+    "confirm_video_scene": "Confirm a PMVStash match",
+    "match_video_scene": "Look a video up on PMVStash",
+    "match_scenes_now": "Match videos with PMVStash",
     "link_video_file": "Link a video to a found file",
     "redownload_video": "Download a video again",
     "performers_stashbox_link": "Link performer to FansDB / StashDB",

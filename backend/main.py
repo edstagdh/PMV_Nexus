@@ -22,6 +22,7 @@ from .upgrades.gate import UpgradeGate
 from .routers import health, auth, me, users, settings, library, scheduler, stats, system, credentials, site_sync, events, logs, playlists, performers, notifications, songs, bulk, now_playing, extensions as extensions_routes
 from .routers import i18n as i18n_routes
 from .routers import faces as faces_routes
+from .routers import scenes as scenes_routes   # 3.17.7: PMVStash
 from . import i18n
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -132,6 +133,7 @@ app.include_router(performers.router)
 app.include_router(notifications.router)
 app.include_router(songs.router)
 app.include_router(faces_routes.router)
+app.include_router(scenes_routes.router)
 app.include_router(bulk.router)
 app.include_router(now_playing.router)
 app.include_router(extensions_routes.router)

@@ -22,6 +22,14 @@ EDITABLE_DETAIL_FIELDS = (*EDITABLE_ITEM_FIELDS, "flags")
 # 3.17.0: single values the uploader chose over the site's (Upload page, with a PMVHaven
 # link), kept in user_edits as a one-item list; only "use the site's" (reset) edits them later.
 SCALAR_EDIT_FIELDS = ("description", "upload_date")
+# 3.17.7: lists a metadata site (PMVStash, library_mixins/scene_matching.py) adds to, on top of the
+# site's / your own values (LibraryItem.meta_values)
+META_FIELDS = ("tags", "performers")
+
+
+def _meta_key(field: str, value: str) -> str:
+    from .spellings import fold, spellings
+    return fold(spellings.canonical(field, value))
 
 
 class LibraryItem(BaseModel):
@@ -239,6 +247,13 @@ class LibraryItem(BaseModel):
     # order it was added (created_at); set when moved on the Tasks page.
     queue_rank: Optional[float] = None
     site_values: dict[str, list[str]] = Field(default_factory=dict)
+    # 3.17.7: values a metadata site gives (field -> source -> list; "pmvstash": a matched PMVStash
+    # scene's tags / performers). apply_user_edits() adds the ones not there yet on every save:
+    # meta_added keeps which (so the site's / your own list can be told apart); meta_removed the
+    # ones you took off by hand (folded), never added again.
+    meta_values: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
+    meta_added: dict[str, list[str]] = Field(default_factory=dict)
+    meta_removed: dict[str, list[str]] = Field(default_factory=dict)
 
     @field_serializer("tags", "performers", "music")
     def _shown_spelling(self, values: list[str], info):
@@ -270,6 +285,52 @@ class LibraryItem(BaseModel):
             if current != kept:
                 self.site_values[field] = [current] if current else []
                 setattr(self, field, kept)
+        self._apply_meta_values()
+
+    def _apply_meta_values(self) -> None:
+        """3.17.7: the metadata sites' values that aren't there yet (nor removed by hand) are added
+        after the site's / your own; ones no longer given go again (only those added this way)."""
+        for field in META_FIELDS:
+            offered = [v for vals in (self.meta_values.get(field) or {}).values() for v in vals or []]
+            before = self.meta_added.get(field) or []
+            if not offered and not before:
+                continue
+            if field in self.user_edits:
+                base = list(self.user_edits[field])
+            else:
+                gone = {_meta_key(field, v) for v in before}
+                base = [v for v in getattr(self, field) if _meta_key(field, v) not in gone]
+            have = {_meta_key(field, v) for v in base}
+            removed = set(self.meta_removed.get(field) or [])
+            add = []
+            for v in offered:
+                k = _meta_key(field, v)
+                if k not in have and k not in removed:
+                    have.add(k)
+                    add.append(v)
+            setattr(self, field, (base + add)[:300])
+            if add:
+                self.meta_added[field] = add
+            else:
+                self.meta_added.pop(field, None)
+
+    def note_hand_edit(self, field: str, before: list[str], after: list[str]) -> list[str]:
+        """3.17.7: a hand edit of a list. Metadata-site values taken off are remembered (not added
+        again); put back -> forgotten. Returns the edit to keep in user_edits: without the values the
+        site added (they stay through the site, and go with it when its match is undone)."""
+        if field not in META_FIELDS:
+            return after
+        offered = {_meta_key(field, v) for vals in (self.meta_values.get(field) or {}).values() for v in vals or []}
+        removed = set(self.meta_removed.get(field) or [])
+        after_k = {_meta_key(field, v) for v in after}
+        removed |= {k for k in ({_meta_key(field, v) for v in before} - after_k) if k in offered}
+        removed -= after_k
+        if removed:
+            self.meta_removed[field] = sorted(removed)
+        else:
+            self.meta_removed.pop(field, None)
+        added = {_meta_key(field, v) for v in self.meta_added.get(field) or []}
+        return [v for v in after if _meta_key(field, v) not in added]
 
     def creators_or_uploader(self) -> list[str]:
         """Who made it (3.6.0): the creators when known, else the uploader."""
@@ -284,9 +345,14 @@ class LibraryItem(BaseModel):
         return self.queue_rank if self.queue_rank is not None else self.created_at
 
     def site_value(self, field: str) -> list[str]:
-        """The site's own value of an editable field, even while overridden."""
+        """The site's own value of an editable field, even while overridden (3.17.7: without
+        what a metadata site added)."""
         if field in self.user_edits:
             return self.site_values.get(field, [])
+        added = self.meta_added.get(field)
+        if added:
+            gone = {_meta_key(field, v) for v in added}
+            return [v for v in getattr(self, field) if _meta_key(field, v) not in gone]
         return getattr(self, field)
 
 

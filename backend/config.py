@@ -410,12 +410,12 @@ class PerformersConfig(BaseModel):
     tpdb_retries: int = Field(2, ge=0, le=5)
     # 3.17.0: ThePornDB, FansDB and StashDB are matched the same way; this order decides whose
     # details win a tie and whose photos come first (library_mixins/site_matching.py)
-    site_order: list[str] = Field(default_factory=lambda: ["tpdb", "fansdb", "stashdb"])
+    site_order: list[str] = Field(default_factory=lambda: ["tpdb", "fansdb", "stashdb", "pmvstash"])   # 3.17.7: + PMVStash
 
     @field_validator("site_order", mode="before")
     @classmethod
     def _order(cls, v):
-        sites = ["tpdb", "fansdb", "stashdb"]
+        sites = ["tpdb", "fansdb", "stashdb", "pmvstash"]
         got = [s for s in (v if isinstance(v, list) else []) if s in sites]
         got = list(dict.fromkeys(got))
         return got + [s for s in sites if s not in got]

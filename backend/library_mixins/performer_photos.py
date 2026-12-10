@@ -55,7 +55,7 @@ SQUARE = 0.9        # 3.17.1: height / width at least this is kept too (about sq
 RECHECK_WIDE = 4    # a "wide" verdict made by a rule before this is tried again
 SAME_BITS = 6       # of 64: this close or closer = the same picture (about 90 % alike)
 MAX_CANDIDATES = 30  # ThePornDB photos looked at per profile (main image + posters)
-SITE_LABELS = {"FansDB": "fansdb", "StashDB": "stashdb", "Babepedia": "babepedia"}   # created_by of photos a link added -> site
+SITE_LABELS = {"FansDB": "fansdb", "StashDB": "stashdb", "PMVStash": "pmvstash", "Babepedia": "babepedia"}   # created_by of photos a link added -> site
 
 
 def look(data: bytes) -> Optional[tuple[int, int, int]]:
@@ -637,7 +637,7 @@ class PerformerPhotosMixin:
                 kept += 1
                 if lk:
                     seen.append(pic)
-            for box in ("fansdb", "stashdb", "babepedia"):   # 3.15.0: Babepedia's last
+            for box in ("fansdb", "stashdb", "pmvstash", "babepedia"):   # 3.15.0: Babepedia's last
                 row = self._perf_bp.get(key) if box == "babepedia" else self._perf_sb.get((key, box))
                 if not row:
                     continue
@@ -828,7 +828,7 @@ class PerformerPhotosMixin:
             logger.exception("Learning faces from the sites' photos failed")
 
     # ---------------------------------------------------------------- the sites' icons (badges)
-    ICON_SITES = ("tpdb", "fansdb", "stashdb", "babepedia")
+    ICON_SITES = ("tpdb", "fansdb", "stashdb", "pmvstash", "babepedia")
     ICON_KEEP = 30 * 86400     # fetched again after this
     ICON_RETRY = 86400         # a site that gave none: asked again after this
 

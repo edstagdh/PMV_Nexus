@@ -468,4 +468,4 @@ class PhotoPicksMixin:
         return n
 
 
-SITE_NAMES = {"tpdb": "ThePornDB", "fansdb": "FansDB", "stashdb": "StashDB", "babepedia": "Babepedia"}
+SITE_NAMES = {"tpdb": "ThePornDB", "fansdb": "FansDB", "stashdb": "StashDB", "pmvstash": "PMVStash", "babepedia": "Babepedia"}

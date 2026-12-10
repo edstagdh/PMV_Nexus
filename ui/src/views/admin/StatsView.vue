@@ -150,7 +150,7 @@ const pairs = (v) => (Array.isArray(v) ? v : Object.entries(v || {}));
 const maxOf = (rows) => Math.max(1, ...rows.map(([, n]) => Number(n) || 0));
 // 3.16.0: performers, faces, songs
 const share = (n, total) => (total ? `${Math.round((n / total) * 100)}%` : "—");
-const SITE_ROWS = [["tpdb", "ThePornDB"], ["fansdb", "FansDB"], ["stashdb", "StashDB"], ["babepedia", "Babepedia"], ["none", t("None of them")]];  // i18n-ignore: site names
+const SITE_ROWS = [["tpdb", "ThePornDB"], ["fansdb", "FansDB"], ["stashdb", "StashDB"], ["pmvstash", "PMVStash"], ["babepedia", "Babepedia"], ["none", t("None of them")]];  // i18n-ignore: site names
 const SONG_SOURCES = (o) => Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
 const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 0 ? t("{size} larger", { size: formatBytes(-b) }) : t("no size change"));
 </script>

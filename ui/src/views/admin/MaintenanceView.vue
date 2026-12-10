@@ -13,6 +13,7 @@ import StoryboardsPanel from "../../components/admin/StoryboardsPanel.vue";
 import SharedScenesPanel from "../../components/admin/SharedScenesPanel.vue";
 import FramesPanel from "../../components/admin/FramesPanel.vue";
 import FileCheckPanel from "../../components/admin/FileCheckPanel.vue";
+import PmvStashPanel from "../../components/admin/PmvStashPanel.vue";
 import { api } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
 
@@ -197,6 +198,8 @@ const when = (ts) => new Date(ts * 1000).toLocaleString(locale(), { dateStyle: "
     <SiteSyncPanel v-if="hasPermission('maintenance.run')" />
 
     <PerformersPanel v-if="hasPermission('performers.manage')" />
+
+    <PmvStashPanel v-if="hasPermission('maintenance.run')" />
 
 
     <section v-if="hasPermission('videos.maintain')" class="card block">
