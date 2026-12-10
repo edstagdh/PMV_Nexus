@@ -25,7 +25,8 @@ const COLUMNS = [
 ];
 
 // Hovering a thumbnail shows it enlarged (and playing its preview) next to the
-// row; the size is the "table preview size" setting.
+// row; the size is the "table preview size" setting. 3.17.10: only there -- the row's own
+// thumbnail stays still -- and without badges (the columns show the same).
 const THUMB_W = 6; // rem, the thumbnail column
 const pop = ref(null);
 let timer = null;
@@ -63,7 +64,7 @@ onBeforeUnmount(() => clearTimeout(timer));
       <tbody>
         <tr v-for="item in items" :key="item.id" :data-id="item.id" :class="{ picked: picked?.has(item.id) }">
           <td class="col-thumb" @mouseenter="hoverIn(item, $event)" @mouseleave="hoverOut">
-            <router-link :to="{ name: 'video', params: { id: item.id } }"><VideoThumb :item="item" compact /></router-link>
+            <router-link :to="{ name: 'video', params: { id: item.id } }"><VideoThumb :item="item" compact bare still /></router-link>
           </td>
           <td class="col-title">
             <router-link :to="{ name: 'video', params: { id: item.id } }">{{ itemUrlTitle(item) }}</router-link>
@@ -87,7 +88,7 @@ onBeforeUnmount(() => clearTimeout(timer));
   </div>
   <Teleport to="body">
     <div v-if="pop" class="table-pop card" :style="{ top: `${pop.top}px`, left: `${pop.left}px`, width: popWidth }">
-      <VideoThumb :item="pop.item" playing />
+      <VideoThumb :item="pop.item" playing bare />
     </div>
   </Teleport>
 </template>

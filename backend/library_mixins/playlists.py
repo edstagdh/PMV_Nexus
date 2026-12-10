@@ -30,7 +30,7 @@ from typing import Optional
 # fixed (finished videos, everything).
 SMART_QUERY_KEYS = {
     "search", "tags", "performers", "codecs", "creators", "match_all", "min_duration", "max_duration",
-    "min_rating", "gone", "qualities", "min_quality", "orientation", "sort_key", "sort_dir", "sort_seed", "exclude", "no_music", "no_performers",
+    "min_rating", "gone", "stash", "qualities", "min_quality", "orientation", "sort_key", "sort_dir", "sort_seed", "exclude", "no_music", "no_performers",
     "p_cups", "p_hair", "p_eyes", "p_age_min", "p_age_max", "p_enhanced",
 }
 _LIST_KEYS = {"tags", "performers", "codecs", "creators", "qualities", "p_cups", "p_hair", "p_eyes"}
@@ -63,7 +63,7 @@ def clean_smart_query(raw: Optional[dict]) -> dict:
             value = [str(v) for v in (value if isinstance(value, list) else [value]) if str(v).strip()]
             if not value:
                 continue
-        elif key in ("match_all", "gone", "p_enhanced", "no_music", "no_performers"):
+        elif key in ("match_all", "gone", "stash", "p_enhanced", "no_music", "no_performers"):
             value = value in (True, "true", "1", 1)
         elif key in ("min_duration", "max_duration", "p_age_min", "p_age_max", "sort_seed"):
             value = int(float(value))

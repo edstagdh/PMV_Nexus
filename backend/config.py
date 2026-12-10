@@ -437,6 +437,20 @@ class PerformersConfig(BaseModel):
         return out[:20]
 
 
+PREFER_FIELDS = ("title", "description", "upload_date", "creator")   # models.PREFER_FIELDS
+
+
+class PmvStashConfig(BaseModel):
+    """3.17.10: Server Settings -> PMVStash. prefer: the single values a matched scene's are used
+    for instead of PMVHaven's (library_mixins/scene_matching.py); an upload may choose otherwise."""
+    prefer: list[str] = Field(default_factory=list)
+
+    @field_validator("prefer")
+    @classmethod
+    def _known(cls, v: list[str]) -> list[str]:
+        return [f for f in PREFER_FIELDS if f in set(v or [])]
+
+
 class ProxyConfig(BaseModel):
     """Admin -> Server Settings -> Proxy. The proxy's address and login are
     credentials (encrypted store: proxy_url / proxy_username / proxy_password);
@@ -583,6 +597,7 @@ class Settings(BaseModel):
     language: LanguageConfig = LanguageConfig()
     tasks: TasksConfig = TasksConfig()
     faces: FacesConfig = FacesConfig()
+    pmvstash: PmvStashConfig = PmvStashConfig()   # 3.17.10
 
     # --- credentials, from the encrypted store (secrets_store.py) ---
     #
@@ -796,6 +811,7 @@ def get_settings() -> Settings:
         language=_language(raw, overrides),
         tasks=_section(TasksConfig, raw, overrides, "tasks"),
         faces=_section(FacesConfig, raw, overrides, "faces"),
+        pmvstash=_section(PmvStashConfig, raw, overrides, "pmvstash"),   # 3.17.10
         app_secret_key=creds["app_secret_key"],
         app_api_key=creds["app_api_key"],
         pmvhaven_api_key=creds["pmvhaven_api_key"],

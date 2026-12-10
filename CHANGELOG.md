@@ -4,6 +4,23 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.10] - 2026-12-10
+
+### Added
+- **Prefer PMVStash's details** (Server Settings → Performers → PMVStash's details): title, description, upload date
+  and/or creator from the matched scene instead of PMVHaven's, for every matched video — matches picked by hand, exact
+  ones, and ones marked "Looks right". Your own edits still win; a sync doesn't undo it; undoing the match puts
+  PMVHaven's back. The Upload page can choose otherwise for one upload ("Use PMVStash's:"); a value you chose yourself
+  there stays yours.
+- **PMVStash cover**: a video that isn't from PMVHaven gets the matched scene's cover as its thumbnail (on the same
+  terms), unless you picked one; its own comes back when the match is undone. "Use the PMVStash cover" in Change
+  thumbnail and in the upload's thumbnail step.
+- **Library filter "On PMVStash"**: matched with a scene / not matched (also in smart playlists).
+
+### Changed
+- Library table view: no badges on the thumbnails (the columns show the same), and only the hover pop-up plays the
+  preview (the row's own thumbnail stays still).
+
 ## [3.17.9] - 2026-12-10
 
 ### Added

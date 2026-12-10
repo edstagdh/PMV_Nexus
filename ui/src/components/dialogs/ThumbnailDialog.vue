@@ -81,10 +81,12 @@ onMounted(load);
   <ModalDialog :title="$t('Change thumbnail')" width="56rem" @close="emit('close')">
     <div class="top">
       <figure>
-        <figcaption>{{ options?.thumbnail_source === "custom" ? $t("Current (custom)") : $t("Current") }}</figcaption>
+        <figcaption>{{ options?.thumbnail_source === "custom" ? $t("Current (custom)") : options?.thumbnail_source === "pmvstash" ? $t("Current (PMVStash cover)") : $t("Current") }}</figcaption>
         <img :src="`/api/library/${id}/thumbnail?_=${stamp}`" alt="">
-        <button v-if="options?.thumbnail_source === 'custom'" class="btn btn-sm" :disabled="busy"
+        <button v-if="['custom', 'pmvstash'].includes(options?.thumbnail_source)" class="btn btn-sm" :disabled="busy"
                 @click="apply({ source: 'original' }, 'Reverted to the original thumbnail')">{{ $t("Revert to original") }}</button>
+        <button v-if="options?.stash_cover && options?.thumbnail_source !== 'pmvstash'" class="btn btn-sm" :disabled="busy"
+                @click="apply({ source: 'pmvstash' }, $t('The PMVStash cover is the thumbnail now'))">{{ $t("Use the PMVStash cover") }}</button>
       </figure>
       <figure v-if="staged">
         <figcaption>{{ staged.kind === "frame" ? $t("Selected: video frame at {time}", { time: fmtPrecise(staged.seconds) }) : $t("Selected: timeline frame ({time})", { time: fmt(staged.seconds) }) }}</figcaption>

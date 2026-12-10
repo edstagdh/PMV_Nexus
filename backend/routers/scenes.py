@@ -76,8 +76,8 @@ async def unlink_video_scene(video_id: str, user: AuthContext = Depends(_editor)
 
 
 @router.post("/api/library/{video_id}/scene/confirm")
-def confirm_video_scene(video_id: str, user: AuthContext = Depends(_editor)):
-    return _call(library_manager.scene_confirm, video_id, user.username)
+async def confirm_video_scene(video_id: str, user: AuthContext = Depends(_editor)):
+    return await _run(library_manager.scene_confirm(video_id, user.username))
 
 
 @router.post("/api/library/{video_id}/scene/match")

@@ -124,6 +124,7 @@ def get_library(
         max_duration: Optional[int] = None,
         min_rating: Optional[float] = None,
         gone: Optional[bool] = None,
+        stash: Optional[bool] = None,   # 3.17.10: matched with PMVStash / not
         qualities: list[str] = Query(default=[]),
         min_quality: Optional[str] = None,
         orientation: Optional[str] = Query(default=None, pattern="^(landscape|portrait|square)$"),
@@ -146,6 +147,7 @@ def get_library(
         max_duration=max_duration,
         min_rating=min_rating,
         gone=gone,
+        stash=stash,
         page=page,
         page_size=page_size,
         search=search,
@@ -859,6 +861,7 @@ class LocalUploadStart(BaseModel):
     mode: str = Field("manual", pattern="^(manual|link|link_details)$")
     link: str = Field("", max_length=500)
     stash_link: str = Field("", max_length=500)   # 3.17.9: a PMVStash scene, instead of the link or with it
+    stash_prefer: Optional[list[str]] = None      # 3.17.10: fields PMVStash's are used for (None: the setting)
     resolutions: dict[str, Literal["mine", "site"]] = {}
     modified: Optional[float] = None        # the file's date (ms), from the browser
 
@@ -866,6 +869,7 @@ class LocalUploadStart(BaseModel):
 class UploadLinkLookup(BaseModel):
     link: str = Field("", max_length=500)
     stash_link: str = Field("", max_length=500)   # 3.17.9
+    stash_prefer: Optional[list[str]] = None
     # the details typed so far (mode "link_details"): the answer lists the conflicts
     title: str = ""
     creator: str = ""
@@ -883,7 +887,7 @@ async def look_up_upload_link(body: UploadLinkLookup, user: AuthContext = Depend
         mine = clean_mine(body.model_dump())
     except LinkError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
-    out = library_manager.public_lookups(found)
+    out = library_manager.public_lookups(found, body.stash_prefer)
     return {**out, "conflicts": find_conflicts(mine, out["details"])}
 
 

@@ -8,7 +8,9 @@ import { session } from "../stores/session.js";
 import { watchedShare } from "../stores/watchProgress.js";
 import { isFavorite } from "../stores/favorites.js";
 
-const props = defineProps({ item: Object, compact: Boolean, playing: Boolean });
+// 3.17.10: bare -- no badges (the library table shows the same in its columns); still -- no
+// preview on hover (the table plays it in its pop-up instead)
+const props = defineProps({ item: Object, compact: Boolean, playing: Boolean, bare: Boolean, still: Boolean });
 const hovering = ref(false);
 let timer = null;
 const thumb = computed(() => thumbUrl(props.item));
@@ -29,7 +31,7 @@ const narrowImage = ref(false);
 const contain = computed(() => narrowImage.value || quality.value?.orientation === "portrait");
 function onThumbLoad(e) { narrowImage.value = e.target.naturalWidth / e.target.naturalHeight < 1.3; }
 
-function enter() { clearTimeout(timer); if (preview.value && !previewFailed.value) timer = setTimeout(() => (hovering.value = true), 250); }
+function enter() { clearTimeout(timer); if (!props.still && preview.value && !previewFailed.value) timer = setTimeout(() => (hovering.value = true), 250); }
 function leave() { clearTimeout(timer); hovering.value = false; }
 onBeforeUnmount(() => clearTimeout(timer));
 </script>
@@ -44,7 +46,8 @@ onBeforeUnmount(() => clearTimeout(timer));
     <div v-if="watched" class="watched" :title="watched >= 0.95 ? $t('Watched') : $t('Watched {n}%', { n: Math.round(watched * 100) })">
       <i :style="{ width: `${Math.max(2, watched * 100)}%` }" />
     </div>
-    <template v-if="!compact">
+    <template v-if="bare" />
+    <template v-else-if="!compact">
       <div class="tl">
         <span v-if="show.gone && item.site_status === 'removed'" class="badge badge-gone" :title="$t('Gone from the site (not found during the last sync)')">💀</span>
         <span v-if="show.favorite !== false && isFavorite(item.id)" class="badge badge-fav" :title="$t('In your Favorites')">♥</span>

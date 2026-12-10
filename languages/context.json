@@ -32,6 +32,9 @@
  "(sharp faces: about 150 and up; blurred: under 50)": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "(the default: Server Settings → Performers → PMVStash’s details)": [
+  "ui/src/views/UploadView.vue"
+ ],
  "(waiting ones below are removed)": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -803,6 +806,9 @@
  ],
  "Apply to {n}": [
   "ui/src/components/dialogs/BulkEditDialog.vue"
+ ],
+ "Applying PMVStash's details": [
+  "backend/library_mixins/scene_matching.py"
  ],
  "Applying the changes…": [
   "ui/src/components/admin/SiteSyncPanel.vue"
@@ -2247,7 +2253,8 @@
   "ui/src/components/upload/ConflictReview.vue",
   "ui/src/views/LibraryView.vue",
   "ui/src/views/SettingsView.vue",
-  "ui/src/views/UploadView.vue"
+  "ui/src/views/UploadView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "creator": [
   "ui/src/lib/libraryQuery.js"
@@ -2299,6 +2306,10 @@
  ],
  "Current (custom)": [
   "ui/src/components/dialogs/ThumbnailDialog.vue"
+ ],
+ "Current (PMVStash cover)": [
+  "ui/src/components/dialogs/ThumbnailDialog.vue",
+  "ui/src/components/upload/ThumbnailStep.vue"
  ],
  "Current password": [
   "ui/src/views/SettingsView.vue"
@@ -2495,7 +2506,8 @@
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
   "ui/src/views/VideoView.vue",
-  "ui/src/views/WallView.vue"
+  "ui/src/views/WallView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "description": [
   "ui/src/components/admin/SiteSyncPanel.vue"
@@ -3503,6 +3515,9 @@
  ],
  "For the sign-in page and for accounts that keep “The server's default”.": [
   "ui/src/components/LanguageSettings.vue"
+ ],
+ "For videos matched with a PMVStash scene (picked by you, exact, or marked “Looks right”): use the scene's instead of PMVHaven's. Your own edits still win; an upload can choose otherwise. Videos not from PMVHaven also get the scene's cover as thumbnail, unless you picked one.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "For videos without well-known songs. Uses only Gemini's daily free quota.": [
   "ui/src/components/songs/SongMethodPicker.vue"
@@ -4801,6 +4816,7 @@
   "backend/library_mixins/system_worker.py"
  ],
  "Matched": [
+  "ui/src/components/FilterPanel.vue",
   "ui/src/views/PerformersView.vue"
  ],
  "matched": [
@@ -4812,6 +4828,12 @@
  ],
  "Matched by {how}": [
   "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "Matched on PMVStash": [
+  "ui/src/views/LibraryView.vue"
+ ],
+ "matched on PMVStash": [
+  "ui/src/lib/libraryQuery.js"
  ],
  "Matched with the PMVStash scene “{title}” too: its tags and performers are added.": [
   "ui/src/views/UploadView.vue"
@@ -5716,7 +5738,14 @@
   "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Not matched": [
+  "ui/src/components/FilterPanel.vue",
   "ui/src/views/PerformersView.vue"
+ ],
+ "Not matched on PMVStash": [
+  "ui/src/views/LibraryView.vue"
+ ],
+ "not matched on PMVStash": [
+  "ui/src/lib/libraryQuery.js"
  ],
  "Not matched to a profile yet (ThePornDB, StashDB, FansDB or PMVStash).": [
   "ui/src/views/PerformerView.vue"
@@ -5923,6 +5952,9 @@
   "ui/src/views/WallView.vue"
  ],
  "On PMVHaven": [
+  "ui/src/components/FilterPanel.vue"
+ ],
+ "On PMVStash": [
   "ui/src/components/FilterPanel.vue"
  ],
  "On the site": [
@@ -6716,6 +6748,9 @@
  ],
  "PMVStash scene": [
   "ui/src/views/UploadView.vue"
+ ],
+ "PMVStash's details": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Pointing at a video with the mouse plays its preview, muted like in the library.": [
   "ui/src/views/SettingsView.vue"
@@ -9204,6 +9239,12 @@
  "The playlist has no videos yet.": [
   "ui/src/components/playlists/CoverDialog.vue"
  ],
+ "The PMVStash cover couldn't be fetched: {why}": [
+  "backend/library_mixins/item_extras.py"
+ ],
+ "The PMVStash cover is the thumbnail now": [
+  "ui/src/components/dialogs/ThumbnailDialog.vue"
+ ],
  "The preview that plays when you hover a video is made of {n} clips of {seconds} seconds. Move them to the best moments, play them to check, then make the preview.": [
   "ui/src/components/upload/PreviewStep.vue"
  ],
@@ -9608,6 +9649,9 @@
  "This video is not in the library.": [
   "ui/src/views/VideoView.vue"
  ],
+ "This video isn't matched with a PMVStash scene that has a cover": [
+  "backend/library_mixins/item_extras.py"
+ ],
  "This video isn't waiting in the download queue": [
   "backend/library_mixins/core.py"
  ],
@@ -9701,7 +9745,8 @@
   "ui/src/views/LibraryView.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
-  "ui/src/views/VideoView.vue"
+  "ui/src/views/VideoView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "title": [
   "ui/src/components/admin/SiteSyncPanel.vue",
@@ -10024,7 +10069,8 @@
   "ui/src/components/dialogs/EditDetailsDialog.vue",
   "ui/src/components/upload/ConflictReview.vue",
   "ui/src/views/UploadView.vue",
-  "ui/src/views/VideoView.vue"
+  "ui/src/views/VideoView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "upload date": [
   "ui/src/components/admin/SiteSyncPanel.vue",
@@ -10152,6 +10198,9 @@
  "Use letters, numbers, spaces, - _ . (up to 40)": [
   "backend/routers/users.py"
  ],
+ "Use PMVStash’s:": [
+  "ui/src/views/UploadView.vue"
+ ],
  "Use search and filters": [
   "backend/permissions.py"
  ],
@@ -10160,6 +10209,10 @@
  ],
  "Use the mini-player": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Use the PMVStash cover": [
+  "ui/src/components/dialogs/ThumbnailDialog.vue",
+  "ui/src/components/upload/ThumbnailStep.vue"
  ],
  "Use the site's": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"

@@ -10,7 +10,7 @@ import { api } from "../../lib/api.js";
 import { thumbUrl } from "../../lib/format.js";
 import { toast } from "../../stores/toast.js";
 
-const props = defineProps({ item: Object, duration: Number });
+const props = defineProps({ item: Object, duration: Number, stashCover: { type: String, default: null } });
 const emit = defineEmits(["update", "next"]);
 const id = computed(() => encodeURIComponent(props.item.id));
 const frameUrl = (sec, w = 480) => `/api/library/${id.value}/frame?t=${sec.toFixed(2)}&w=${w}`;
@@ -44,6 +44,17 @@ async function useFrame(t) {
   } catch (err) { toast(err.message || t("Could not set the thumbnail"), { type: "error" }); }
   finally { busy.value = false; }
 }
+// 3.17.10: an upload matched with a PMVStash scene starts with the scene's cover
+async function useCover() {
+  busy.value = true;
+  try {
+    const it = await api(`/api/library/${id.value}/thumbnail`, { method: "POST", body: { source: "pmvstash" } });
+    chosen.value = "cover";
+    emit("update", it);
+    toast(t("Thumbnail set"), { type: "success" });
+  } catch (err) { toast(err.message || t("Could not set the thumbnail"), { type: "error" }); }
+  finally { busy.value = false; }
+}
 async function useImage(file) {
   if (!file) return;
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast(t("Pick a JPEG, PNG or WebP image"), { type: "error" }); return; }
@@ -70,7 +81,7 @@ async function useImage(file) {
     </div>
     <div class="current">
       <figure>
-        <figcaption class="muted small">{{ $t("Current") }}</figcaption>
+        <figcaption class="muted small">{{ item.thumbnail_source === "pmvstash" ? $t("Current (PMVStash cover)") : $t("Current") }}</figcaption>
         <img v-if="thumbUrl(item)" :src="thumbUrl(item)" :alt="$t('Current thumbnail')">
         <div v-else class="empty-thumb muted small">{{ $t("Being made…") }}</div>
       </figure>
@@ -80,6 +91,8 @@ async function useImage(file) {
           <Icon name="image" :size="15" />{{ $t("Upload an image…") }}
           <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="useImage($event.target.files[0]); $event.target.value = ''">
         </label>
+        <button v-if="stashCover && item.thumbnail_source !== 'pmvstash'" class="btn btn-sm" :disabled="busy" @click="useCover">
+          <Icon name="image" :size="15" />{{ $t("Use the PMVStash cover") }}</button>
       </div>
     </div>
 

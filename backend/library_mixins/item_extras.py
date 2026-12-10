@@ -316,10 +316,12 @@ class ItemExtrasMixin:
             current_path = item.thumbnail_path if item else None
             current_source = item.thumbnail_source if item else "original"
 
+        row = self._scene_rows().get(video_id) or {}   # 3.17.10: the matched PMVStash scene's cover
         return {
             "current_thumbnail_path": current_path,
             "thumbnail_source": current_source,
             "timeline_thumbnails": timeline,
+            "stash_cover": (row.get("data") or {}).get("image") if row.get("status") == "linked" else None,
         }
 
     async def set_thumbnail(self, video_id: str, source: str, url: Optional[str] = None,
@@ -343,8 +345,20 @@ class ItemExtrasMixin:
         # "frame" grabs the picture at `seconds` from the downloaded video itself
         # -- for when the site's own images are broken or all black.
         # "upload" stores an image file sent by the user (`image`, `image_ext`).
-        if source not in ("original", "timeline", "frame", "upload"):
-            raise ValueError("source must be 'original', 'timeline', 'frame' or 'upload'")
+        # 3.17.10: "pmvstash" -- the cover of the PMVStash scene the video is matched with
+        if source not in ("original", "timeline", "frame", "upload", "pmvstash"):
+            raise ValueError("source must be 'original', 'timeline', 'frame', 'upload' or 'pmvstash'")
+        if source == "pmvstash":
+            row = self._scene_rows().get(video_id) or {}
+            cover = (row.get("data") or {}).get("image") if row.get("status") == "linked" else None
+            if not cover:
+                raise ValueError(L("This video isn't matched with a PMVStash scene that has a cover"))
+            from ..safe_fetch import FetchRefused, fetch_image
+            try:
+                image = await fetch_image(cover)
+            except FetchRefused as exc:
+                raise ValueError(L("The PMVStash cover couldn't be fetched: {why}", why=str(exc))) from None
+            image_ext = "png" if image[:8] == b"\x89PNG\r\n\x1a\n" else "webp" if image[8:12] == b"WEBP" else "jpg"
         if source == "upload" and (not image or image_ext not in ("jpg", "png", "webp")):
             raise ValueError(L('Send a JPEG, PNG or WebP image'))
         if source == "timeline" and not url:
@@ -423,7 +437,7 @@ class ItemExtrasMixin:
             return self.get_item_dict(video_id)
 
         # ---- pick a timeline frame / grab a frame from the video ----
-        if source == "upload":
+        if source in ("upload", "pmvstash"):
             ext = image_ext
         else:
             ext = "jpg" if source == "frame" else url.rsplit(".", 1)[-1].split("?")[0].lower()
@@ -454,7 +468,7 @@ class ItemExtrasMixin:
                     raise ValueError(L('The video file is missing on disk'))
                 if not await asyncio.to_thread(generate_thumbnail, video_path_str, str(new_thumb_path), seconds):
                     raise ValueError(L('Could not grab a frame at that position'))
-            elif source == "upload":
+            elif source in ("upload", "pmvstash"):
                 tmp = new_thumb_path.with_name(new_thumb_path.name + ".part")
                 await asyncio.to_thread(tmp.write_bytes, image)
                 tmp.replace(new_thumb_path)
@@ -479,13 +493,14 @@ class ItemExtrasMixin:
                 except OSError:
                     pass
             item.thumbnail_path = str(new_thumb_path)
-            item.thumbnail_source = "custom"
+            item.thumbnail_source = "pmvstash" if source == "pmvstash" else "custom"   # 3.17.10: told apart
             item.thumbnail_updated_at = time.time()
             item.touch()
             self.db.save_item(item)
 
         logger.info("Changed thumbnail for '{}' [{}] -> custom ({})", item.title, video_id,
-                    f"video frame at {seconds:.2f}s" if source == "frame" else "uploaded image" if source == "upload" else "timeline frame")
+                    f"video frame at {seconds:.2f}s" if source == "frame" else "uploaded image" if source == "upload"
+                    else "PMVStash cover" if source == "pmvstash" else "timeline frame")
         return self.get_item_dict(video_id)
 
     def _video_file(self, video_id: str) -> str:

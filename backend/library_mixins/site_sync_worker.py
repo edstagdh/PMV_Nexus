@@ -79,12 +79,13 @@ def compute_changes(item, video: dict) -> tuple[dict, dict]:
         report["ratings"] = {"old": item.ratings, "new": rating}
     desc = (video.get("description") or "").strip()
     # 3.17.0: a description kept from an upload is compared with the site's own last one
-    known = (item.site_values.get("description") or [""])[0] if "description" in item.user_edits else item.description
+    # 3.17.10: and with PMVHaven's own one while PMVStash's is preferred
+    known = (item.site_values.get("description") or [""])[0] if "description" in item.user_edits else (item.site_scalar("description") or "")
     if desc and _norm_text(desc) != _norm_text(known):
         apply["description"] = desc
         report["description"] = {"changed": True}
     title = (video.get("title") or "").strip()
-    if title and title != (item.title or "").strip():
+    if title and title != (item.site_scalar("title") or "").strip():
         report["title"] = {"old": item.title, "new": title, "applied": False}
     return apply, report
 

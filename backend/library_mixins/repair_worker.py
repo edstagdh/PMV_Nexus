@@ -687,7 +687,7 @@ class RepairWorkerMixin:
             new_tags, new_performers, new_music = extract_tags_performers_music_from_meta_dict(meta_dict)
             new_performers = spellings.without_dropped("performers", new_performers)   # 3.17.8: "not a performer"
             new_tags = spellings.without_dropped("tags", new_tags)
-            new_description = meta_dict.get("description") or item.description
+            new_description = meta_dict.get("description") or item.site_scalar("description")   # 3.17.10: PMVHaven's own
             new_ratings = meta.rating_percent or item.ratings
             # Compare against what was already on the item before this run
             # -- this is what decides whether to report "metadata" as
@@ -698,7 +698,7 @@ class RepairWorkerMixin:
                     or new_tags != item.site_value("tags")   # 3.17.7: PMVStash's added values aren't a change
                     or new_performers != item.site_value("performers")
                     or new_music != item.music
-                    or new_description != item.description
+                    or new_description != item.site_scalar("description")
                     or new_ratings != item.ratings
             )
             async with self._lock:

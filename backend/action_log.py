@@ -128,6 +128,7 @@ _LABELS = {
     "find_shared_scenes": "Find shared scenes",
     "add_untracked_files": "Add untracked videos to the library",
     "set_tasks_settings": "Change the background work settings",
+    "set_pmvstash_settings": "Change which details PMVStash's are preferred for",   # 3.17.10
     "set_app_folder": "Change a folder (performer photos / generated files)",
     "bring_back_merged": "Bring back a merged duplicate",
     "show_duplicates_again": "Show videos marked not duplicates again",

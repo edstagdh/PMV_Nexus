@@ -25,6 +25,9 @@ SCALAR_EDIT_FIELDS = ("description", "upload_date")
 # 3.17.7: lists a metadata site (PMVStash, library_mixins/scene_matching.py) adds to, on top of the
 # site's / your own values (LibraryItem.meta_values)
 META_FIELDS = ("tags", "performers")
+# 3.17.10: single values a metadata site's may be preferred for (Server Settings -> PMVStash ->
+# "Prefer PMVStash's", or the upload's own choice): LibraryItem.meta_prefer
+PREFER_FIELDS = ("title", "description", "upload_date", "creator")
 
 
 def _meta_key(field: str, value: str) -> str:
@@ -254,6 +257,12 @@ class LibraryItem(BaseModel):
     meta_values: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
     meta_added: dict[str, list[str]] = Field(default_factory=dict)
     meta_removed: dict[str, list[str]] = Field(default_factory=dict)
+    # 3.17.10: PREFER_FIELDS values used instead of the site's (a matched PMVStash scene's, when
+    # preferred); meta_prefer_site keeps what they replaced (put back when no longer preferred);
+    # stash_prefer: this video's own choice of fields (an upload's switch) -- None = the setting
+    meta_prefer: dict[str, str] = Field(default_factory=dict)
+    meta_prefer_site: dict[str, Optional[str]] = Field(default_factory=dict)
+    stash_prefer: Optional[list[str]] = None
 
     @field_serializer("tags", "performers", "music")
     def _shown_spelling(self, values: list[str], info):
@@ -286,7 +295,30 @@ class LibraryItem(BaseModel):
                 self.site_values[field] = [current] if current else []
                 setattr(self, field, kept)
         self._apply_meta_values()
+        self._apply_meta_prefer()
         self._drop_not_names()
+
+    def _apply_meta_prefer(self) -> None:
+        """3.17.10: a preferred value replaces the site's (remembered in meta_prefer_site) -- unless
+        it's your own edit (user_edits: description / upload date kept from an upload or Edit
+        details), which wins. One no longer preferred goes back to the remembered value."""
+        for field in PREFER_FIELDS:
+            value = self.meta_prefer.get(field)
+            current = getattr(self, field)
+            if value is not None and field not in self.user_edits:
+                if (current or "") != value:
+                    self.meta_prefer_site[field] = current
+                    setattr(self, field, value)
+            elif field in self.meta_prefer_site:
+                site = self.meta_prefer_site.pop(field)
+                if field not in self.user_edits:
+                    setattr(self, field, site if site is not None or field == "upload_date" else "")
+
+    def site_scalar(self, field: str):
+        """3.17.10: the site's own title / description / date / creator, even while PMVStash's is shown."""
+        if field in self.meta_prefer and field in self.meta_prefer_site:
+            return self.meta_prefer_site[field]
+        return getattr(self, field)
 
     def _drop_not_names(self) -> None:
         """3.17.8: names marked as not being one (Performers page -> "Not a performer") never stay

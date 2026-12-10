@@ -23,7 +23,8 @@ from loguru import logger
 from ..i18n import L
 from .. import upload_safety
 from .. import ip_privacy, proxy
-from ..config import TasksConfig, get_settings, save_overrides
+from ..config import PmvStashConfig, TasksConfig, get_settings, save_overrides
+from .. import activity
 from ..logging_setup import apply_logging
 from ..library_manager import library_manager
 from ..media_tools import UPLOAD_ENCODERS, available_encoders
@@ -67,6 +68,7 @@ def get_app_settings(request: Request, user: AuthContext = Depends(require_permi
                   "password_set": bool(settings.proxy.password)},
         "duplicate_scan": settings.duplicate_scan.model_dump(),
         "tasks": settings.tasks.model_dump(),   # 3.12.0: Background work
+        "pmvstash": settings.pmvstash.model_dump(),   # 3.17.10
         "system": {
             "cpu_count": os.cpu_count() or 1,
             # Which re-encode codecs the installed ffmpeg can produce.
@@ -195,6 +197,19 @@ def set_tasks_settings(payload: TasksConfig, user: AuthContext = Depends(require
     with resources._mutex:   # more slots: let waiting steps go now
         resources._grant_waiting()
     return {"ok": True, "tasks": get_settings().tasks.model_dump()}
+
+
+@router.post("/api/settings/pmvstash")
+async def set_pmvstash_settings(payload: PmvStashConfig, user: AuthContext = Depends(require_permission("settings.manage"))):
+    """3.17.10: which details a matched PMVStash scene's are preferred for; matched videos follow
+    in the background (Tasks: "Applying PMVStash's details")."""
+    before = get_settings().pmvstash.prefer
+    save_overrides(pmvstash=payload.model_dump())
+    after = get_settings().pmvstash.prefer
+    if after != before:
+        logger.info("PMVStash preferred for {} by {} (was {})", ", ".join(after) or "nothing", user.username, ", ".join(before) or "nothing")
+        activity.spawn(library_manager.reapply_scene_preferences(), name="scene_prefer")
+    return {"ok": True, "pmvstash": get_settings().pmvstash.model_dump()}
 
 
 @router.post("/api/settings/reencode")

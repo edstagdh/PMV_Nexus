@@ -64,6 +64,7 @@ const state = computed(() => {
     tags: arr(q.tag), performers: arr(q.performer), creators: arr(q.creator), codecs: arr(q.codec),
     // gone: "1" only videos removed from PMVHaven 💀, "0" only ones still there.
     all: q.match === "all", gone: q.gone === "1" ? true : q.gone === "0" ? false : null,
+    stash: q.stash === "1" ? true : q.stash === "0" ? false : null,   // 3.17.10: matched with PMVStash
     // Duration in seconds (3.5.0: ?dsmin / ?dsmax); older links' ?dmin / ?dmax are minutes.
     dsmin: num(q.dsmin) ?? (num(q.dmin) != null ? num(q.dmin) * 60 : null),
     dsmax: num(q.dsmax) ?? (num(q.dmax) != null ? num(q.dmax) * 60 : null),
@@ -87,7 +88,7 @@ const state = computed(() => {
 const activeFilterCount = computed(() => {
   const s = state.value;
   return s.tags.length + s.performers.length + s.creators.length + s.codecs.length
-    + (s.dsmin != null || s.dsmax != null) + (s.rating != null) + (s.gone !== null) + !!s.x.trim() + s.nomusic + s.noperf
+    + (s.dsmin != null || s.dsmax != null) + (s.rating != null) + (s.gone !== null) + (s.stash !== null) + !!s.x.trim() + s.nomusic + s.noperf
     + s.quality.length + (s.qmin !== null) + (s.orient !== null)
     + s.pcup.length + s.phair.length + s.peyes.length + (s.pamin != null || s.pamax != null) + (s.penh !== null);
 });
@@ -230,6 +231,7 @@ const chips = computed(() => {
   if (s.qmin) out.push({ label: t("{quality} or better", { quality: qualityLabel(s.qmin) }), key: "qmin" });
   if (s.orient) out.push({ label: ORIENTATIONS.find((o) => o.key === s.orient)?.label || s.orient, key: "orient" });
   if (s.gone !== null) out.push({ label: s.gone ? t("💀 gone from PMVHaven") : t("Still on PMVHaven"), key: "gone" });
+  if (s.stash !== null) out.push({ label: s.stash ? t("Matched on PMVStash") : t("Not matched on PMVStash"), key: "stash" });
   s.pcup.forEach((v) => out.push({ label: t("Cup {cup}", { cup: v }), key: "pcup", value: v }));
   if (s.pamin != null || s.pamax != null) out.push({ label: t("Age {from}–{to}", { from: s.pamin ?? "…", to: s.pamax ?? "…" }), key: "page" });
   s.phair.forEach((v) => out.push({ label: t("{colours} hair", { colours: v }), key: "phair", value: v }));

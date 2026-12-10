@@ -118,6 +118,15 @@ onMounted(async () => { try { pf.value = await api("/api/library/performer-filte
           <option value="1">💀 {{ $t("Gone from PMVHaven") }}{{ goneCount ? ` (${goneCount})` : "" }}</option>
         </select>
       </label>
+      <label class="site-status">   <!-- 3.17.10 -->
+        <span>{{ $t("On PMVStash") }}</span>
+        <select class="select select-sm" :value="state.stash === true ? '1' : state.stash === false ? '0' : ''"
+                @change="emit('set', { stash: $event.target.value })">
+          <option value="">{{ $t("Any") }}</option>
+          <option value="1">{{ $t("Matched") }}</option>
+          <option value="0">{{ $t("Not matched") }}</option>
+        </select>
+      </label>
     </div>
     <div class="field pdetails">
       <span class="field-title" :title="$t('A video matches when one of its performers has all of these (matched to ThePornDB)')">{{ $t("Performer details") }}</span>

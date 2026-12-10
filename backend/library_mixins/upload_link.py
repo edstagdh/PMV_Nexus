@@ -117,6 +117,17 @@ def stash_details(slim: dict) -> dict:
             "music": [], "flags": [], "creators": [], "rating": None}
 
 
+def with_preferred(site: dict, scene: dict, prefer: list[str]) -> dict:
+    """3.17.10: PMVHaven's details with PMVStash's used for the preferred fields (where it has one)."""
+    return {**site, **{f: scene[f] for f in prefer if f in SCALARS and _norm(scene.get(f))}}
+
+
+def mine_used(mine: dict, site: dict, fields: dict) -> set:
+    """3.17.10: the single values where the typed one was used over a different site's."""
+    return {f for f in SCALARS if _norm(mine.get(f)) and _norm(fields.get(f)) == _norm(mine.get(f))
+            and _norm(site.get(f)) != _norm(mine.get(f))}
+
+
 def merge_details(mode: str, mine: dict, site: dict, resolutions: Optional[dict], label: str = "PMVHaven") -> dict:
     """The video's details from the site's and the typed ones (see the module doc):
     {"fields": {...}, "edits": user_edits, "site_values": the site's values of those}.
@@ -295,9 +306,13 @@ class UploadLinkMixin:
                 logger.info("Upload with a PMVStash scene: its PMVHaven video [{}] couldn't be read: {}", scene_pmv[0], exc)
         return {"base": "pmvhaven" if linked else "pmvstash", "linked": linked, "stash": stash}
 
-    @staticmethod
-    def public_lookups(found: dict) -> dict:
-        """The page's answer: the PMVHaven video's fields at the top (as before), and "stash"."""
+    def upload_prefer(self, prefer: Optional[list]) -> list[str]:
+        """3.17.10: the upload's own choice of PMVStash-preferred fields, or the setting's."""
+        return [f for f in SCALARS if f in set(prefer)] if prefer is not None else list(self.settings.pmvstash.prefer)
+
+    def public_lookups(self, found: dict, prefer: Optional[list] = None) -> dict:
+        """The page's answer: the PMVHaven video's fields at the top (as before), and "stash".
+        3.17.10: with both, "details" already has PMVStash's for the preferred fields ("prefer")."""
         out = UploadLinkMixin.public_lookup(found["linked"]) if found["linked"] else {
             "video_id": None, "url": found["stash"]["scene"]["url"], "site": "pmvstash", "site_label": "PMVStash",
             "details": found["stash"]["details"]}
@@ -306,4 +321,10 @@ class UploadLinkMixin:
         out["stash"] = {"scene_id": stash["scene"]["id"], "url": stash["scene"]["url"], "title": stash["scene"]["title"],
                         "details": stash["details"], "note": stash["note"], "image": stash["scene"].get("image"),
                         "duration": stash["scene"].get("duration")} if stash else None
+        out["prefer_default"] = list(self.settings.pmvstash.prefer)
+        out["prefer"] = self.upload_prefer(prefer)
+        if found["linked"] and stash:
+            out["details"] = with_preferred(out["details"], stash["details"], out["prefer"])
+            out["from_stash"] = [f for f in out["prefer"] if _norm(stash["details"].get(f))
+                                 and _norm(stash["details"].get(f)) != _norm(found["linked"]["details"].get(f))]
         return out

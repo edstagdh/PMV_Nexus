@@ -8,7 +8,7 @@ import { t, N_ } from "./i18n.js";
 export function toApiParams(s) {
   const out = {
     search: s.q, tags: s.tags, performers: s.performers, creators: s.creators, codecs: s.codecs,
-    match_all: s.all || undefined, gone: s.gone ?? undefined,
+    match_all: s.all || undefined, gone: s.gone ?? undefined, stash: s.stash ?? undefined,   // stash: 3.17.10
     min_duration: s.dsmin ?? undefined, max_duration: s.dsmax ?? undefined,
     exclude: s.x?.trim() || undefined, no_music: s.nomusic || undefined, no_performers: s.noperf || undefined,  // 3.5.0
     min_rating: s.rating ?? undefined, qualities: s.quality, min_quality: s.qmin ?? undefined, orientation: s.orient ?? undefined,
@@ -35,6 +35,8 @@ export function toLibraryQuery(p = {}) {
   if (p.match_all) q.match = "all";
   if (p.gone === true) q.gone = "1";
   if (p.gone === false) q.gone = "0";
+  if (p.stash === true) q.stash = "1";
+  if (p.stash === false) q.stash = "0";
   if (p.min_duration != null) q.dsmin = String(Math.round(p.min_duration));
   if (p.max_duration != null) q.dsmax = String(Math.round(p.max_duration));
   if (p.exclude) q.x = p.exclude;
@@ -96,6 +98,8 @@ export function describeQuery(p = {}) {
   if (who.length) parts.push(t("a performer with {details}", { details: who.join(", ") }));
   if (p.gone === true) parts.push(t("💀 gone from the site"));
   if (p.gone === false) parts.push(t("still on the site"));
+  if (p.stash === true) parts.push(t("matched on PMVStash"));
+  if (p.stash === false) parts.push(t("not matched on PMVStash"));
   if (p.sort_key) {
     const by = t(SORT_LABELS[p.sort_key] || p.sort_key);
     parts.push(p.sort_dir === "asc" ? t("sorted by {field} (ascending)", { field: by }) : t("sorted by {field}", { field: by }));

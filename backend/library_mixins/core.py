@@ -402,6 +402,7 @@ class CoreMixin:
             max_duration: Optional[int] = None,
             min_rating: Optional[float] = None,
             gone: Optional[bool] = None,
+            stash: Optional[bool] = None,   # 3.17.10: matched with a PMVStash scene (True) / not (False)
             qualities: Optional[list[str]] = None,
             min_quality: Optional[str] = None,
             orientation: Optional[str] = None,
@@ -491,6 +492,7 @@ class CoreMixin:
                 return False
             return p_enhanced is None or f.get("enhanced") is p_enhanced
 
+        stash_ids = self.db.video_scene_linked_ids("pmvstash") if stash is not None else set()   # 3.17.10
 
         def matches(item: LibraryItem) -> bool:
             if statuses_set and item.status not in statuses_set:
@@ -507,6 +509,8 @@ class CoreMixin:
             if creators_set and not any(c.lower() in creators_set for c in item.made_or_uploaded_by()):
                 return False
             if gone is not None and (item.site_status == "removed") != gone:
+                return False
+            if stash is not None and (item.id in stash_ids) != stash:
                 return False
             if min_duration is not None or max_duration is not None:
                 secs = parse_duration_seconds(item.tech_duration)

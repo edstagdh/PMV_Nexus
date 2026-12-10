@@ -56,13 +56,27 @@ const conflicts = ref(null);         // shown in ConflictReview
 const resolutions = ref({});
 const linked = computed(() => mode.value !== "manual");
 const hasLink = computed(() => !!(link.value.trim() || stashLink.value.trim()));
-const links = () => ({ link: link.value.trim(), stash_link: stashLink.value.trim() });
+// 3.17.10: which details PMVStash's are used for, for this upload (starts as Server Settings → PMVStash)
+const stashPrefer = ref(null);
+const PREFER = [["title", t("Title")], ["description", t("Description")], ["upload_date", t("Upload date")], ["creator", t("Creator")]];
+const links = () => ({ link: link.value.trim(), stash_link: stashLink.value.trim(), stash_prefer: stashPrefer.value });
+async function togglePrefer(field, on) {
+  const now = new Set(stashPrefer.value || found.value?.prefer || []);
+  if (on) now.add(field); else now.delete(field);
+  stashPrefer.value = PREFER.map(([f]) => f).filter((f) => now.has(f));
+  resolutions.value = {};
+  await lookUp(true);
+}
 const SITE_LABEL = { pmvstash: "PMVStash", pmvhaven: "PMVHaven" };   // i18n-ignore: site names
 const baseLabel = computed(() => SITE_LABEL[found.value?.base] || "PMVHaven");
-async function lookUp() {
+async function lookUp(keep = false) {
   if (!hasLink.value) return;
-  looking.value = true; linkError.value = ""; found.value = null; resolutions.value = {};
-  try { found.value = await api("/api/library/local/link", { method: "POST", body: links() }); }
+  looking.value = true; linkError.value = ""; resolutions.value = {};
+  if (keep !== true) { found.value = null; stashPrefer.value = null; }
+  try {
+    found.value = await api("/api/library/local/link", { method: "POST", body: links() });
+    stashPrefer.value = found.value.prefer || null;
+  }
   catch (err) { linkError.value = err.message || t("Couldn't look up that link"); }
   finally { looking.value = false; }
 }
@@ -130,7 +144,7 @@ async function upload() {
     ({ upload_id: uploadId } = await api("/api/library/local", {
       method: "POST",
       body: { ...form.value, upload_date: form.value.upload_date || null, filename: f.name, size: f.size,
-              mode: mode.value, link: linked.value ? link.value.trim() : "", stash_link: linked.value ? stashLink.value.trim() : "",
+              mode: mode.value, link: linked.value ? link.value.trim() : "", stash_link: linked.value ? stashLink.value.trim() : "", stash_prefer: stashPrefer.value,
               resolutions: mode.value === "link_details" ? resolutions.value : {},
               modified: f.lastModified || null },
     }));
@@ -214,7 +228,7 @@ function resolved(picks) { resolutions.value = picks; conflicts.value = null; up
 function another() {
   file.value = null; form.value = emptyForm(); state.value = "idle"; result.value = null; error.value = "";
   status.value = null; plan.value = null; uploadId = null;
-  link.value = ""; stashLink.value = ""; found.value = null; linkError.value = ""; resolutions.value = {};
+  link.value = ""; stashLink.value = ""; stashPrefer.value = null; found.value = null; linkError.value = ""; resolutions.value = {};
 }
 
 // Leaving the page mid-upload would cancel it: ask first.
@@ -247,7 +261,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 
     <ConvertStep v-else-if="state === 'convert'" :status="status" :busy="busy" @convert="convert" @cancel="cancelProcessing" />
 
-    <ThumbnailStep v-else-if="state === 'thumbnail' && result" :item="result" :duration="plan?.duration || 0"
+    <ThumbnailStep v-else-if="state === 'thumbnail' && result" :item="result" :duration="plan?.duration || 0" :stash-cover="found?.stash?.image || null"
                    @update="result = $event" @next="state = 'preview'" />
 
     <PreviewStep v-else-if="state === 'preview' && result" :item="result" :plan="plan"
@@ -302,6 +316,13 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
           <p v-else-if="found.stash" class="muted small">{{ $t("Matched with the PMVStash scene “{title}” too: its tags and performers are added.", { title: found.stash.title || found.stash.scene_id }) }}
             · <a :href="found.stash.url" target="_blank" rel="noopener noreferrer">PMVStash</a></p>  <!-- i18n-ignore: site name -->
           <p v-if="found.stash?.note" class="muted small">{{ found.stash.note }}</p>
+          <div v-if="found.stash && found.base === 'pmvhaven'" class="prefer">
+            <span class="muted small">{{ $t("Use PMVStash’s:") }}</span>
+            <label v-for="[f, name] in PREFER" :key="f" class="check small">
+              <input type="checkbox" :checked="(stashPrefer || []).includes(f)" :disabled="looking" @change="togglePrefer(f, $event.target.checked)">{{ name }}
+            </label>
+            <span class="muted small">{{ $t("(the default: Server Settings → Performers → PMVStash’s details)") }}</span>
+          </div>
           <p v-if="mode === 'link_details'" class="muted small">{{ $t("Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use {site}’s.", { site: baseLabel }) }}</p>
         </div>
       </template>
@@ -348,6 +369,8 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
 <style scoped>
 .seg { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 .link-row { display: flex; gap: 0.375rem; flex: 1; min-width: 0; }
+.prefer { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; margin-top: 0.25rem; }
+.prefer .check { display: inline-flex; gap: 0.3rem; align-items: center; }
 .link-row .input { flex: 1; min-width: 0; }
 .site-box { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.625rem 0.75rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .site-box p { margin: 0; }

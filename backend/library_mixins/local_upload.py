@@ -47,7 +47,7 @@ from .. import media_tools, stats_store, upload_safety
 from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
 from ._helpers import safe_name, video_base_name
-from .upload_link import MODES, LinkError, clean_mine, merge_details, stash_details
+from .upload_link import MODES, LinkError, clean_mine, merge_details, mine_used, stash_details, with_preferred
 from .. import atomic
 
 VIDEO_EXTENSIONS = set(upload_safety.VIDEO_EXTENSIONS)
@@ -173,14 +173,19 @@ class LocalUploadMixin:
             why = self.scene_taken(stash["scene"]["id"])
             if why:
                 raise UploadError(why, 409)
+        prefer = self.upload_prefer(details.get("stash_prefer")) if stash else []   # 3.17.10
         if linked:
             why = self.link_taken(linked["video_id"], user_id)
             if why:
                 raise UploadError(why, 409)
+            # 3.17.10: PMVStash's for the preferred fields (compared with yours like PMVHaven's)
+            site = with_preferred(linked["details"], stash_details(stash["scene"]), prefer) if stash else linked["details"]
             try:
-                merged = merge_details(mode, clean_mine(details), linked["details"], details.get("resolutions"))
+                merged = merge_details(mode, clean_mine(details), site, details.get("resolutions"))
             except LinkError as exc:
                 raise UploadError(str(exc), exc.status) from None
+            # what you chose yourself isn't replaced by PMVStash's later
+            prefer = [f for f in prefer if f not in mine_used(clean_mine(details), site, merged["fields"])]
             details = {**details, **{k: merged["fields"][k] for k in ("title", "creator", "upload_date", "description")}}
         elif stash:
             # 3.17.9: a video PMVHaven doesn't have: a local one with the scene's title, creator,
@@ -190,6 +195,7 @@ class LocalUploadMixin:
                 got = merge_details(mode, clean_mine(details), scene_site, details.get("resolutions"), "PMVStash")
             except LinkError as exc:
                 raise UploadError(str(exc), exc.status) from None
+            prefer = [f for f in prefer if f not in mine_used(clean_mine(details), scene_site, got["fields"])]
             details = {**details, **{k: got["fields"][k] for k in ("title", "creator", "upload_date", "description")},
                        **{k: got["fields"][k] for k in ("tags", "performers", "music", "flags")}}
         title = (details.get("title") or "").strip()[:300]
@@ -248,6 +254,9 @@ class LocalUploadMixin:
                         linked["site"], linked["video_id"], mode, ", ".join(sorted(merged["edits"])) or "nothing")
         if stash:
             self._uploads[upload_id]["stash_scene"] = stash["scene"]
+            self._uploads[upload_id]["stash_prefer"] = prefer          # 3.17.10: kept on the video
+            if linked:   # PMVHaven's own, put back if PMVStash's stops being preferred
+                self._uploads[upload_id]["link_site_scalars"] = {f: linked["details"].get(f) for f in prefer}
             logger.info("Upload of '{}' by {}: to be matched with PMVStash scene {}{}", title, username, stash["scene"]["id"],
                         "" if linked else " (not on PMVHaven: a local video with the scene's details)")
         return {"upload_id": upload_id}
@@ -678,6 +687,12 @@ class LocalUploadMixin:
                     logger.warning("Upload '{}': PMVStash scene {} was matched with another video meanwhile -- not matched", item.title, slim["id"])
                     return
                 judged = await asyncio.to_thread(self._scene_judge, item, slim)
+                async with self._lock:   # 3.17.10: the upload's choice, and PMVHaven's values it replaced
+                    item.stash_prefer = list(up.get("stash_prefer") or [])
+                    scene = stash_details(slim)
+                    for f, site_value in (up.get("link_site_scalars") or {}).items():
+                        if (getattr(item, f) or "") == (scene.get(f) or "") and (site_value or "") != (scene.get(f) or ""):
+                            item.meta_prefer_site[f] = site_value
                 await self._apply_scene(item, slim, matched_by="manual", judged=judged, user=up.get("user") or "upload",
                                         confirmed=True)
                 await self._link_scene_performers([slim])

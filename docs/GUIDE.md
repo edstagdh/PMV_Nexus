@@ -814,6 +814,16 @@ removed — and PMVStash is a performer site like the others (above).
 - **When**: the System job **Match videos with PMVStash** (Scheduler, daily at 05:37) looks up videos not matched yet,
   the ones not found again after 14 days, and reads matched scenes again after the performers' **Refresh after** days (a
   share of them each run). **Match now** / **Look again** (also the not found and to review ones) in Maintenance.
+- **Prefer PMVStash's details** (3.17.10, Server Settings → Performers → **PMVStash's details**): tick title,
+  description, upload date and/or creator to use the matched scene's instead of PMVHaven's on every matched video —
+  matches picked by you, exact ones, and ones you marked **Looks right** (a near match changes nothing until then).
+  Your own edits still win, a sync with PMVHaven doesn't undo it, and **Undo match** puts PMVHaven's back. Changing the
+  setting updates the matched videos in the background. The Upload page shows the same choice per upload (**Use
+  PMVStash's:**); a value you pick as yours there stays yours.
+- **Thumbnail**: a video downloaded from PMVHaven keeps PMVHaven's. One that isn't from PMVHaven (an upload) gets the
+  matched scene's cover, on the same terms, unless you picked or uploaded a thumbnail yourself; **Undo match** brings its
+  own back. **Change thumbnail → Use the PMVStash cover** (and the upload's thumbnail step) uses it by hand.
+- **Library filter**: Filters → **On PMVStash**: matched with a scene / not matched.
 - **Uploading with a PMVStash scene** (3.17.9): on the Upload page, **From a link** / **Link + my details** take a
   PMVStash scene address instead of the PMVHaven link, or as well. A scene that links a PMVHaven video still there brings
   that video's details too; a PMV that isn't on PMVHaven is added as your own video with the scene's title, studio

@@ -78,13 +78,20 @@ function moveSite(i, d) {
   [order[i], order[i + d]] = [order[i + d], order[i]];
   perf.value = { ...perf.value, site_order: order };
 }
+// 3.17.10: the details a matched PMVStash scene's are used for instead of PMVHaven's
+const stashPrefer = ref([]);
+const PREFER = [["title", t("Title")], ["description", t("Description")], ["upload_date", t("Upload date")], ["creator", t("Creator")]];
+function togglePrefer(f, on) { stashPrefer.value = PREFER.map(([k]) => k).filter((k) => (k === f ? on : stashPrefer.value.includes(k))); }
 function savePerformers() {
   const v = perf.value;
-  return run("performers", () => api("/api/settings/performers", {
-    method: "POST", body: { merge_aliases: !!v.merge_aliases, refresh_days: int(v.refresh_days, 7, 365),
-      tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5), site_order: v.site_order,
-      animated_tags: v.animated_tags || [] },
-  }));
+  return run("performers", async () => {
+    await api("/api/settings/pmvstash", { method: "POST", body: { prefer: stashPrefer.value } });
+    return api("/api/settings/performers", {
+      method: "POST", body: { merge_aliases: !!v.merge_aliases, refresh_days: int(v.refresh_days, 7, 365),
+        tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5), site_order: v.site_order,
+        animated_tags: v.animated_tags || [] },
+    });
+  });
 }
 const LOG_LEVELS = [
   { key: "DEBUG", label: t("Debug"), help: t("Everything, including routine details — for tracking down a problem.") },
@@ -121,6 +128,7 @@ async function load() {
     upl.value = { ...s.upload };
     lg.value = { ...s.logging };
     perf.value = { ...s.performers };
+    stashPrefer.value = [...(s.pmvstash?.prefer || [])];
     tray.value = { ...s.tray };
     work.value = { ...s.tasks };
     folders.value = { output: s.download.output_dir, outputMove: true, cache: s.download.cache_dir, cacheMove: true,
@@ -619,6 +627,12 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
         <label class="switch"><input v-model="perf.merge_aliases" type="checkbox">{{ $t("Show a performer's aliases as their main name everywhere (filters, chips, suggestions, related videos). A wrong merge can be split on the profile page.") }}</label>
       </div>
       <div class="form-row">
+        <span class="label">{{ $t("PMVStash's details") }}<small>{{ $t("For videos matched with a PMVStash scene (picked by you, exact, or marked “Looks right”): use the scene's instead of PMVHaven's. Your own edits still win; an upload can choose otherwise. Videos not from PMVHaven also get the scene's cover as thumbnail, unless you picked one.") }}</small></span>
+        <div class="prefer-boxes">
+          <label v-for="[f, name] in PREFER" :key="f" class="switch"><input type="checkbox" :checked="stashPrefer.includes(f)" @change="togglePrefer(f, $event.target.checked)">{{ name }}</label>
+        </div>
+      </div>
+      <div class="form-row">
         <span class="label">{{ $t("Matching") }}</span>
         <Tx tag="p" class="muted small" style="margin: 0" msg="New names are matched, and old profiles refreshed, by the job {job} in {link} (daily at first; change when it runs, or turn it off, there).">
           <template #job><strong>{{ $t("Match & refresh performers") }}</strong></template>
@@ -824,4 +838,5 @@ section.feature { margin-bottom: 1rem; }
 .site-order li { display: flex; align-items: center; gap: 0.5rem; }
 .site-order strong { min-width: 7rem; }
 .site-order .num { width: 1.25rem; }
+.prefer-boxes { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }   /* 3.17.10 */
 </style>

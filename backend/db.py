@@ -1000,6 +1000,10 @@ class LibraryDB:
             out.append(r)
         return out
 
+    def video_scene_linked_ids(self, box: str) -> set:
+        """3.17.10: the videos matched with a scene of `box` (Library filter)."""
+        return {r[0] for r in self._conn.execute("SELECT item_id FROM video_scenes WHERE box = ? AND status = 'linked'", (box,))}
+
     def set_video_scene(self, item_id: str, box: str, **fields) -> None:
         row = {"status": "none", "scene_id": None, "matched_by": None, "distance": None, "duration_diff": None,
                "confirmed": False, "data": {}, "candidates": [], "blocked": [], "checked_at": time.time(), "linked_by": None,

@@ -20,6 +20,13 @@ only where the video has none, and links its performers to their PMVStash profil
 name guessing). Undoing a match takes that back and leaves the video alone from then on (the
 scene blocked); picking a scene by hand undoes that.
 
+3.17.10: "Prefer PMVStash's" (Server Settings -> PMVStash, or an upload's own choice, kept in
+LibraryItem.stash_prefer): the scene's title / description / date / studio (creator) are used
+instead of PMVHaven's (models.LibraryItem.meta_prefer; your own edits still win) -- for a match
+picked by hand, an exact one, or one marked "Looks right". A video that isn't from PMVHaven
+(an upload) gets the scene's cover as its thumbnail on the same terms, unless you picked one.
+Undoing the match puts back both.
+
 Rows: library.db video_scenes. Daily Scheduler job "Match videos with PMVStash" (scene_match):
 videos not looked up yet, "not found" ones again after RECHECK_DAYS, linked scenes read again
 after the performers' refresh_days (capped like the performer refresh, 3.17.6).
@@ -133,11 +140,65 @@ class SceneMatchingMixin:
             raise SceneError(L("No {site} API key (Server Settings → Credentials → {site})", site="PMVStash"))
 
     # ------------------------------------------------------------ applying a scene to a video
+    # ------------------------------------------------------------ 3.17.10: preferred details, cover
+    def _prefer_fields(self, item) -> list[str]:
+        return list(item.stash_prefer) if item.stash_prefer is not None else list(self.settings.pmvstash.prefer)
+
+    def _trusted(self, row: dict) -> bool:
+        """A match safe to take details from: picked by hand, exact, or looked at."""
+        return row.get("status") == "linked" and not self._inexact(row)
+
+    def _set_prefer(self, item, slim: Optional[dict], trusted: bool) -> bool:
+        """item.meta_prefer from the scene (the save applies it) -> changed?"""
+        values = {}
+        if slim and trusted:
+            scene = {"title": slim.get("title"), "description": slim.get("details"), "upload_date": slim.get("date"),
+                     "creator": slim.get("studio")}
+            values = {f: str(scene[f]).strip() for f in self._prefer_fields(item) if str(scene.get(f) or "").strip()}
+        if values != item.meta_prefer:
+            item.meta_prefer = values
+            return True
+        return False
+
+    async def _scene_cover(self, item, slim: Optional[dict], trusted: bool) -> None:
+        """A video not from PMVHaven gets the scene's cover unless its thumbnail was picked by hand;
+        it goes back to its own when the match doesn't hold any more."""
+        try:
+            if item.site == "local" and trusted and slim and slim.get("image") and item.thumbnail_source == "original":
+                await self.set_thumbnail(item.id, "pmvstash")
+            elif item.thumbnail_source == "pmvstash" and not (trusted and slim):
+                await self.set_thumbnail(item.id, "original")
+        except Exception as exc:  # noqa: BLE001 -- the match holds without the picture
+            logger.warning("PMVStash cover for '{}' [{}]: {}", item.title, item.id, exc)
+
+    async def reapply_scene_preferences(self, ids: Optional[list[str]] = None) -> int:
+        """After "Prefer PMVStash's" changed (or a match was looked at): every matched video
+        follows. -> how many changed."""
+        rows = self._scene_rows()
+        targets = [r for r in rows.values() if (ids is None or r["item_id"] in ids)]
+        changed = []
+        async with activity.track("scene_prefer", L("Applying PMVStash's details"),
+                                  progress=lambda: {"done": len(changed), "total": len(targets)}):
+            async with self._lock:
+                for r in targets:
+                    item = self._items.get(r["item_id"])
+                    if item is not None and self._set_prefer(item, r.get("data") if r["status"] == "linked" else None,
+                                                             self._trusted(r)):
+                        item.touch()
+                        changed.append(item)
+                for n in range(0, len(changed), 200):
+                    self.db.save_items(changed[n:n + 200])
+                    await asyncio.sleep(0)
+        logger.info("PMVStash's preferred details applied: {} video(s) changed", len(changed))
+        return len(changed)
+
     async def _apply_scene(self, item, slim: dict, *, matched_by: str, judged: dict, user: str,
                            confirmed: bool = False, blocked: Optional[list] = None) -> None:
+        trusted = self._trusted({"status": "linked", "matched_by": matched_by, "confirmed": confirmed, **judged})
         async with self._lock:
             if item.id not in self._items:
                 return
+            self._set_prefer(item, slim, trusted)   # 3.17.10
             item.meta_values.setdefault("tags", {})[BOX] = list(slim.get("tags") or [])
             item.meta_values.setdefault("performers", {})[BOX] = list(dict.fromkeys(p["name"] for p in slim.get("performers") or []))
             filled = []
@@ -158,13 +219,15 @@ class SceneMatchingMixin:
         self.db.set_video_scene(item.id, BOX, status="linked", scene_id=slim["id"], matched_by=matched_by,
                                 distance=judged.get("distance"), duration_diff=judged.get("duration_diff"),
                                 confirmed=confirmed, data=slim, blocked=blocked or [], linked_by=user)
-        logger.info("Video '{}' [{}] matched with PMVStash scene {} ({}; hash difference {}, length difference {}){}",
+        logger.info("Video '{}' [{}] matched with PMVStash scene {} ({}; hash difference {}, length difference {}){}{}",
                     item.title, item.id, slim["id"], matched_by, judged.get("distance"), judged.get("duration_diff"),
-                    f"; filled {', '.join(filled)}" if filled else "")
+                    f"; filled {', '.join(filled)}" if filled else "",
+                    f"; PMVStash's used for {', '.join(item.meta_prefer)}" if item.meta_prefer else "")
+        await self._scene_cover(item, slim, trusted)
 
     async def _take_scene_back(self, item) -> None:
         async with self._lock:
-            changed = False
+            changed = self._set_prefer(item, None, False)   # 3.17.10: PMVHaven's details back
             for field in ("tags", "performers"):
                 if BOX in (item.meta_values.get(field) or {}):
                     item.meta_values[field].pop(BOX)
@@ -174,6 +237,7 @@ class SceneMatchingMixin:
             if changed and item.id in self._items:
                 item.touch()
                 self.db.save_item(item)
+        await self._scene_cover(item, None, False)
 
     async def _link_scene_performers(self, scenes: list[dict]) -> int:
         """The scenes' performers linked to their PMVStash profiles -- by id, only names in the
@@ -498,7 +562,7 @@ class SceneMatchingMixin:
         self._notify_inexact(0)
         return self.scene_state(video_id)
 
-    def scene_confirm(self, video_id: str, user: str) -> dict:
+    async def scene_confirm(self, video_id: str, user: str) -> dict:
         self._item_or_raise(video_id)
         row = self._scene_rows().get(video_id)
         if not row or row["status"] != "linked":
@@ -506,6 +570,11 @@ class SceneMatchingMixin:
         self.db.set_video_scene(video_id, BOX, **{**{k: row[k] for k in self.db._SCENE_COLS}, "confirmed": True})
         logger.info("PMVStash match of [{}] confirmed by {}", video_id, user)
         self._notify_inexact(0)
+        # 3.17.10: looked at -> its preferred details and cover now apply
+        await self.reapply_scene_preferences([video_id])
+        item = self._items.get(video_id)
+        if item is not None:
+            await self._scene_cover(item, row.get("data"), True)
         return self.scene_state(video_id)
 
     async def scene_match_one(self, video_id: str) -> dict:
