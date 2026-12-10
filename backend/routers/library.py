@@ -858,12 +858,14 @@ class LocalUploadStart(BaseModel):
     # 3.17.0 (backend/library_mixins/upload_link.py): "manual" | "link" | "link_details"
     mode: str = Field("manual", pattern="^(manual|link|link_details)$")
     link: str = Field("", max_length=500)
+    stash_link: str = Field("", max_length=500)   # 3.17.9: a PMVStash scene, instead of the link or with it
     resolutions: dict[str, Literal["mine", "site"]] = {}
     modified: Optional[float] = None        # the file's date (ms), from the browser
 
 
 class UploadLinkLookup(BaseModel):
-    link: str = Field(..., min_length=1, max_length=500)
+    link: str = Field("", max_length=500)
+    stash_link: str = Field("", max_length=500)   # 3.17.9
     # the details typed so far (mode "link_details"): the answer lists the conflicts
     title: str = ""
     creator: str = ""
@@ -874,13 +876,15 @@ class UploadLinkLookup(BaseModel):
 @router.post("/api/library/local/link")
 async def look_up_upload_link(body: UploadLinkLookup, user: AuthContext = Depends(require_permission("videos.upload"))):
     """3.17.0: the site's details of a PMVHaven link, for an upload of a file you already have;
-    with typed details, also where they differ from the site's ("conflicts")."""
+    with typed details, also where they differ from the site's ("conflicts").
+    3.17.9: and / or a PMVStash scene ("stash"; "base": whose details the video gets)."""
     try:
-        found = await library_manager.lookup_upload_link(body.link, user.id)
+        found = await library_manager.lookup_upload_links(body.link, body.stash_link, user.id)
         mine = clean_mine(body.model_dump())
     except LinkError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
-    return {**library_manager.public_lookup(found), "conflicts": find_conflicts(mine, found["details"])}
+    out = library_manager.public_lookups(found)
+    return {**out, "conflicts": find_conflicts(mine, out["details"])}
 
 
 @router.post("/api/library/local")
@@ -891,7 +895,8 @@ async def start_local_upload(body: LocalUploadStart, user: AuthContext = Depends
     details = body.model_dump()
     try:
         if body.mode != "manual":
-            details["linked"] = await library_manager.lookup_upload_link(body.link, user.id)
+            found = await library_manager.lookup_upload_links(body.link, body.stash_link, user.id)
+            details["linked"], details["stash"] = found["linked"], found["stash"]
         return library_manager.start_local_upload(details, user.username, user.id)
     except LinkError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc

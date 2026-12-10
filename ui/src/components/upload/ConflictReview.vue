@@ -6,7 +6,9 @@ import { t } from "../../lib/i18n.js";
 import { ref, computed } from "vue";
 import ModalDialog from "../ModalDialog.vue";
 
-const props = defineProps({ conflicts: { type: Array, required: true }, resolutions: { type: Object, default: () => ({}) } });
+// 3.17.9: `site` -- whose details they are (PMVHaven, or PMVStash for a video only there)
+const props = defineProps({ conflicts: { type: Array, required: true }, resolutions: { type: Object, default: () => ({}) },
+  site: { type: String, default: "PMVHaven" } });   // i18n-ignore: site name
 const emit = defineEmits(["close", "resolved"]);
 
 const NAMES = { title: t("Title"), creator: t("Creator"), upload_date: t("Upload date"), description: t("Description") };
@@ -16,11 +18,11 @@ function all(side) { picks.value = Object.fromEntries(props.conflicts.map((c) =>
 </script>
 
 <template>
-  <ModalDialog :title="$t('Your details differ from PMVHaven’s')" width="min(52rem, 94vw)" @close="emit('close')">
-    <p class="muted intro">{{ $t("Choose which one to keep for each. What you keep instead of PMVHaven’s stays when the video is synced or repaired (description and upload date can be set back to the site’s from Edit details).") }}</p>
+  <ModalDialog :title="$t('Your details differ from {site}’s', { site })" width="min(52rem, 94vw)" @close="emit('close')">
+    <p class="muted intro">{{ $t("Choose which one to keep for each. What you keep instead of {site}’s stays when the video is synced or repaired (description and upload date can be set back to the site’s from Edit details).", { site }) }}</p>
     <div class="all">
       <button class="btn btn-sm" type="button" @click="all('mine')">{{ $t("Use all mine") }}</button>
-      <button class="btn btn-sm" type="button" @click="all('site')">{{ $t("Use all PMVHaven’s") }}</button>
+      <button class="btn btn-sm" type="button" @click="all('site')">{{ $t("Use all {site}’s", { site }) }}</button>
     </div>
     <fieldset v-for="c in conflicts" :key="c.field" class="conflict">
       <legend>{{ NAMES[c.field] || c.field }}</legend>
@@ -30,7 +32,7 @@ function all(side) { picks.value = Object.fromEntries(props.conflicts.map((c) =>
       </label>
       <label class="choice" :class="{ on: picks[c.field] === 'site' }">
         <input v-model="picks[c.field]" type="radio" :name="`c-${c.field}`" value="site">
-        <span><strong>PMVHaven</strong><span class="value">{{ c.site }}</span></span>
+        <span><strong>{{ site }}</strong><span class="value">{{ c.site }}</span></span>
       </label>
     </fieldset>
     <template #footer>

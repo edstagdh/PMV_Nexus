@@ -47,7 +47,7 @@ from .. import media_tools, stats_store, upload_safety
 from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
 from ._helpers import safe_name, video_base_name
-from .upload_link import MODES, LinkError, clean_mine, merge_details
+from .upload_link import MODES, LinkError, clean_mine, merge_details, stash_details
 from .. import atomic
 
 VIDEO_EXTENSIONS = set(upload_safety.VIDEO_EXTENSIONS)
@@ -157,15 +157,22 @@ class LocalUploadMixin:
     # ------------------------------------------------------------ step 1
     def start_local_upload(self, details: dict, username: str, user_id: Optional[str] = None) -> dict:
         """`details["linked"]` (3.17.0): lookup_upload_link()'s answer for an upload with a
-        PMVHaven link (set by the route, never by the page) -- see upload_link.py."""
+        PMVHaven link (set by the route, never by the page) -- see upload_link.py.
+        `details["stash"]` (3.17.9): the PMVStash scene's lookup (lookup_upload_links), with or
+        without the PMVHaven video."""
         cfg = self.settings.upload
         mode = details.get("mode") or "manual"
         if mode not in MODES:
             raise UploadError(L("Unknown upload mode"))
         linked = details.get("linked") if mode != "manual" else None
-        if mode != "manual" and not linked:
-            raise UploadError(L("Paste the video's PMVHaven link"))
+        stash = details.get("stash") if mode != "manual" else None
+        if mode != "manual" and not linked and not stash:
+            raise UploadError(L("Paste the video's PMVHaven link or its PMVStash scene"))
         merged = None
+        if stash:
+            why = self.scene_taken(stash["scene"]["id"])
+            if why:
+                raise UploadError(why, 409)
         if linked:
             why = self.link_taken(linked["video_id"], user_id)
             if why:
@@ -175,6 +182,16 @@ class LocalUploadMixin:
             except LinkError as exc:
                 raise UploadError(str(exc), exc.status) from None
             details = {**details, **{k: merged["fields"][k] for k in ("title", "creator", "upload_date", "description")}}
+        elif stash:
+            # 3.17.9: a video PMVHaven doesn't have: a local one with the scene's title, creator,
+            # date and description (or yours); the scene's tags / performers come with its match
+            scene_site = {**stash_details(stash["scene"]), "tags": [], "performers": []}
+            try:
+                got = merge_details(mode, clean_mine(details), scene_site, details.get("resolutions"), "PMVStash")
+            except LinkError as exc:
+                raise UploadError(str(exc), exc.status) from None
+            details = {**details, **{k: got["fields"][k] for k in ("title", "creator", "upload_date", "description")},
+                       **{k: got["fields"][k] for k in ("tags", "performers", "music", "flags")}}
         title = (details.get("title") or "").strip()[:300]
         if not title:
             raise UploadError(L('Give the video a title'))
@@ -229,6 +246,10 @@ class LocalUploadMixin:
                 edits=merged["edits"], site_values=merged["site_values"], modified=_file_time(details.get("modified")))
             logger.info("Upload of '{}' by {} started with the {} link of [{}] ({}; kept as theirs: {})", title, username,
                         linked["site"], linked["video_id"], mode, ", ".join(sorted(merged["edits"])) or "nothing")
+        if stash:
+            self._uploads[upload_id]["stash_scene"] = stash["scene"]
+            logger.info("Upload of '{}' by {}: to be matched with PMVStash scene {}{}", title, username, stash["scene"]["id"],
+                        "" if linked else " (not on PMVHaven: a local video with the scene's details)")
         return {"upload_id": upload_id}
 
     # ------------------------------------------------------------ step 2
@@ -553,6 +574,7 @@ class LocalUploadMixin:
                     f", VirusTotal: {up['hash_check']}" if up.get("hash_check") else "")
         up.update(state="finishing", progress=None, message="Added to the library -- making the thumbnail and preview…")
         await self._finish_local_upload(item, up, up["base_name"])
+        await self._upload_scene_match(item, up)   # 3.17.9: PMVStash
         up.update(state="done", progress=100, message=f"Added to the library ({how}).", item=item.model_dump())
         self.request_storyboard(item.id)  # seekbar previews (2.21.0)
         self.request_frames(item.id)  # video frames under the player (3.2.0)
@@ -587,6 +609,8 @@ class LocalUploadMixin:
                     "tags": item.tags, "models": item.performers, "music": item.music,
                     "content_flags": up["flags"], "video_details": tech,
                 }
+                if up.get("stash_scene"):   # 3.17.9: details from this PMVStash scene
+                    meta["pmvstash_scene"] = {k: up["stash_scene"].get(k) for k in ("id", "url", "title")}
             await asyncio.to_thread(atomic.write_text, meta_path, json.dumps(meta, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
             async with self._lock:
                 if item.id not in self._items:
@@ -641,6 +665,26 @@ class LocalUploadMixin:
                 item.touch()
                 self.db.save_item(item)
         return fixed
+
+    async def _upload_scene_match(self, item: LibraryItem, up: dict) -> None:
+        """3.17.9: the PMVStash scene given with the upload -> matched by hand (as on the video's page);
+        a PMVHaven upload without one is looked up on PMVStash (link and hash) when it has a key.
+        Never fails the upload."""
+        from .. import stashbox
+        slim = up.get("stash_scene")
+        try:
+            if slim:
+                if self.scene_taken(slim["id"], own=up):   # matched with another video meanwhile
+                    logger.warning("Upload '{}': PMVStash scene {} was matched with another video meanwhile -- not matched", item.title, slim["id"])
+                    return
+                judged = await asyncio.to_thread(self._scene_judge, item, slim)
+                await self._apply_scene(item, slim, matched_by="manual", judged=judged, user=up.get("user") or "upload",
+                                        confirmed=True)
+                await self._link_scene_performers([slim])
+            elif up.get("link_vid") and stashbox.configured("pmvstash"):
+                await self.match_scenes(ids=[item.id])
+        except Exception as exc:  # noqa: BLE001 -- the video is in the library either way
+            logger.warning("Upload '{}': matching with PMVStash failed: {}", item.title, exc)
 
     def _linked_item(self, up: dict, final: Path) -> LibraryItem:
         """3.17.0: the uploaded file as the site's video (upload_link.py)."""

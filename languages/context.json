@@ -242,6 +242,9 @@
  "A video matches when one of its performers has all of these (matched to ThePornDB)": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "A video of the library is matched with this PMVStash scene already: “{title}”": [
+  "backend/library_mixins/upload_link.py"
+ ],
  "A window opens to pick the codec, starting from the settings above, which can be changed for that re-encode.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -354,7 +357,7 @@
  "Add a ThePornDB, StashDB, FansDB or PMVStash API key in Server Settings → Credentials to match performers to profiles.": [
   "ui/src/views/PerformerView.vue"
  ],
- "Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app.": [
+ "Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app. A PMVStash scene (instead or as well) gives a PMV that isn't on PMVHaven its details, and matches the video with the scene.": [
   "ui/src/views/UploadView.vue"
  ],
  "Add all": [
@@ -1551,7 +1554,7 @@
  "Choose at least one photo, or go back to the automatic choice": [
   "backend/library_mixins/photo_picks.py"
  ],
- "Choose between your details and PMVHaven's first: {fields}": [
+ "Choose between your details and {site}'s first: {fields}": [
   "backend/library_mixins/upload_link.py"
  ],
  "Choose photos": [
@@ -1560,7 +1563,7 @@
  "Choose photos of {name}": [
   "ui/src/components/PhotoChooser.vue"
  ],
- "Choose which one to keep for each. What you keep instead of PMVHaven’s stays when the video is synced or repaired (description and upload date can be set back to the site’s from Edit details).": [
+ "Choose which one to keep for each. What you keep instead of {site}’s stays when the video is synced or repaired (description and upload date can be set back to the site’s from Edit details).": [
   "ui/src/components/upload/ConflictReview.vue"
  ],
  "Chosen ({n} of {max})": [
@@ -3566,7 +3569,7 @@
  "from a file": [
   "ui/src/components/LanguageSettings.vue"
  ],
- "From a PMVHaven link": [
+ "From a link": [
   "ui/src/views/UploadView.vue"
  ],
  "from GitHub": [
@@ -3998,6 +4001,9 @@
  "Installing…": [
   "ui/src/components/LanguageSettings.vue"
  ],
+ "Instead, or as well — for a PMV that isn't on PMVHaven.": [
+  "ui/src/views/UploadView.vue"
+ ],
  "Interrupted": [
   "ui/src/components/JobList.vue"
  ],
@@ -4391,6 +4397,9 @@
  ],
  "Link": [
   "ui/src/components/BabepediaPanel.vue"
+ ],
+ "Link + my details": [
+  "ui/src/views/UploadView.vue"
  ],
  "Link Babepedia…": [
   "ui/src/views/PerformerView.vue"
@@ -4803,6 +4812,9 @@
  ],
  "Matched by {how}": [
   "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "Matched with the PMVStash scene “{title}” too: its tags and performers are added.": [
+  "ui/src/views/UploadView.vue"
  ],
  "Matched with “{title}”": [
   "ui/src/components/scenes/ScenePanel.vue"
@@ -5514,6 +5526,7 @@
  "No {site} API key (Server Settings → Credentials → {site})": [
   "backend/library_mixins/scene_matching.py",
   "backend/library_mixins/site_matching.py",
+  "backend/library_mixins/upload_link.py",
   "backend/routers/scenes.py",
   "backend/stashbox.py"
  ],
@@ -5710,6 +5723,9 @@
  ],
  "Not matched with {site}": [
   "backend/library_mixins/scene_matching.py"
+ ],
+ "Not on PMVHaven: added as your own video with these details, matched with the PMVStash scene.": [
+  "ui/src/views/UploadView.vue"
  ],
  "not on the site any more": [
   "ui/src/components/admin/FileCheckPanel.vue"
@@ -6291,6 +6307,9 @@
   "ui/src/components/PasswordChecklist.vue"
  ],
  "Paste the video's PMVHaven link": [
+  "backend/library_mixins/upload_link.py"
+ ],
+ "Paste the video's PMVHaven link or its PMVStash scene": [
   "backend/library_mixins/local_upload.py",
   "backend/library_mixins/upload_link.py"
  ],
@@ -6674,13 +6693,7 @@
  "PMVHaven couldn't be reached -- try again later": [
   "backend/library_mixins/upload_link.py"
  ],
- "PMVHaven has no title for this video -- add one with your details": [
-  "backend/library_mixins/upload_link.py"
- ],
  "PMVHaven link": [
-  "ui/src/views/UploadView.vue"
- ],
- "PMVHaven link + my details": [
   "ui/src/views/UploadView.vue"
  ],
  "PMVHaven rejected the API key -- check Server Settings → Credentials": [
@@ -6700,6 +6713,9 @@
  ],
  "PMVStash": [
   "backend/secrets_store.py"
+ ],
+ "PMVStash scene": [
+  "ui/src/views/UploadView.vue"
  ],
  "Pointing at a video with the mouse plays its preview, muted like in the library.": [
   "ui/src/views/SettingsView.vue"
@@ -8848,6 +8864,9 @@
  "That isn't a PMVHaven video link": [
   "backend/library_mixins/upload_link.py"
  ],
+ "That isn't a PMVStash scene link -- copy it from the scene's page": [
+  "backend/library_mixins/upload_link.py"
+ ],
  "That isn't a web address": [
   "backend/safe_fetch.py"
  ],
@@ -8880,6 +8899,9 @@
  ],
  "That picture is too big (30 MB at most)": [
   "backend/routers/performers.py"
+ ],
+ "That PMVStash scene is another PMVHaven video ({id}) -- check the two links": [
+  "backend/library_mixins/upload_link.py"
  ],
  "That suggestion was already handled": [
   "backend/routers/songs.py"
@@ -9199,6 +9221,9 @@
  ],
  "The row of frames under the player (click one to jump there): PMVHaven's own timeline frames when the video has them, otherwise 8 made from the file — small WebP pictures (at most 320 pixels wide), kept in the cache folder. New videos get them by themselves; a video without them gets them when its page is opened. This makes them for the whole library at once, one video after the other — it can be stopped on Tasks. Older videos without saved timeline frames ask PMVHaven for them once, so a big library takes a while.": [
   "ui/src/components/admin/FramesPanel.vue"
+ ],
+ "The scene's PMVHaven video couldn't be read ({why}) -- the video is added with PMVStash's details": [
+  "backend/library_mixins/upload_link.py"
  ],
  "The Scheduler job is missing — restart the app.": [
   "ui/src/components/admin/PerformersPanel.vue"
@@ -10106,7 +10131,7 @@
  "Use all mine": [
   "ui/src/components/upload/ConflictReview.vue"
  ],
- "Use all PMVHaven’s": [
+ "Use all {site}’s": [
   "ui/src/components/upload/ConflictReview.vue"
  ],
  "Use at least 8 characters": [
@@ -10725,10 +10750,10 @@
  "Your changes are kept when the library is synced, updated or repaired. Click a box to see every existing value; whether the list stays open after a pick is set in My Settings → Video page.": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
  ],
- "Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use PMVHaven’s.": [
+ "Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use {site}’s.": [
   "ui/src/views/UploadView.vue"
  ],
- "Your details differ from PMVHaven’s": [
+ "Your details differ from {site}’s": [
   "ui/src/components/upload/ConflictReview.vue"
  ],
  "Your FFmpeg has no encoder for it": [
@@ -11378,6 +11403,9 @@
  ],
  "{site} error {status}": [
   "backend/stashbox.py"
+ ],
+ "{site} has no title for this video -- add one with your details": [
+  "backend/library_mixins/upload_link.py"
  ],
  "{site} profile read again": [
   "ui/src/components/SitesPanel.vue"

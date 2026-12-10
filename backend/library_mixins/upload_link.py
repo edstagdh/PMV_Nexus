@@ -17,6 +17,15 @@ description / upload date: models.SCALAR_EDIT_FIELDS), so a sync or repair doesn
 Only links of the built-in sites (config.yaml `sites:`) work. A video the library already
 has (anything but a failed download) can't be uploaded again; the site is asked once per
 link and the answer kept 10 minutes (looking it up, then uploading, asks once).
+
+3.17.9: a PMVStash scene too, instead of the PMVHaven link or with it (for PMVs that aren't on
+PMVHaven). Only the scene: when it links a PMVHaven video that's still there, that's looked up
+too (as if both were given); otherwise the video is a local one whose title, creator (the
+scene's studio), date and description are the scene's (or yours, as above). Both: they must be
+the same video. Either way the video ends up matched with the scene by hand
+(scene_matching.py: its tags and performers added on top, performers linked); a scene a
+library video is matched with already can't be used again. Only a PMVHaven link: the video is
+looked up on PMVStash right after (when it has a key).
 """
 from __future__ import annotations
 
@@ -99,7 +108,16 @@ def find_conflicts(mine: dict, site: dict) -> list[dict]:
     return out
 
 
-def merge_details(mode: str, mine: dict, site: dict, resolutions: Optional[dict]) -> dict:
+def stash_details(slim: dict) -> dict:
+    """A PMVStash scene (stashbox.scene_slim) in the Upload form's fields (3.17.9)."""
+    return {"title": (slim.get("title") or "").strip()[:300], "creator": (slim.get("studio") or "").strip()[:200],
+            "upload_date": slim.get("date") if DATE.match(str(slim.get("date") or "")) else None,
+            "description": (slim.get("details") or "").strip()[:10000],
+            "tags": _union([], slim.get("tags") or []), "performers": _union([], [p["name"] for p in slim.get("performers") or []]),
+            "music": [], "flags": [], "creators": [], "rating": None}
+
+
+def merge_details(mode: str, mine: dict, site: dict, resolutions: Optional[dict], label: str = "PMVHaven") -> dict:
     """The video's details from the site's and the typed ones (see the module doc):
     {"fields": {...}, "edits": user_edits, "site_values": the site's values of those}.
     LinkError(409) while a conflict is undecided."""
@@ -108,7 +126,7 @@ def merge_details(mode: str, mine: dict, site: dict, resolutions: Optional[dict]
     resolutions = resolutions or {}
     open_ = [c["field"] for c in find_conflicts(mine, site) if resolutions.get(c["field"]) not in ("mine", "site")]
     if open_:
-        raise LinkError(L("Choose between your details and PMVHaven's first: {fields}", fields=", ".join(open_)), 409)
+        raise LinkError(L("Choose between your details and {site}'s first: {fields}", site=label, fields=", ".join(open_)), 409)
     fields, edits, site_values = {}, {}, {}
     for f in SCALARS:
         m, s = mine.get(f), site.get(f)
@@ -127,7 +145,7 @@ def merge_details(mode: str, mine: dict, site: dict, resolutions: Optional[dict]
             if f != "flags":                                  # the site's flags stay in its metadata file
                 site_values[f] = list(site.get(f) or [])
     if not _norm(fields["title"]):
-        raise LinkError(L("PMVHaven has no title for this video -- add one with your details"))
+        raise LinkError(L("{site} has no title for this video -- add one with your details", site=label))
     fields["creator"] = fields["creator"] or "Unknown"
     fields["creators"] = list(site.get("creators") or [])
     return {"fields": fields, "edits": edits, "site_values": site_values}
@@ -214,3 +232,78 @@ class UploadLinkMixin:
     def public_lookup(found: dict) -> dict:
         """What the page gets (not the site's whole JSON)."""
         return {k: found[k] for k in ("video_id", "url", "site", "site_label", "details")}
+
+    # ------------------------------------------------------------ 3.17.9: a PMVStash scene
+    def scene_taken(self, scene_id: str, own: Optional[dict] = None) -> Optional[str]:
+        """Why this scene can't be used for an upload: a library video is matched with it already,
+        or another upload (not `own`) is using it."""
+        for row in self.db.video_scene_rows("pmvstash"):
+            if row.get("status") == "linked" and row.get("scene_id") == scene_id:
+                item = self._items.get(row["item_id"])
+                if item is not None and item.status != "merged":
+                    return L("A video of the library is matched with this PMVStash scene already: “{title}”", title=item.title or item.id)
+        for up in self._uploads.values():
+            if up is own:
+                continue
+            if (up.get("stash_scene") or {}).get("id") == scene_id and up.get("state") not in ("done", "failed"):
+                return L("This video is being uploaded already")
+        return None
+
+    async def lookup_upload_links(self, link: str, stash_link: str, user_id: Optional[str] = None) -> dict:
+        """A PMVHaven link and / or a PMVStash scene for an upload: {"base": "pmvhaven" | "pmvstash",
+        "linked": lookup_upload_link()'s answer or None, "stash": {"scene": slim, "details", "note"} or None}."""
+        from .. import stashbox
+        link, stash_link = (link or "").strip(), (stash_link or "").strip()
+        if not link and not stash_link:
+            raise LinkError(L("Paste the video's PMVHaven link or its PMVStash scene"))
+        stash = None
+        if stash_link:
+            sid = stashbox.scene_id_of(stash_link)
+            if not sid:
+                raise LinkError(L("That isn't a PMVStash scene link -- copy it from the scene's page"))
+            if not stashbox.configured("pmvstash"):
+                raise LinkError(L("No {site} API key (Server Settings → Credentials → {site})", site="PMVStash"))
+            why = self.scene_taken(sid)
+            if why:
+                raise LinkError(why, 409)
+            now = time.time()
+            hit = self._link_cache.get(f"pmvstash:{sid}")
+            if hit and now - hit[0] < CACHE_SECONDS:
+                slim = hit[1]
+            else:
+                try:
+                    slim = stashbox.scene_slim("pmvstash", await stashbox.scene("pmvstash", sid))
+                except stashbox.StashBoxError as exc:
+                    raise LinkError(str(exc), 404 if "Not found" in str(exc) else 502) from None
+                self._link_cache[f"pmvstash:{sid}"] = (now, slim)
+            stash = {"scene": slim, "details": stash_details(slim), "note": None}
+        from .scene_matching import pmv_ids_in
+        scene_pmv = sorted(pmv_ids_in(stash["scene"]["urls"])) if stash else []
+        linked = None
+        if link:
+            linked = await self.lookup_upload_link(link, user_id)
+            if scene_pmv and linked["video_id"] not in scene_pmv:
+                raise LinkError(L("That PMVStash scene is another PMVHaven video ({id}) -- check the two links", id=scene_pmv[0]))
+        elif scene_pmv:   # the scene says which PMVHaven video it is
+            page = next(u for u in stash["scene"]["urls"] if scene_pmv[0] in pmv_ids_in([u]))
+            try:
+                linked = await self.lookup_upload_link(page, user_id)
+            except LinkError as exc:
+                if exc.status == 409:          # the library has it / it's being uploaded
+                    raise
+                stash["note"] = L("The scene's PMVHaven video couldn't be read ({why}) -- the video is added with PMVStash's details", why=str(exc))
+                logger.info("Upload with a PMVStash scene: its PMVHaven video [{}] couldn't be read: {}", scene_pmv[0], exc)
+        return {"base": "pmvhaven" if linked else "pmvstash", "linked": linked, "stash": stash}
+
+    @staticmethod
+    def public_lookups(found: dict) -> dict:
+        """The page's answer: the PMVHaven video's fields at the top (as before), and "stash"."""
+        out = UploadLinkMixin.public_lookup(found["linked"]) if found["linked"] else {
+            "video_id": None, "url": found["stash"]["scene"]["url"], "site": "pmvstash", "site_label": "PMVStash",
+            "details": found["stash"]["details"]}
+        stash = found["stash"]
+        out["base"] = found["base"]
+        out["stash"] = {"scene_id": stash["scene"]["id"], "url": stash["scene"]["url"], "title": stash["scene"]["title"],
+                        "details": stash["details"], "note": stash["note"], "image": stash["scene"].get("image"),
+                        "duration": stash["scene"].get("duration")} if stash else None
+        return out

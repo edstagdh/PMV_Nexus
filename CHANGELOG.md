@@ -4,6 +4,19 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.9] - 2026-12-10
+
+### Added
+- **Upload with a PMVStash scene**: the Upload page's link modes (now **From a link** / **Link + my details**) take a
+  PMVStash scene instead of the PMVHaven link, or as well — for PMVs that aren't on PMVHaven.
+  - Only the scene: when it links a PMVHaven video that's still there, that one is used too (as if both were given);
+    otherwise the video is added as your own, with the scene's title, studio (as creator), date and description —
+    or yours, when you choose them where they differ.
+  - Both: they must be the same video.
+  - The video is matched with the scene (as if picked on its page): the scene's tags and performers are added and its
+    performers linked to their PMVStash profiles. A scene a library video is matched with already can't be used again.
+  - With only a PMVHaven link, the new video is looked up on PMVStash right after (when it has a key).
+
 ## [3.17.8] - 2026-12-10
 
 ### Added

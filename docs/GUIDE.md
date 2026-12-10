@@ -814,6 +814,12 @@ removed — and PMVStash is a performer site like the others (above).
 - **When**: the System job **Match videos with PMVStash** (Scheduler, daily at 05:37) looks up videos not matched yet,
   the ones not found again after 14 days, and reads matched scenes again after the performers' **Refresh after** days (a
   share of them each run). **Match now** / **Look again** (also the not found and to review ones) in Maintenance.
+- **Uploading with a PMVStash scene** (3.17.9): on the Upload page, **From a link** / **Link + my details** take a
+  PMVStash scene address instead of the PMVHaven link, or as well. A scene that links a PMVHaven video still there brings
+  that video's details too; a PMV that isn't on PMVHaven is added as your own video with the scene's title, studio
+  (creator), date and description (or yours: differences are shown before the upload starts). The video is matched with
+  the scene either way, like a pick on its page. Two links that aren't the same video, or a scene already matched with a
+  library video, are refused. With only a PMVHaven link, the new video is looked up on PMVStash right after.
 
 ### Currently Playing
 **Currently Playing** (sidebar) shows the videos being played right now, by anyone — a way to find what others are

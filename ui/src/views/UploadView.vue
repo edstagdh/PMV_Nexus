@@ -48,16 +48,21 @@ let uploadId = null;
 // ---- 3.17.0: details from a PMVHaven link ----
 const mode = ref("manual");          // manual | link | link_details
 const link = ref("");
-const found = ref(null);             // POST /api/library/local/link: the site's details
+const stashLink = ref("");           // 3.17.9: a PMVStash scene, instead of the PMVHaven link or with it
+const found = ref(null);             // POST /api/library/local/link: the site's details (+ "stash", "base")
 const looking = ref(false);
 const linkError = ref("");
 const conflicts = ref(null);         // shown in ConflictReview
 const resolutions = ref({});
 const linked = computed(() => mode.value !== "manual");
+const hasLink = computed(() => !!(link.value.trim() || stashLink.value.trim()));
+const links = () => ({ link: link.value.trim(), stash_link: stashLink.value.trim() });
+const SITE_LABEL = { pmvstash: "PMVStash", pmvhaven: "PMVHaven" };   // i18n-ignore: site names
+const baseLabel = computed(() => SITE_LABEL[found.value?.base] || "PMVHaven");
 async function lookUp() {
-  if (!link.value.trim()) return;
+  if (!hasLink.value) return;
   looking.value = true; linkError.value = ""; found.value = null; resolutions.value = {};
-  try { found.value = await api("/api/library/local/link", { method: "POST", body: { link: link.value.trim() } }); }
+  try { found.value = await api("/api/library/local/link", { method: "POST", body: links() }); }
   catch (err) { linkError.value = err.message || t("Couldn't look up that link"); }
   finally { looking.value = false; }
 }
@@ -114,7 +119,7 @@ async function upload() {
   if (mode.value === "link_details") {
     // the server compares your details with the site's; differences are decided first
     try {
-      const r = await api("/api/library/local/link", { method: "POST", body: { link: link.value.trim(), title: form.value.title,
+      const r = await api("/api/library/local/link", { method: "POST", body: { ...links(), title: form.value.title,
         creator: form.value.creator, upload_date: form.value.upload_date || null, description: form.value.description } });
       found.value = r;
       const open = r.conflicts.filter((c) => !["mine", "site"].includes(resolutions.value[c.field]));
@@ -125,7 +130,8 @@ async function upload() {
     ({ upload_id: uploadId } = await api("/api/library/local", {
       method: "POST",
       body: { ...form.value, upload_date: form.value.upload_date || null, filename: f.name, size: f.size,
-              mode: mode.value, link: linked.value ? link.value.trim() : "", resolutions: mode.value === "link_details" ? resolutions.value : {},
+              mode: mode.value, link: linked.value ? link.value.trim() : "", stash_link: linked.value ? stashLink.value.trim() : "",
+              resolutions: mode.value === "link_details" ? resolutions.value : {},
               modified: f.lastModified || null },
     }));
   } catch (err) { error.value = err.message || t("The upload couldn't start"); return; }
@@ -208,7 +214,7 @@ function resolved(picks) { resolutions.value = picks; conflicts.value = null; up
 function another() {
   file.value = null; form.value = emptyForm(); state.value = "idle"; result.value = null; error.value = "";
   status.value = null; plan.value = null; uploadId = null;
-  link.value = ""; found.value = null; linkError.value = ""; resolutions.value = {};
+  link.value = ""; stashLink.value = ""; found.value = null; linkError.value = ""; resolutions.value = {};
 }
 
 // Leaving the page mid-upload would cancel it: ask first.
@@ -222,7 +228,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
     <header class="page-head">
       <div>
         <h1>{{ $t("Upload") }}</h1>
-        <p>{{ $t("Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app.") }}</p>
+        <p>{{ $t("Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app. A PMVStash scene (instead or as well) gives a PMV that isn't on PMVHaven its details, and matches the video with the scene.") }}</p>
       </div>
     </header>
 
@@ -268,8 +274,8 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
         <span class="label">{{ $t("Details") }}</span>
         <div class="seg" role="radiogroup" :aria-label="$t('Details')">
           <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'manual'" :class="{ active: mode === 'manual' }" @click="setMode('manual')">{{ $t("Type them") }}</button>
-          <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'link'" :class="{ active: mode === 'link' }" @click="setMode('link')">{{ $t("From a PMVHaven link") }}</button>
-          <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'link_details'" :class="{ active: mode === 'link_details' }" @click="setMode('link_details')">{{ $t("PMVHaven link + my details") }}</button>
+          <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'link'" :class="{ active: mode === 'link' }" @click="setMode('link')">{{ $t("From a link") }}</button>
+          <button type="button" class="btn btn-sm" role="radio" :aria-checked="mode === 'link_details'" :class="{ active: mode === 'link_details' }" @click="setMode('link_details')">{{ $t("Link + my details") }}</button>
         </div>
       </div>
       <template v-if="linked">
@@ -277,7 +283,13 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
           <label class="label" for="up-link">{{ $t("PMVHaven link") }}<small>{{ $t("The page of the video this file is.") }}</small></label>
           <div class="link-row">
             <input id="up-link" v-model="link" class="input" maxlength="500" placeholder="https://pmvhaven.com/video/…" @input="linkChanged" @keydown.enter.prevent="lookUp">  <!-- i18n-ignore: an address -->
-            <button class="btn btn-sm" type="button" :disabled="looking || !link.trim()" @click="lookUp"><Icon name="search" :size="15" />{{ looking ? $t("Looking up…") : $t("Look up") }}</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <label class="label" for="up-stash">{{ $t("PMVStash scene") }}<small>{{ $t("Instead, or as well — for a PMV that isn't on PMVHaven.") }}</small></label>
+          <div class="link-row">
+            <input id="up-stash" v-model="stashLink" class="input" maxlength="500" placeholder="https://pmvstash.org/scenes/…" @input="linkChanged" @keydown.enter.prevent="lookUp">  <!-- i18n-ignore: an address -->
+            <button class="btn btn-sm" type="button" :disabled="looking || !hasLink" @click="lookUp"><Icon name="search" :size="15" />{{ looking ? $t("Looking up…") : $t("Look up") }}</button>
           </div>
         </div>
         <p v-if="linkError" class="error-text">{{ linkError }}</p>
@@ -286,7 +298,11 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
           <p v-if="found.details.description" class="site-desc muted small">{{ found.details.description }}</p>
           <p class="muted small">{{ [$tn("{n} performer", "{n} performers", found.details.performers.length), $tn("{n} tag", "{n} tags", found.details.tags.length), $tn("{n} song", "{n} songs", found.details.music.length)].join(" · ") }}
             · <a :href="found.url" target="_blank" rel="noopener noreferrer">{{ found.site_label }}</a></p>
-          <p v-if="mode === 'link_details'" class="muted small">{{ $t("Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use PMVHaven’s.") }}</p>
+          <p v-if="found.base === 'pmvstash'" class="muted small">{{ $t("Not on PMVHaven: added as your own video with these details, matched with the PMVStash scene.") }}</p>
+          <p v-else-if="found.stash" class="muted small">{{ $t("Matched with the PMVStash scene “{title}” too: its tags and performers are added.", { title: found.stash.title || found.stash.scene_id }) }}
+            · <a :href="found.stash.url" target="_blank" rel="noopener noreferrer">PMVStash</a></p>  <!-- i18n-ignore: site name -->
+          <p v-if="found.stash?.note" class="muted small">{{ found.stash.note }}</p>
+          <p v-if="mode === 'link_details'" class="muted small">{{ $t("Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use {site}’s.", { site: baseLabel }) }}</p>
         </div>
       </template>
 
@@ -325,7 +341,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
         <button v-if="state === 'uploading'" class="btn" type="button" @click="cancel">{{ $t("Cancel") }}</button>
       </div>
     </form>
-    <ConflictReview v-if="conflicts" :conflicts="conflicts" :resolutions="resolutions" @close="conflicts = null" @resolved="resolved" />
+    <ConflictReview v-if="conflicts" :conflicts="conflicts" :resolutions="resolutions" :site="baseLabel" @close="conflicts = null" @resolved="resolved" />
   </div>
 </template>
 
