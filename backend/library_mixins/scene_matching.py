@@ -199,32 +199,40 @@ class SceneMatchingMixin:
                 want[key] = (lib[key][0], p["id"])
         if not want:
             return 0
+        # 3.17.8: this step's own progress (it showed the step before's 100 % all along)
+        self._scene_step.update(stage=L("Reading the performers' PMVStash profiles"), done=0, total=len(want), detail=None)
         try:
             profiles = await stashbox.performers(BOX, [pid for _n, pid in want.values()])
         except stashbox.StashBoxError as exc:
             logger.warning("PMVStash: the scenes' performers couldn't be read: {}", exc)
             return 0
         n = 0
-        for key, (name, pid) in want.items():
-            p = profiles.get(pid.lower())
-            if p is None:
-                continue
-            try:
-                await self.stashbox_link(name, BOX, pid, "auto", photos=False, profile=p)
-                self.db.delete_site_status(key, BOX)
-                n += 1
-            except Exception as exc:  # noqa: BLE001 -- one performer mustn't stop the rest
-                logger.warning("PMVStash: couldn't link performer {}: {}", name, exc)
+        self._scene_step.update(stage=L("Linking performers"), done=0, total=len(want))
+        try:
+            for key, (name, pid) in want.items():
+                self._scene_step.update(done=self._scene_step.get("done", 0) + 1, detail=name)
+                p = profiles.get(pid.lower())
+                if p is None:
+                    continue
+                try:   # the performer tables are read again once, at the end (not after each link)
+                    await self.stashbox_link(name, BOX, pid, "auto", photos=False, profile=p, reload=False, lib=lib)
+                    self.db.delete_site_status(key, BOX)
+                    n += 1
+                except Exception as exc:  # noqa: BLE001 -- one performer mustn't stop the rest
+                    logger.warning("PMVStash: couldn't link performer {}: {}", name, exc)
+                await asyncio.sleep(0)   # the app keeps answering between links
+        finally:
+            await self._perf_reload()
         self._load_site_status()
         if n:
             logger.info("PMVStash: linked {} performer(s) from matched scenes", n)
         return n
 
     # ------------------------------------------------------------ deciding
-    def _decide(self, item, by_link: list[dict], by_hash: list[dict], blocked: set) -> dict:
+    def _decide(self, item, by_link: list[dict], by_hash: list[dict], blocked: set, hashes: Optional[list[str]] = None) -> dict:
         """-> {"status": linked | review | none, "scene", "matched_by", "judged", "candidates"}."""
         pid = self._video_pmv_id(item)
-        hashes = self._video_phashes(item)
+        hashes = self._video_phashes(item) if hashes is None else hashes
         link_hits = {s["id"]: s for s in by_link if s["id"] not in blocked and pid and pid in pmv_ids_in(s.get("urls") or [])}
         hash_hits = {}
         for s in by_hash:
@@ -299,7 +307,10 @@ class SceneMatchingMixin:
         self._scene_step = step
         results = {"linked": 0, "review": 0, "none": 0, "inexact": 0, "performers": 0, "refreshed": 0}
         by_hash: dict[str, list] = {}
-        hashed = [(i, h) for i in todo if (h := self._video_phashes(i))]
+        # the metadata files are read in a worker thread (thousands of them, maybe on a slow disk),
+        # once per run -- not on the app's main loop, and not again for each comparison
+        all_hashes = await asyncio.to_thread(lambda: {i.id: self._video_phashes(i) for i in todo})
+        hashed = [(i, h) for i in todo if (h := all_hashes.get(i.id))]
         for n in range(0, len(hashed), stashbox.FP_BATCH):
             if self._shutting_down:
                 return results
@@ -323,7 +334,7 @@ class SceneMatchingMixin:
                 by_link = [stashbox.scene_slim(BOX, s) for s in await stashbox.scenes_by_url(BOX, pid)]
             else:   # the hash's scene already links this video
                 by_link = [s for s in hits if pid and pid in pmv_ids_in(s.get("urls") or [])]
-            decision = self._decide(item, by_link, hits, blocked)
+            decision = self._decide(item, by_link, hits, blocked, all_hashes.get(item.id) or [])
             status = await self._settle(item, decision, row)
             results[status] += 1
             if status == "linked":
@@ -331,7 +342,7 @@ class SceneMatchingMixin:
                 if self._inexact({"status": "linked", "matched_by": decision["matched_by"], **decision["judged"]}):
                     results["inexact"] += 1
             step["done"] += 1
-        step.update(stage=L("Linking performers"), detail=None)
+            await asyncio.sleep(0)   # videos matched by hash alone make no request: let the app answer
         results["performers"] = await self._link_scene_performers(applied)
         if ids is None:
             results["refreshed"] = await self._refresh_linked_scenes(rows)
@@ -367,11 +378,13 @@ class SceneMatchingMixin:
                 self.db.set_video_scene(item.id, BOX, **{**r, "checked_at": time.time()})
                 continue
             slim = stashbox.scene_slim(BOX, s)
-            await self._apply_scene(item, slim, matched_by=r.get("matched_by") or "link", judged=self._scene_judge(item, slim),
+            judged = await asyncio.to_thread(self._scene_judge, item, slim)   # reads the metadata file
+            await self._apply_scene(item, slim, matched_by=r.get("matched_by") or "link", judged=judged,
                                     user=r.get("linked_by") or "auto", confirmed=r.get("confirmed", False), blocked=r.get("blocked"))
             fresh.append(slim)
             n += 1
             self._scene_step["done"] = n
+            await asyncio.sleep(0)
         await self._link_scene_performers(fresh)
         return n
 
@@ -443,7 +456,7 @@ class SceneMatchingMixin:
         """By hand: scenes by title (or a pasted scene address / id), closest length first."""
         item = self._item_or_raise(video_id)
         self._check_scene_box()
-        hashes = self._video_phashes(item)
+        hashes = await asyncio.to_thread(self._video_phashes, item)
         try:
             sid = stashbox.scene_id_of(q)
             found = [await stashbox.scene(BOX, sid)] if sid else await stashbox.search_scenes(BOX, q)

@@ -17,6 +17,7 @@ import SitesPanel from "../components/SitesPanel.vue";
 import BabepediaPanel from "../components/BabepediaPanel.vue";
 import FaceVideos from "../components/faces/FaceVideos.vue";
 import PerformerPlaceholder from "../components/PerformerPlaceholder.vue";
+import PerformerMerge from "../components/PerformerMerge.vue";
 import { api, qs } from "../lib/api.js";
 import { hasPermission } from "../stores/session.js";
 import { onLibraryChange } from "../stores/live.js";
@@ -60,7 +61,10 @@ const shownAliases = computed(() => p.value?.aliases || local.value?.aliases || 
 const shownBio = computed(() => p.value?.bio || local.value?.bio || "");
 const localLinks = computed(() => local.value?.links || p.value?.more_links || []);
 const findingBp = ref(false); // the Babepedia panel (3.15.0)
-watch(() => props.name, () => { findingBp.value = false; });
+const merging = ref(false);   // 3.17.8: "Merge into…" (PerformerMerge)
+const canNames = hasPermission("names.manage");
+watch(() => props.name, () => { findingBp.value = false; merging.value = false; });
+function merged(into) { merging.value = false; router.replace({ name: "performer", params: { name: into } }); }
 // 3.17.0: matched = a profile on any of ThePornDB / FansDB / StashDB (not everyone is on every site,
 // and not every install has every site's key); the sites in the order set in Server Settings
 const linkedSites = computed(() => (prof.value?.sites || []).filter((s) => s.status === "linked"));
@@ -149,12 +153,15 @@ async function split(n) {
                       :disabled="busy === 'gender'" @click="setGender(g)">{{ { female: $t("Female"), male: $t("Male"), trans: $t("Trans") }[g] }}</button>
             </span>
             <button v-if="canManage && prof.status !== 'unknown'" class="btn btn-ghost btn-sm" @click="findingBp = !findingBp">{{ prof.babepedia ? $t("Babepedia link…") : $t("Link Babepedia…") }}</button>
+            <button v-if="canNames && prof.names?.length" class="btn btn-ghost btn-sm" :title="$t('This is someone you already have: merge all their names into that performer')"
+                    @click="merging = !merging">{{ $t("Merge into…") }}</button>
           </div>
         </div>
       </header>
 
       <PerformerDetailsForm v-if="editingDetails && local" :name="props.name" :details="local.details" @saved="editingDetails = false; load()" @cancel="editingDetails = false" />
       <SitesPanel v-if="prof.status !== 'unknown' && prof.sites?.length" :name="props.name" :sites="prof.sites" :can-manage="canManage" @changed="load" />
+      <PerformerMerge v-if="canNames && merging" :name="props.name" :names="(prof.names || []).map((n) => n.name)" @done="merged" />
       <BabepediaPanel v-if="canManage && findingBp && prof.status !== 'unknown'" :name="props.name" :info="prof.babepedia" :found="prof.babepedia_found || ''" @changed="load" />
       <PhotoChooser v-if="choosing && owner" :performer-id="owner.id" :name="prof.name" @close="choosing = false" @changed="load" />
       <PerformerPhotos v-if="canManage && owner && (showPhotos || owner.custom_photos?.length)" :performer="owner" :several="!p" @changed="load" />

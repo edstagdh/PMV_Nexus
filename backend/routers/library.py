@@ -942,6 +942,16 @@ class NameRuleDelete(BaseModel):
     old: str = Field(min_length=1, max_length=200)
 
 
+class NameDrop(BaseModel):
+    field: str = Field(pattern="^(tags|performers|music)$")
+    name: str = Field(min_length=1, max_length=200)
+
+
+class PerformerMerge(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    into: str = Field(min_length=1, max_length=200)
+
+
 class BulkEdit(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=5000)
     changes: dict[str, dict[str, list[str]]]
@@ -966,6 +976,33 @@ async def rename_name(body: NameRename, user: AuthContext = Depends(require_perm
     """Renames (or merges) a value in every video; remember=True keeps it as a rule for new videos."""
     try:
         return await library_manager.rename_name(body.field, body.old, body.new, body.remember)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/api/names/drop")
+async def drop_name(body: NameDrop, user: AuthContext = Depends(require_permission("names.manage"))):
+    """3.17.8: "Not a performer" (Performers page): off every video, now and later; can be put back."""
+    try:
+        return await library_manager.drop_name(body.field, body.name, user.username)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/api/names/dropped/restore")
+async def restore_dropped_name(body: NameDrop, user: AuthContext = Depends(require_permission("names.manage"))):
+    """3.17.8: Management -> Names -> Put back."""
+    try:
+        return await library_manager.restore_name(body.field, body.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/api/names/merge-performer")
+async def merge_performer(body: PerformerMerge, user: AuthContext = Depends(require_permission("names.manage"))):
+    """3.17.8: performer page -> Merge into…: all their names become the other performer's, remembered."""
+    try:
+        return await library_manager.merge_performer(body.name, body.into)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

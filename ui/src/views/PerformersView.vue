@@ -11,8 +11,11 @@ import Icon from "../components/Icon.vue";
 import PerformerPlaceholder from "../components/PerformerPlaceholder.vue";
 import MultiSelect from "../components/MultiSelect.vue";
 import PageNav from "../components/PageNav.vue";
-import { session, savePref, PREF_OPTIONS } from "../stores/session.js";
+import ActionMenu from "../components/ActionMenu.vue";
+import { session, savePref, PREF_OPTIONS, hasPermission } from "../stores/session.js";
 import { api } from "../lib/api.js";
+import { askConfirm } from "../stores/confirm.js";
+import { toast } from "../stores/toast.js";
 import { onLibraryChange } from "../stores/live.js";
 import { isFavorite, loadBadges } from "../stores/performerBadges.js";
 
@@ -63,6 +66,23 @@ watch([sort, dir, show], () => {
 });
 watch(q, (v) => setQuery({ q: v.trim() ? v : null, page: null }));
 watch(() => route.query.q, (v) => { if ((v || "") !== q.value) q.value = String(v || ""); });
+
+// 3.17.8: ⋮ on a performer not matched to any site -- "Not a performer" (a singer tagged as one):
+// off every video now and on the ones that come later; Management -> Names can put it back.
+const canNames = hasPermission("names.manage");
+function cardActions(p) {
+  return [{ key: "drop", icon: "trash", danger: true, label: t("Not a performer — remove from all videos"), run: () => dropName(p) }];
+}
+async function dropName(p) {
+  const ok = await askConfirm(t("“{name}” is taken off all {n} videos, and off every video downloaded or synced later. Management → Names can put it back.", { name: p.name, n: p.videos }),
+    { title: t("Not a performer?"), ok: t("Remove from all videos"), danger: true });
+  if (!ok) return;
+  try {
+    const r = await api("/api/names/drop", { method: "POST", body: { field: "performers", name: p.name } });
+    toast(t("“{name}” taken off {n} videos", { name: r.name, n: r.videos }), { type: "success" });
+    await load();
+  } catch (err) { toast(err.message || t("That didn't work"), { type: "error" }); }
+}
 
 async function load() {
   try { all.value = (await api("/api/performers/browse")).performers; error.value = ""; }
@@ -247,6 +267,7 @@ const fitSquare = (e) => e.target.classList.toggle("fit", e.target.naturalHeight
       <div class="grid">
         <template v-for="(p, n) in onPage" :key="p.name + p.linked">
           <div v-if="start + n === firstUnlinked && start + n > 0" class="divider"><span>{{ $t("Not matched") }}</span></div>
+          <div class="card-wrap">
           <RouterLink :to="{ name: 'performer', params: { name: p.link } }" class="card-p" :title="sitesOf(p) ? `${p.name} — ${sitesOf(p)}` : p.name">
             <span class="pic">
               <img v-if="p.photo" :src="p.photo" alt="" loading="lazy" decoding="async" @load="fitSquare" @error="p.photo = null">
@@ -255,6 +276,8 @@ const fitSquare = (e) => e.target.classList.toggle("fit", e.target.naturalHeight
             <span class="name"><span v-if="fav(p)" class="fav-mark" :title="$t('One of your favourites')">♥ </span>{{ p.name }}</span>
             <span class="meta muted">{{ $tn("{n} video", "{n} videos", p.videos) }}<template v-if="p.names > 1"> · {{ $t("{n} names", { n: p.names }) }}</template></span>
           </RouterLink>
+          <span v-if="canNames && !matched(p)" class="card-menu"><ActionMenu :list="cardActions(p)" /></span>
+          </div>
         </template>
       </div>
       <footer v-if="list.length" class="foot">
@@ -292,6 +315,10 @@ const fitSquare = (e) => e.target.classList.toggle("fit", e.target.naturalHeight
 .divider { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem; color: var(--text-dim); font-size: 0.75rem;
   text-transform: uppercase; letter-spacing: 0.06em; margin-top: 0.5rem; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.card-wrap { position: relative; min-width: 0; }
+.card-menu { position: absolute; top: 0.3rem; right: 0.3rem; border-radius: var(--radius-sm); background: rgb(0 0 0 / 0.5); color: #fff; opacity: 0; transition: opacity 0.15s; }
+.card-wrap:hover .card-menu, .card-menu:focus-within, .card-menu:has(.active) { opacity: 1; }
+@media (hover: none) { .card-menu { opacity: 1; } }
 .card-p { display: flex; flex-direction: column; gap: 0.3rem; color: var(--text); text-decoration: none; min-width: 0; }
 .pic { display: block; aspect-ratio: 2 / 3; border-radius: var(--radius); overflow: hidden; background: var(--panel-2); transition: transform 0.15s, box-shadow 0.15s; }
 .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }

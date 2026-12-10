@@ -528,12 +528,13 @@ class LocalUploadMixin:
                 existing = self._items.get(item_id)
                 if existing is not None and existing.status != "failed":
                     raise UploadError(L("This video was added to the library while your file was being checked, so your file wasn't added (it was deleted)"), 409)
-                shutil.move(str(path), str(final))    # the same drive as .incoming: a rename
+                await asyncio.to_thread(shutil.move, str(path), str(final))    # the same drive as .incoming: a rename
                 self._items[item.id] = item
                 self.db.save_item(item)
             self._remove_upload_files(up)
         else:
-            shutil.move(str(path), str(final))
+            # 3.17.8: in a worker thread -- another drive than .incoming makes it a copy of the whole file
+            await asyncio.to_thread(shutil.move, str(path), str(final))
             self._remove_upload_files(up)
             item = LibraryItem(
                 id=item_id, url=f"local:{item_id}", site="local", status="done",
@@ -586,7 +587,7 @@ class LocalUploadMixin:
                     "tags": item.tags, "models": item.performers, "music": item.music,
                     "content_flags": up["flags"], "video_details": tech,
                 }
-            atomic.write_text(meta_path, json.dumps(meta, indent=2, ensure_ascii=False))
+            await asyncio.to_thread(atomic.write_text, meta_path, json.dumps(meta, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
             async with self._lock:
                 if item.id not in self._items:
                     return

@@ -776,6 +776,17 @@ How it works:
   backup (they can't be downloaded again). Performers not on ThePornDB can have photos too (the first one replaces
   their placeholder); if they're matched to ThePornDB later, their photos move to the profile.
 
+### Not a performer, merging performers (3.17.8)
+
+- **Not a performer**: on the Performers page, ⋮ on a performer not matched to any site → **Not a performer — remove
+  from all videos**. For a name that was tagged by mistake (a singer, say): it's taken off every video, and stays off
+  whatever brings it again (a new download, a sync, Repair / update, PMVStash). **Management → Names → Removed from
+  every video** lists them; **Put back** lets the name come again and returns it to the videos it was taken off.
+- **Merge into…** on a performer's page (with the Names permission): for someone you already have under another name.
+  Pick the performer (matched ones first): every name of this one becomes theirs in every video, and is remembered for
+  videos that come later (it's the merge of Management → Names with **Remember** on; **Remembered fixes** there shows
+  it, and **Forget** stops it for later videos).
+
 ### PMVStash (3.17.7)
 
 [PMVStash](https://pmvstash.org) is a stash-box for PMVs (like StashDB / FansDB, but for PMVs). With its API key in
@@ -903,6 +914,11 @@ record (**Copy** copies it; **Copy error details** only the traceback, which als
 goes — Management → Logs, the log file (`data/logs/backend.log`) and the console — the level (Debug, Info, Warning,
 Error), when a new log file starts and how long old ones are kept, how long Management → Logs keeps entries, and how
 client addresses are shown (pseudonym, last part only, full or not at all). Changes apply right away.
+
+**The app stopped answering for a while?** (3.17.8) Every page is answered by one main loop in the server; when some
+work holds it up for a second or more, the log has a warning saying where (search Management → Logs for “held up”):
+“The app is held up (no answer for 1.0 s) by: …” and, once it's over, how long it lasted. Sending that line along with
+a report points straight at the cause.
 
 **Songs (finding the music in a video).** A video's ⋮ menu → **Find songs** listens to it: every 30 seconds a
 12-second sample of its sound is recognised by **Shazam** (free, no key). Only these short sound samples leave the

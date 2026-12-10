@@ -291,6 +291,7 @@ class DuplicateWorkerMixin:
         untouched -- it is a separate feature."""
         cleared = 0
         async with self._lock:
+            changed = []
             for item in self._items.values():
                 if item.dup_phash_sequence or item.dup_phash_source_hash:
                     item.dup_phash_sequence = []
@@ -298,8 +299,10 @@ class DuplicateWorkerMixin:
                     item.dup_phash_source_hash = None
                     item.dup_phash_source_size = None
                     item.dup_phash_source_mtime = None
-                    self.db.save_item(item)
+                    changed.append(item)
                     cleared += 1
+            if changed:
+                self.db.save_items(changed)   # 3.17.8: one commit (was one per video)
         self.db.clear_duplicate_matches()
         self.db.set_app_state("dup_algo_version", dupfinder.ALGO_VERSION)
         logger.info("Duplicate finder upgrade: discarded old matches and legacy hashes of {} item(s)", cleared)

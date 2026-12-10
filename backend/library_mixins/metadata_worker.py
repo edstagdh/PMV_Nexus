@@ -167,7 +167,7 @@ class MetadataWorkerMixin:
                     else:
                         meta_dict = meta.to_dict()
                     meta_path = cache_creator_dir / f"{base_name}.json"
-                    atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
+                    await asyncio.to_thread(atomic.write_text, meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
                     metadata_path = str(meta_path)
                 except Exception:
                     logger.warning("Early metadata JSON write failed for {}, will retry during download", item.id)

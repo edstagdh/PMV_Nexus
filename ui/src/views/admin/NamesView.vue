@@ -89,6 +89,14 @@ async function rename(old, to, rememberIt = remember.value) {
   } catch (err) { toast(err.message || t("Could not rename"), { type: "error" }); }
   finally { busy.value = false; }
 }
+// 3.17.8: names marked "Not a performer" (Performers page) -- kept off every video; Put back
+async function putBack(d) {
+  try {
+    const r = await api("/api/names/dropped/restore", { method: "POST", body: { field: field.value, name: d.name } });
+    toast(tn("“{name}” put back on {n} video", "“{name}” put back on {n} videos", r.videos, { name: r.name }), { type: "success" });
+    await load();
+  } catch (err) { toast(err.message || t("That didn't work"), { type: "error" }); }
+}
 async function forget(rule) {
   try {
     await api("/api/names/rules/delete", { method: "POST", body: { field: field.value, old: rule.old } });
@@ -164,6 +172,18 @@ async function forget(rule) {
         <li v-for="r in data.rules" :key="r.old">
           <span class="nm">{{ r.old }}</span><Icon name="right" :size="14" /><span class="nm good">{{ r.new }}</span>
           <button class="btn btn-ghost btn-sm" style="margin-inline-start: auto" @click="forget(r)">{{ $t("Forget") }}</button>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="data?.dropped?.length" class="card block">
+      <h2>{{ $t("Removed from every video") }} <span class="count">{{ data.dropped.length }}</span></h2>
+      <p class="muted small">{{ $t("Marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.") }}</p>
+      <ul class="list">
+        <li v-for="d in data.dropped" :key="d.name">
+          <span class="nm">{{ d.name }}</span>
+          <span class="muted small">{{ $tn("taken off {n} video", "taken off {n} videos", d.videos) }}<template v-if="d.by"> · {{ d.by }}</template></span>
+          <button class="btn btn-ghost btn-sm" style="margin-inline-start: auto" @click="putBack(d)">{{ $t("Put back") }}</button>
         </li>
       </ul>
     </section>

@@ -383,7 +383,7 @@ class DownloadWorkerMixin:
                 # between) left that one behind as "untracked"
                 own_meta = Path(item.metadata_path) if item.metadata_path else None
                 meta_path = own_meta if own_meta is not None and own_meta.parent.is_dir() else cache_creator_dir / f"{base_name}.json"
-                atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
+                await asyncio.to_thread(atomic.write_text, meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
                 item.metadata_path = str(meta_path)
 
                 # surface the key technical facts directly on the item so the

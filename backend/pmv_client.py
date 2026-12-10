@@ -218,7 +218,7 @@ class PMVClient:
             done = 0
             with open(tmp_path, "wb") as f:
                 async for chunk in resp.aiter_bytes(chunk_size=self.settings.download.chunk_size_kb * 1024):
-                    f.write(chunk)
+                    await asyncio.to_thread(f.write, chunk)   # 3.17.8: a busy disk doesn't hold up the app
                     done += len(chunk)
                     if progress_cb:
                         progress_cb(done, total)

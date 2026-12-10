@@ -45,7 +45,8 @@ class BabepediaMixin:
     _bp_by_pid: dict = {}
 
     # ---------------------------------------------------------------- state (performers._perf_load)
-    def _load_babepedia(self, names: dict, by_id: dict) -> None:
+    def _read_babepedia(self, names: dict, by_id: dict) -> tuple[dict, dict, dict]:
+        """3.17.8: (rows, photos, by profile) -- only reads (can run in a worker thread); _perf_apply keeps them."""
         import json
         rows = {}
         for r in self.db.performer_babepedia_rows():
@@ -62,15 +63,13 @@ class BabepediaMixin:
             if pid not in by_id or pid in photos:
                 continue           # one Babepedia page per profile: the first name's
             photos[pid] = [str(folder / n) for n in (r["data"].get("photos") or []) if _safe_photo_name(n) and (folder / n).is_file()]
-        self._perf_bp = rows
-        self._perf_bp_photos = photos
         by_pid: dict = {}                  # 3.15.1: profile id -> (name key, row), the first name's (_bp_of)
         for key, r in sorted(rows.items()):
             nrow = names.get(key)
             pid = nrow.get("performer_id") if nrow and nrow.get("status") == "linked" else None
             if pid in by_id and pid not in by_pid:
                 by_pid[pid] = (key, r)
-        self._bp_by_pid = by_pid
+        return rows, photos, by_pid
 
     def _bp_of(self, owner: str) -> Optional[tuple[str, dict]]:
         """(name key, row) of the Babepedia link of a profile (any of its names) or of a local id."""
@@ -125,7 +124,7 @@ class BabepediaMixin:
         keys = keys | {key} if unlinked else keys - {key}
         self.db.set_app_state("bp_unlinked", sorted(keys))
 
-    def babepedia_link(self, name: str, url: str, user: str, *, read: bool = True) -> dict:
+    def babepedia_link(self, name: str, url: str, user: str, *, read: bool = True, reload: bool = True) -> dict:
         """Links a name to its Babepedia page (by hand, or by site_links.py with user "auto").
         The page is read in the background (read=True) or by the next run of babepedia_all."""
         self._perf_load()
@@ -146,7 +145,8 @@ class BabepediaMixin:
             self.db.set_performer_babepedia(row)
         if user != "auto":
             self._note_bp_unlinked(key, False)
-        self._perf_load(force=True)
+        if reload:   # 3.17.8: the link pass (async) reads the tables in a worker thread after (_perf_reload)
+            self._perf_load(force=True)
         logger.info("Performer '{}' linked to Babepedia {} by {}", name, slug, user)
         if read:
             task = asyncio.get_running_loop().create_task(self._read_one_tracked(key, name))
@@ -207,7 +207,7 @@ class BabepediaMixin:
         if got:
             data.update({k: got[k] for k in ("name", "profile", "uploads", "galleries", "read_at")})
         self.db.set_performer_babepedia({**row, "data": data, "status": status, "note": note, "checked_at": time.time()})
-        self._perf_load(force=True)
+        await self._perf_reload()
         if status != "ok":
             logger.info("Babepedia page of '{}' not read: {}", row["slug"], note)
             return status

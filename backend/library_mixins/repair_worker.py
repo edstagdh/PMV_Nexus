@@ -18,6 +18,7 @@ from ..notifications import notify, resolve, title_of, video_link
 from .. import sources
 from ._helpers import extract_tags_performers_music_from_meta_dict, is_broken_file, safe_name
 from .. import atomic
+from ..spellings import spellings   # 3.17.8
 
 
 class RepairWorkerMixin:
@@ -372,7 +373,7 @@ class RepairWorkerMixin:
             if existing_meta_dict is not None and not existing_meta_dict.get("timeline_thumbnails"):
                 existing_meta_dict["timeline_thumbnails"] = item.timeline_thumbnails
                 try:
-                    atomic.write_text(meta_file_path, json.dumps(existing_meta_dict, indent=2, ensure_ascii=False))
+                    await asyncio.to_thread(atomic.write_text, meta_file_path, json.dumps(existing_meta_dict, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
                     logger.info(
                         "Repair / update for {}: synced {} timeline thumbnail(s) from the database into the "
                         "metadata JSON file on disk (no PMVHaven fetch needed)",
@@ -676,7 +677,7 @@ class RepairWorkerMixin:
         meta_dict.setdefault("video_details", {})
         meta_dict["video_details"].update(tech_info)
         try:
-            atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
+            await asyncio.to_thread(atomic.write_text, meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
             if item.metadata_path != str(meta_path):
                 # recorded at once, so a problem reading the details below can't leave the file untracked
                 async with self._lock:
@@ -684,6 +685,8 @@ class RepairWorkerMixin:
                     item.touch()
                     self.db.save_item(item)
             new_tags, new_performers, new_music = extract_tags_performers_music_from_meta_dict(meta_dict)
+            new_performers = spellings.without_dropped("performers", new_performers)   # 3.17.8: "not a performer"
+            new_tags = spellings.without_dropped("tags", new_tags)
             new_description = meta_dict.get("description") or item.description
             new_ratings = meta.rating_percent or item.ratings
             # Compare against what was already on the item before this run

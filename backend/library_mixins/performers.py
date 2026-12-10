@@ -309,6 +309,18 @@ class PerformersMixin:
     def _perf_load(self, force: bool = False) -> None:
         if self._perf_loaded and not force:
             return
+        self._perf_apply(self._perf_read())
+
+    async def _perf_reload(self) -> None:
+        """3.17.8: _perf_load(force=True) for async code: the tables are read and decoded in a worker
+        thread (with thousands of profiles that took ~0.2 s+, and checked photo files on disk), then
+        swapped in here on the app's loop all at once -- so nothing ever sees half old, half new.
+        Anything written to the database after the read is picked up by the next reload (every
+        writer saves to the database first)."""
+        self._perf_apply(await asyncio.to_thread(self._perf_read))
+
+    def _perf_read(self) -> dict:
+        """Everything _perf_apply keeps, read from the database -- reads only (3.17.8: may run in a thread)."""
         by_id = {}
         for row in self.db.performer_rows():
             row["data"] = json.loads(row["data"] or "{}")
@@ -327,8 +339,7 @@ class PerformersMixin:
         custom: dict[str, list[dict]] = {}
         for c in self.db.custom_photo_rows():
             custom.setdefault(c["performer_id"], []).append(c)
-        self._perf_custom = custom
-        self._perf_local = {r["name_key"]: r for r in self.db.performer_local_rows()}
+        local = {r["name_key"]: r for r in self.db.performer_local_rows()}
         sb: dict = {}
         for r in self.db.performer_stashbox_rows():
             try:
@@ -336,7 +347,6 @@ class PerformersMixin:
             except ValueError:
                 r["data"] = {}
             sb[(r["name_key"], r["box"])] = r
-        self._perf_sb = sb
         # 3.12.0: photos of FansDB / StashDB for names linked to a ThePornDB profile (file names in
         # the performer-photos folder, kept in the link's row), FansDB first
         folder = self.performer_photos_dir()
@@ -351,12 +361,20 @@ class PerformersMixin:
                 f = folder / n
                 if _safe_photo_name(n) and str(f) not in sb_photos.get(pid, []) and f.is_file():
                     sb_photos.setdefault(pid, []).append(str(f))
-        self._perf_sb_photos = sb_photos
-        self._perf_picks = self._load_picks()   # 3.15.0 (photo_picks.py)
-        self._load_babepedia(names, by_id)      # 3.15.0 (babepedia_links.py): _perf_bp, _perf_bp_photos
-        self._perf_by_id = by_id
-        self._perf_by_tpdb = {r["tpdb_id"]: r for r in by_id.values() if r.get("tpdb_id")}
-        self._perf_names = names
+        return {"by_id": by_id, "names": names, "custom": custom, "local": local, "sb": sb, "sb_photos": sb_photos,
+                "picks": self._load_picks(),                    # 3.15.0 (photo_picks.py)
+                "bp": self._read_babepedia(names, by_id)}       # 3.15.0 (babepedia_links.py)
+
+    def _perf_apply(self, snap: dict) -> None:
+        self._perf_custom = snap["custom"]
+        self._perf_local = snap["local"]
+        self._perf_sb = snap["sb"]
+        self._perf_sb_photos = snap["sb_photos"]
+        self._perf_picks = snap["picks"]
+        self._perf_bp, self._perf_bp_photos, self._bp_by_pid = snap["bp"]
+        self._perf_by_id = snap["by_id"]
+        self._perf_by_tpdb = {r["tpdb_id"]: r for r in snap["by_id"].values() if r.get("tpdb_id")}
+        self._perf_names = snap["names"]
         self._perf_loaded = True
         self._links_cache = None   # 3.14.0 (performer_photos._profile_links)
         spellings.set_resolver("performers", self._performer_display_name)
@@ -989,16 +1007,19 @@ class PerformersMixin:
             raise PerformerError(str(exc), 502) from None
 
     async def stashbox_link(self, name: str, box: str, sb_id: str, user: str, photos: bool = True,
-                            profile: Optional[dict] = None) -> dict:
+                            profile: Optional[dict] = None, reload: bool = True, lib: Optional[dict] = None) -> dict:
         """Links a name to a FansDB / StashDB profile. Not on ThePornDB: the profile's details
         fill what wasn't typed in (what was typed in is kept), its links are added, and its photos
         are saved as the performer's own (3.14.0: portrait ones, up to MAX_PHOTOS from the sites). On ThePornDB: only its
-        page, links and what the ThePornDB profile leaves empty are shown."""
+        page, links and what the ThePornDB profile leaves empty are shown.
+        3.17.8: reload=False (many links in a row, photos=False): the performer tables aren't read
+        again after this link (each reading took ~0.2 s with thousands of profiles, holding up the
+        whole app) -- the caller reads them once at the end; lib = _library_performer_names()."""
         if box not in stashbox.BOXES:
             raise PerformerError(L("Unknown site"))
         self._perf_load()
         key = fold(name)
-        lib = self._library_performer_names()
+        lib = lib if lib is not None else self._library_performer_names()
         if key not in lib:
             raise PerformerError(L('No videos with this performer'))
         try:   # 3.17.3: profile = already read (refreshing many at once: stashbox.performers)
@@ -1016,6 +1037,9 @@ class PerformersMixin:
                                        {"details": sbd, "images": stashbox.images(p)[:60], "gender": stashbox.gender(p),
                                         **({"photos": kept} if kept else {}),
                                         **({k: bd[k] for k in ("tried", "src", "rule") if k in bd} if same else {})}, user)
+        if not reload:   # seen by the next links of the batch (the row as the reload would make it)
+            self._perf_sb[(key, box)] = {"name_key": key, "box": box, "sb_id": p["id"], "name": p.get("name") or name,
+                                         "data": {}, "fetched_at": time.time(), "linked_by": user}
         row = self._perf_names.get(key)
         on_tpdb = bool(row and row.get("status") == "linked" and row.get("performer_id") in self._perf_by_id)
         added_photos = filled = 0
@@ -1041,16 +1065,19 @@ class PerformersMixin:
             g = stashbox.gender(p)
             if g and (self._perf_local.get(key) or {}).get("gender") in (None, "unknown"):
                 self.db.upsert_performer_local(self._local_id(key), key, lib[key][0], g)
-            self._perf_load(force=True)
+            if reload or photos:
+                await self._perf_reload()
             if photos:   # 3.14.0: portrait, not like one shown, up to MAX_PHOTOS from the sites (performer_photos.py)
                 added_photos = (await self.fill_local_photos(key))["added"]
         else:
-            self._perf_load(force=True)
+            if reload or photos:
+                await self._perf_reload()
             old = [n for n in (before.get("data") or {}).get("photos") or [] if n not in kept]
             self._remove_sb_photo_files(old)       # an earlier link of this site to someone else
             if photos:   # 3.12.0: shown after ThePornDB's while there's room; 3.14.0: by the rules (performer_photos.py)
                 added_photos = (await self.fill_profile_photos(row["performer_id"]))["added"]
-        self._perf_load(force=True)
+        if reload:
+            await self._perf_reload()
         logger.info("Performer {} linked to {} {} by {} ({} details filled, {} photos)", name, label, p["id"], user, filled, added_photos)
         return {"ok": True, "box": box, "id": p["id"], "name": p.get("name"), "filled": filled, "photos": added_photos,
                 "on_tpdb": on_tpdb}
@@ -1444,7 +1471,7 @@ class PerformersMixin:
                 logger.warning("Couldn't delete the replaced photo {}: {}", c["path"], exc)
         if keep_main:  # the replacement stays "shown first" like the one it replaced
             self.db.set_custom_photo_main(performer_id, photo_id)
-        self._perf_load(force=True)
+        await self._perf_reload()
         logger.debug("Photo added to performer {} by {} ({} KB → {} KB WebP)", owner_name, user,
                     len(data) // 1024, len(webp) // 1024)
         return {"id": photo_id, "size": len(webp), "original_size": len(data)}
@@ -1461,7 +1488,8 @@ class PerformersMixin:
             raise PerformerError(str(exc)) from None
         return await self.add_custom_photo(performer_id, data, user)
 
-    def remove_custom_photo(self, performer_id: str, photo_id: str) -> None:
+    def remove_custom_photo(self, performer_id: str, photo_id: str, reload: bool = True) -> None:
+        """3.17.8: reload=False when removing several in a row -- the caller reads the tables once after."""
         path = self.custom_photo_file(performer_id, photo_id)
         if not path:
             raise PerformerError(L('Photo not found'))
@@ -1470,7 +1498,8 @@ class PerformersMixin:
             os.unlink(path)
         except OSError as exc:
             logger.warning("Couldn't delete the removed photo {}: {}", path, exc)
-        self._perf_load(force=True)
+        if reload:
+            self._perf_load(force=True)
 
     def set_main_custom_photo(self, performer_id: str, photo_id: Optional[str]) -> None:
         if photo_id and not self.custom_photo_file(performer_id, photo_id):

@@ -50,7 +50,99 @@ class NamesMixin:
         names = [{"value": v, "count": n, "shown": spellings.canonical(field, v)} for v, n in counts.items()]
         names.sort(key=lambda r: (-r["count"], r["value"].casefold()))
         rules = [{"old": k, "new": v} for k, v in sorted(spellings.rules(field).items())]
-        return {"names": names, "rules": rules}
+        dropped = [{"name": d["name"], "videos": len(d.get("videos") or []), "at": d.get("at"), "by": d.get("by")}
+                   for d in spellings.drops(field)]   # 3.17.8: "not a performer"
+        return {"names": names, "rules": rules, "dropped": dropped}
+
+    # ------------------------------------------------------------ 3.17.8: not a performer / merge into another
+    def _same_shown(self, field: str, name: str) -> list[str]:
+        """Every stored spelling shown as `name` (a remembered fix, another case, a ThePornDB alias)."""
+        key = spellings.key(field, name)
+        out = {}
+        for item in self._named_items():
+            for v in getattr(item, field) or []:
+                if fold(v) == fold(name) or spellings.key(field, v) == key:
+                    out.setdefault(fold(v), v)
+        return list(out.values())
+
+    async def drop_name(self, field: str, name: str, user: str) -> dict:
+        """Takes `name` (and the spellings shown as it) off every video, and keeps it off the videos
+        that come later (LibraryItem._drop_not_names on every save). Remembers which videos had it,
+        for "Put back" (Management -> Names)."""
+        if field not in ("tags", "performers", "music"):
+            raise ValueError(L('Unknown field'))
+        name = _clean(name)
+        variants = self._same_shown(field, name) or [name]
+        keys = {fold(v) for v in variants}
+        changed = []
+        async with self._lock:
+            for item in self._named_items():
+                if any(fold(v) in keys for v in getattr(item, field) or []) or \
+                        any(fold(v) in keys for v in item.user_edits.get(field) or []):
+                    changed.append(item)
+            shown = spellings.canonical(field, name)
+            for v in variants:
+                spellings.drop(field, v, [i.id for i in changed], user)
+            for item in changed:
+                item.touch()
+            if changed:
+                self.db.save_items(changed)   # the save takes the name off (models._drop_not_names)
+        self.db._note_change([field, "spellings", "names"])
+        logger.info("'{}' marked as not a {} by {}: taken off {} video(s){}", shown, field.rstrip("s"), user, len(changed),
+                    f" (also written {', '.join(v for v in variants if v != name)})" if len(variants) > 1 else "")
+        return {"videos": len(changed), "name": shown}
+
+    async def restore_name(self, field: str, name: str) -> dict:
+        """Put back: the name may come again, and goes back on the videos it was taken off."""
+        if field not in ("tags", "performers", "music"):
+            raise ValueError(L('Unknown field'))
+        entry = spellings.undrop(field, name)
+        if not entry:
+            raise ValueError(L('Not in the list'))
+        # the other spellings dropped with it at the same moment go too
+        for d in spellings.drops(field):
+            if d.get("at") == entry.get("at"):
+                spellings.undrop(field, d["name"])
+        changed = []
+        async with self._lock:
+            for item_id in entry.get("videos") or []:
+                item = self._items.get(item_id)
+                if not item or item.status == "merged":
+                    continue
+                if field in item.user_edits:
+                    item.user_edits[field] = list(dict.fromkeys([*item.user_edits[field], entry["name"]]))
+                setattr(item, field, list(dict.fromkeys([*(getattr(item, field) or []), entry["name"]])))
+                item.touch()
+                changed.append(item)
+            if changed:
+                self.db.save_items(changed)
+        self.db._note_change([field, "spellings", "names"])
+        logger.info("'{}' put back on {} video(s)", entry["name"], len(changed))
+        return {"videos": len(changed), "name": entry["name"]}
+
+    async def merge_performer(self, name: str, into: str) -> dict:
+        """Performer page -> Merge into…: every name of this performer becomes `into` in every video,
+        remembered for videos that come later (rename_name with remember)."""
+        self._perf_load()
+        self._index_people()
+        lib = self._library_performer_names()
+        key, into_key = fold(_clean(name)), fold(_clean(into))
+        if not key or not into_key:
+            raise ValueError(L('Both names are needed'))
+        if into_key not in lib:
+            into_key = self._key_for_shown_name(into_key, lib) or into_key
+        if into_key not in lib:
+            raise ValueError(L('No videos with this performer'))
+        own = set(self._person_keys(key)) | {fold(v) for v in self._same_shown("performers", name)}
+        if into_key in own or own & set(self._person_keys(into_key)):
+            raise ValueError(L("That's the same performer"))
+        target = spellings.canonical("performers", lib[into_key][0])
+        names = [lib[k][0] for k in own if k in lib] or [name]
+        total = 0
+        for old in names:
+            total += (await self.rename_name("performers", old, target, True))["videos"]
+        logger.info("Performer '{}' merged into '{}' ({}; {} video(s))", name, target, ", ".join(names), total)
+        return {"videos": total, "into": target, "names": names}
 
     def possible_typos(self, field: str, limit: int = 200) -> list[dict]:
         """Pairs of names 1-2 letters apart: {a, b, a_count, b_count, score}; `a` is the more used one."""

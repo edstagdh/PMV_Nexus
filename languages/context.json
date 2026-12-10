@@ -1955,6 +1955,7 @@
   "ui/src/views/admin/NamesView.vue"
  ],
  "Could not load the performers": [
+  "ui/src/components/PerformerMerge.vue",
   "ui/src/views/PerformersView.vue"
  ],
  "Could not load the photos": [
@@ -2998,6 +2999,9 @@
   "ui/src/components/admin/FramesPanel.vue",
   "ui/src/components/admin/StoryboardsPanel.vue"
  ],
+ "Every video with “{name}” gets “{into}” instead, and videos that come later too. This can't be undone from here (Management → Names → remembered fixes stops it for later videos).": [
+  "ui/src/components/PerformerMerge.vue"
+ ],
  "Every week": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -4030,6 +4034,9 @@
  "Is it running? Is the network up? This page comes back by itself once the connection does.": [
   "ui/src/App.vue"
  ],
+ "Is this someone you already have? Pick them: all of this performer's names are merged into theirs.": [
+  "ui/src/components/PerformerMerge.vue"
+ ],
  "it can't be recovered": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -4743,6 +4750,9 @@
  "Mark these {n} matches as Not them?": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
  "Marked as not duplicates": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -4785,7 +4795,8 @@
   "ui/src/views/PerformersView.vue"
  ],
  "matched": [
-  "backend/activity.py"
+  "backend/activity.py",
+  "ui/src/components/PerformerMerge.vue"
  ],
  "Matched by a perceptual hash that differs a little, or lengths that differ. Check them in Maintenance → PMVStash: “Looks right” or “Undo”.": [
   "backend/library_mixins/scene_matching.py"
@@ -4863,10 +4874,20 @@
   "ui/src/App.vue"
  ],
  "Merge": [
+  "ui/src/components/PerformerMerge.vue",
   "ui/src/views/admin/NamesView.vue"
+ ],
+ "Merge into": [
+  "ui/src/components/PerformerMerge.vue"
+ ],
+ "Merge into {into}?": [
+  "ui/src/components/PerformerMerge.vue"
  ],
  "Merge into “{name}”": [
   "ui/src/views/admin/NamesView.vue"
+ ],
+ "Merge into…": [
+  "ui/src/views/PerformerView.vue"
  ],
  "Merge “{old}” into “{new}”? Every video with “{old}” gets “{new}” instead ({new} already has {n} videos).": [
   "ui/src/views/admin/NamesView.vue"
@@ -4879,6 +4900,9 @@
  ],
  "merged into another video as its duplicate — not downloaded": [
   "ui/src/components/AddVideoDialog.vue"
+ ],
+ "Merged into “{into}”: {n} videos changed": [
+  "ui/src/components/PerformerMerge.vue"
  ],
  "Method": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -5478,6 +5502,7 @@
   "ui/src/views/PlaylistView.vue"
  ],
  "No videos with this performer": [
+  "backend/library_mixins/names.py",
   "backend/library_mixins/performers.py"
  ],
  "No videos with this performer.": [
@@ -5499,6 +5524,7 @@
   "ui/src/components/admin/CredentialsPanel.vue"
  ],
  "Nobody matches.": [
+  "ui/src/components/PerformerMerge.vue",
   "ui/src/views/PerformersView.vue"
  ],
  "Nobody on The Wall yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.": [
@@ -5544,6 +5570,12 @@
  ],
  "Not a frame from the player": [
   "backend/routers/system.py"
+ ],
+ "Not a performer — remove from all videos": [
+  "ui/src/views/PerformersView.vue"
+ ],
+ "Not a performer?": [
+  "ui/src/views/PerformersView.vue"
  ],
  "Not a usable crop": [
   "backend/images.py"
@@ -5635,6 +5667,9 @@
  ],
  "not in the download or cache folder": [
   "backend/library_mixins/file_check.py"
+ ],
+ "Not in the list": [
+  "backend/library_mixins/names.py"
  ],
  "Not installed": [
   "ui/src/components/LanguageSettings.vue"
@@ -6795,6 +6830,9 @@
  "Public playlists from other users": [
   "ui/src/views/PlaylistsView.vue"
  ],
+ "Put back": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
  "Put these {n} matches back to waiting?": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -7066,6 +7104,9 @@
  "Reading the page and its galleries": [
   "backend/library_mixins/babepedia_links.py"
  ],
+ "Reading the performers' PMVStash profiles": [
+  "backend/library_mixins/scene_matching.py"
+ ],
  "Reading the videos": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -7187,6 +7228,9 @@
  "Remove every waiting match with a score below {score}, for everyone? Approved and Not them stay. They can come back only if a later scan finds them at or above “Suggest from”.": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Remove from all videos": [
+  "ui/src/views/PerformersView.vue"
+ ],
  "Remove from the chosen": [
   "ui/src/components/PhotoChooser.vue"
  ],
@@ -7267,6 +7311,9 @@
  ],
  "Removed by you, not added again: {list}": [
   "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "Removed from every video": [
+  "ui/src/views/admin/NamesView.vue"
  ],
  "Removed from Favorites": [
   "ui/src/components/FavoriteButton.vue"
@@ -7789,6 +7836,9 @@
  ],
  "Search frame": [
   "ui/src/lib/pmvSkin.js"
+ ],
+ "Search performers": [
+  "ui/src/components/PerformerMerge.vue"
  ],
  "Search performers…": [
   "ui/src/components/FilterPanel.vue"
@@ -8679,6 +8729,9 @@
  "tags: {values}": [
   "ui/src/lib/libraryQuery.js"
  ],
+ "taken off {n} videos": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
  "Takes its tags and performers off; this scene is never matched with the video again": [
   "ui/src/components/scenes/ScenePanel.vue"
  ],
@@ -8753,6 +8806,7 @@
   "ui/src/components/LanguageSettings.vue",
   "ui/src/components/NotificationBell.vue",
   "ui/src/components/PerformerDetailsForm.vue",
+  "ui/src/components/PerformerMerge.vue",
   "ui/src/components/PerformerPhotos.vue",
   "ui/src/components/PhotoChooser.vue",
   "ui/src/components/SitePicker.vue",
@@ -8767,6 +8821,7 @@
   "ui/src/components/songs/SongSuggestion.vue",
   "ui/src/lib/actions.js",
   "ui/src/views/PerformerView.vue",
+  "ui/src/views/PerformersView.vue",
   "ui/src/views/TasksView.vue",
   "ui/src/views/admin/BackupsView.vue",
   "ui/src/views/admin/NamesView.vue",
@@ -8849,6 +8904,9 @@
  ],
  "That's the folder already in use": [
   "backend/library_mixins/app_folders.py"
+ ],
+ "That's the same performer": [
+  "backend/library_mixins/names.py"
  ],
  "That's {n} downloads at the same time. More than 2 often gets downloads refused or slowed down by the site. Save anyway?": [
   "ui/src/components/admin/ProxyPanel.vue"
@@ -9441,6 +9499,9 @@
  ],
  "This is a built-in system job -- it can be disabled, but not deleted": [
   "backend/library_mixins/scheduler_worker.py"
+ ],
+ "This is someone you already have: merge all their names into that performer": [
+  "ui/src/views/PerformerView.vue"
  ],
  "This is the last video of the playlist": [
   "ui/src/components/VideoPlayer.vue"
@@ -11195,6 +11256,7 @@
   "ui/src/stores/notifications.js"
  ],
  "{n} videos": [
+  "ui/src/components/PerformerMerge.vue",
   "ui/src/components/admin/PerformersPanel.vue",
   "ui/src/components/admin/SpellingsPanel.vue",
   "ui/src/lib/i18n.js",
@@ -11393,6 +11455,9 @@
  "“{name}” is empty.": [
   "ui/src/views/UploadView.vue"
  ],
+ "“{name}” is taken off all {n} videos, and off every video downloaded or synced later. Management → Names can put it back.": [
+  "ui/src/views/PerformersView.vue"
+ ],
  "“{name}” isn't {performer}? It stops being shown as {performer}, won't be merged into that profile again, and is looked up on its own.": [
   "ui/src/views/PerformerView.vue"
  ],
@@ -11402,8 +11467,14 @@
  "“{name}” linked to {site}: {profile}": [
   "ui/src/components/SitePicker.vue"
  ],
+ "“{name}” put back on {n} videos": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
  "“{name}” split off": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "“{name}” taken off {n} videos": [
+  "ui/src/views/PerformersView.vue"
  ],
  "“{old}” → “{new}” in {n} videos": [
   "ui/src/views/admin/NamesView.vue"

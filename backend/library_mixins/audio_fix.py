@@ -84,7 +84,7 @@ class AudioFixMixin:
                 meta_dict = json.loads(meta_path.read_text(encoding="utf-8"))
                 meta_dict.setdefault("video_details", {}).update(tech_info)
                 meta_dict["video_details"]["Audio converted to AAC"] = True
-                atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
+                await asyncio.to_thread(atomic.write_text, meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
             except (OSError, ValueError):
                 logger.warning("Could not update the metadata file of {} after converting its audio", item.id)
         source_hash = None

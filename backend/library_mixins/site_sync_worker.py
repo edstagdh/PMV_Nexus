@@ -9,6 +9,7 @@ The metadata JSON sidecar is updated too (merged the same way repair does),
 otherwise "Sync database from files" would put the old values back."""
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from pathlib import Path
@@ -24,6 +25,7 @@ from ..pmv_api import BULK_LIMIT, PMVApiClient, PMVApiError
 from ..pmv_details import _format_rating
 from ._helpers import extract_tags_performers_music_from_meta_dict
 from ..pmv_details import extract_creators
+from ..spellings import spellings   # 3.17.8
 from .core import JobBlockedError
 
 STATE_KEY = "site_sync_last_result"
@@ -53,6 +55,8 @@ def compute_changes(item, video: dict) -> tuple[dict, dict]:
     apply: dict = {}
     report: dict = {}
     tags, performers, music = extract_tags_performers_music_from_meta_dict(video)
+    # 3.17.8: names marked "not a performer" (etc.) are never kept, so they're no change either
+    tags, performers, music = (spellings.without_dropped(f, v) for f, v in (("tags", tags), ("performers", performers), ("music", music)))
     # Compared with the site's own last value: a field the user edited by hand
     # keeps the edit (see LibraryItem.apply_user_edits) and isn't a "change".
     site_tags, site_performers, site_music = (item.site_value(f) for f in ("tags", "performers", "music"))
@@ -101,6 +105,20 @@ def _merge_sidecar(path: Path, video: dict) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(merged, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
+
+
+SAVE_BATCH = 200   # 3.17.8: videos saved per commit while applying a sync
+
+
+def _merge_sidecars(rows: list) -> None:
+    """(item id, metadata file, the site's video) each -- in a worker thread (3.17.8)."""
+    for item_id, path, video in rows:
+        if not Path(path).is_file():
+            continue
+        try:
+            _merge_sidecar(Path(path), video)
+        except OSError as exc:
+            logger.warning("Could not update metadata JSON for {}: {}", item_id, exc)
 
 
 class SiteSyncWorkerMixin:
@@ -221,8 +239,15 @@ class SiteSyncWorkerMixin:
             changes, removed = [], []
             updated = newly_removed = applicable = title_diffs = 0
             field_counts: dict[str, int] = {}
+            # 3.17.8: saved SAVE_BATCH at a time (one commit each, was one per video) with the app
+            # answering in between, and the metadata files updated in a worker thread -- this step
+            # used to hold the whole app up for minutes on a big library.
+            to_save: list = []
+            sidecars: list = []
             async with self._lock:
-                for item in items:
+                for n, item in enumerate(items):
+                    if n % SAVE_BATCH == SAVE_BATCH - 1:
+                        await asyncio.sleep(0)
                     if item.id not in self._items:
                         continue
                     video = found.get(item.id)
@@ -233,7 +258,7 @@ class SiteSyncWorkerMixin:
                         if not dry_run:
                             item.site_status = "removed"
                             item.site_synced_at = now
-                            self.db.save_item(item)
+                            to_save.append(item)
                         continue
                     apply, report = compute_changes(item, video)
                     if report:
@@ -255,12 +280,14 @@ class SiteSyncWorkerMixin:
                     if apply:
                         updated += 1
                         item.touch()  # only for visible changes: avoids re-fetching every thumbnail
-                        if item.metadata_path and Path(item.metadata_path).is_file():
-                            try:
-                                _merge_sidecar(Path(item.metadata_path), video)
-                            except OSError as exc:
-                                logger.warning("Could not update metadata JSON for {}: {}", item.id, exc)
-                    self.db.save_item(item)
+                        if item.metadata_path:
+                            sidecars.append((item.id, item.metadata_path, video))
+                    to_save.append(item)
+                if sidecars:
+                    await asyncio.to_thread(_merge_sidecars, sidecars)
+                for start in range(0, len(to_save), SAVE_BATCH):
+                    self.db.save_items([i for i in to_save[start:start + SAVE_BATCH] if i.id in self._items])
+                    await asyncio.sleep(0)
 
             result = {
                 "dry_run": dry_run, "finished_at": time.time(), "elapsed_seconds": round(time.time() - started, 1),

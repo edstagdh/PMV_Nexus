@@ -38,6 +38,7 @@ from typing import Callable, Iterable, Optional
 FIELDS = ("tags", "performers", "music")
 _PINS_KEY = "spelling_pins"
 _RULES_KEY = "name_rules"
+_DROPS_KEY = "name_drops"   # 3.17.8: names that aren't one (a singer tagged as a performer): field -> folded -> entry
 _REFRESH_SECONDS = 2.0  # the counts are rebuilt at most this often while the library changes
 
 
@@ -74,6 +75,8 @@ class Spellings:
         # it to show ThePornDB aliases under their main name (library_mixins/performers.py).
         self._resolvers: dict[str, Callable[[str], Optional[str]]] = {}
         self._rules: dict[str, dict[str, str]] = {f: {} for f in FIELDS}  # field -> folded old -> new
+        # 3.17.8: field -> folded name -> {"name", "videos" (ids it was taken off), "at", "by"}
+        self._drops: dict[str, dict[str, dict]] = {f: {} for f in FIELDS}
 
     def set_resolver(self, field: str, fn: Callable[[str], Optional[str]]) -> None:
         self._resolvers[field] = fn
@@ -85,6 +88,8 @@ class Spellings:
         self._pins = {f: {fold(k): v for k, v in (saved.get(f) or {}).items()} for f in FIELDS}
         rules = db.get_app_state(_RULES_KEY, {}) or {}
         self._rules = {f: {fold(k): v for k, v in (rules.get(f) or {}).items()} for f in FIELDS}
+        drops = db.get_app_state(_DROPS_KEY, {}) or {}
+        self._drops = {f: {fold(k): v for k, v in (drops.get(f) or {}).items() if isinstance(v, dict)} for f in FIELDS}
         self._rev = None
 
     # ---------------------------------------------------------------- build
@@ -194,6 +199,40 @@ class Spellings:
     def _save_rules(self) -> None:
         if self._db is not None:
             self._db.set_app_state(_RULES_KEY, self._rules)
+        self.invalidate()
+
+    # ---------------------------------------------------------------- names that aren't one (3.17.8)
+    def has_drops(self, field: str) -> bool:
+        return bool(self._drops.get(field))
+
+    def is_dropped(self, field: str, value: str) -> bool:
+        d = self._drops.get(field)
+        if not d or not isinstance(value, str):
+            return False
+        key = fold(value)
+        return key in d or fold(self._rules[field].get(key, value)) in d
+
+    def without_dropped(self, field: str, values: Optional[list]) -> list:
+        values = list(values or [])
+        if not self._drops.get(field):
+            return values
+        return [v for v in values if not self.is_dropped(field, v)]
+
+    def drops(self, field: str) -> list[dict]:
+        return sorted((dict(v) for v in self._drops.get(field, {}).values()), key=lambda d: fold(d.get("name") or ""))
+
+    def drop(self, field: str, name: str, videos: list[str], by: str) -> None:
+        self._drops[field][fold(name)] = {"name": name, "videos": list(dict.fromkeys(videos))[:20000], "at": time.time(), "by": by}
+        self._save_drops()
+
+    def undrop(self, field: str, name: str) -> Optional[dict]:
+        entry = self._drops.get(field, {}).pop(fold(name), None)
+        self._save_drops()
+        return entry
+
+    def _save_drops(self) -> None:
+        if self._db is not None:
+            self._db.set_app_state(_DROPS_KEY, self._drops)
         self.invalidate()
 
     def pin(self, field: str, value: str, spelling: Optional[str]) -> None:

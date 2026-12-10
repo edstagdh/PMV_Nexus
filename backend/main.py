@@ -23,6 +23,7 @@ from .routers import health, auth, me, users, settings, library, scheduler, stat
 from .routers import i18n as i18n_routes
 from .routers import faces as faces_routes
 from .routers import scenes as scenes_routes   # 3.17.7: PMVStash
+from . import loop_watch
 from . import i18n
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -68,8 +69,10 @@ async def lifespan(app: FastAPI):
     # at "pending"/"queued" forever, doing nothing, until a user happens to
     # add or retry some other item and incidentally wakes the worker up.
     library_manager.start()
+    loop_watch.start()   # 3.17.8: logs what holds the app up, if anything does
     await extensions.startup()
     yield
+    loop_watch.stop()
     await extensions.shutdown()
     await library_manager.shutdown()
 

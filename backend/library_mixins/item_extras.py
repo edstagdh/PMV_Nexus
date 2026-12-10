@@ -20,6 +20,7 @@ from .. import storyboard, video_frames
 from ..media_tools import convert_preview_for_browser, generate_thumbnail, is_browser_playable
 from ..models import EDITABLE_DETAIL_FIELDS, EDITABLE_ITEM_FIELDS, SCALAR_EDIT_FIELDS, LibraryItem
 from .. import sources
+from ..spellings import spellings   # 3.17.8
 from ._helpers import extract_tags_performers_music_from_meta_dict, safe_name, video_base_name
 
 
@@ -570,12 +571,15 @@ class ItemExtrasMixin:
             found = await asyncio.to_thread(read)
             n = 0
             async with self._lock:
+                changed = []
                 for video_id, creators in found.items():
                     item = self._items.get(video_id)
                     if item and not item.creators:
                         item.creators = creators
-                        self.db.save_item(item)
+                        changed.append(item)
                         n += 1
+                if changed:
+                    self.db.save_items(changed)   # 3.17.8: one commit (was one per video)
             differ = sum(1 for v in found if self._items.get(v) and self._items[v].creators != [self._items[v].creator])
             logger.info("Creators: filled in for {} video(s) from their saved details ({} made by someone else than "
                         "the uploader)", n, differ)
@@ -712,14 +716,11 @@ class ItemExtrasMixin:
         updated = 0
         missing = 0
 
-        async with activity.track("metadata_sync", L('Syncing details from metadata files'),
-                                  stage=L("Reading each video's metadata file")), self._lock:
-            changed_items: dict[str, LibraryItem] = {}
-            for item in self._items.values():
-                if item.status != "done":
-                    continue
-                checked += 1
-
+        def read_all(items: list) -> dict:
+            """item id -> (metadata file, its JSON) | None (no file / unreadable). 3.17.8: in a worker
+            thread -- thousands of files read one after another held the whole app up until the end."""
+            out: dict = {}
+            for item in items:
                 meta_path_str = item.metadata_path
                 if not meta_path_str and item.video_path:
                     # Older items may have a metadata JSON on disk without
@@ -728,22 +729,32 @@ class ItemExtrasMixin:
                     candidate = Path(item.video_path).with_suffix(".json")
                     if candidate.exists():
                         meta_path_str = str(candidate)
-
-                if not meta_path_str:
-                    missing += 1
+                if not meta_path_str or not Path(meta_path_str).exists():
+                    out[item.id] = None
                     continue
-
-                meta_path = Path(meta_path_str)
-                if not meta_path.exists():
-                    missing += 1
-                    continue
-
                 try:
-                    meta_dict = json.loads(meta_path.read_text(encoding="utf-8"))
+                    out[item.id] = (Path(meta_path_str), json.loads(Path(meta_path_str).read_text(encoding="utf-8")))
                 except Exception:
                     logger.warning("Could not read metadata JSON for {} during sync", item.id)
+                    out[item.id] = None
+            return out
+
+        async with activity.track("metadata_sync", L('Syncing details from metadata files'),
+                                  stage=L("Reading each video's metadata file")), self._lock:
+            changed_items: dict[str, LibraryItem] = {}
+            done_items = [i for i in self._items.values() if i.status == "done"]
+            read = await asyncio.to_thread(read_all, done_items)
+            for n, item in enumerate(done_items):
+                if n % 200 == 199:
+                    await asyncio.sleep(0)   # the app answers in between
+                if item.id not in self._items:
+                    continue
+                checked += 1
+                got = read.get(item.id)
+                if got is None:
                     missing += 1
                     continue
+                meta_path, meta_dict = got
 
                 changed = False
 
@@ -752,6 +763,8 @@ class ItemExtrasMixin:
                     changed = True
 
                 tags, performers, music = extract_tags_performers_music_from_meta_dict(meta_dict)
+                performers = spellings.without_dropped("performers", performers)   # 3.17.8: "not a performer"
+                tags = spellings.without_dropped("tags", tags)
                 if tags != item.site_value("tags"):   # 3.17.7: PMVStash's added tags aren't a change
                     item.tags = tags
                     changed = True

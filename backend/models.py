@@ -286,6 +286,22 @@ class LibraryItem(BaseModel):
                 self.site_values[field] = [current] if current else []
                 setattr(self, field, kept)
         self._apply_meta_values()
+        self._drop_not_names()
+
+    def _drop_not_names(self) -> None:
+        """3.17.8: names marked as not being one (Performers page -> "Not a performer") never stay
+        on a video, whatever wrote them (a download, a sync, a repair, PMVStash, a hand edit)."""
+        from .spellings import spellings
+        for field in EDITABLE_ITEM_FIELDS:
+            if field == "creators" or not spellings.has_drops(field):
+                continue
+            current = getattr(self, field)
+            kept = spellings.without_dropped(field, current)
+            if len(kept) != len(current):
+                setattr(self, field, kept)
+            for lists in (self.user_edits, self.site_values):
+                if lists.get(field):
+                    lists[field] = spellings.without_dropped(field, lists[field])
 
     def _apply_meta_values(self) -> None:
         """3.17.7: the metadata sites' values that aren't there yet (nor removed by hand) are added

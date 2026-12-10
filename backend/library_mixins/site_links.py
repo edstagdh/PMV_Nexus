@@ -191,7 +191,8 @@ class SiteLinksMixin:
                 page = next((u for u in urls if babepedia.slug_of(u)), None)
                 if page:
                     try:
-                        self.babepedia_link(name, page, user, read=False)
+                        self.babepedia_link(name, page, user, read=False, reload=False)
+                        await self._perf_reload()
                         done.append("Babepedia")
                         changed = True
                     except Exception as exc:  # noqa: BLE001

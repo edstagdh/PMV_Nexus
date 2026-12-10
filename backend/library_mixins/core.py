@@ -1003,8 +1003,8 @@ class CoreMixin:
         self.drop_dup_swap(video_id, "a video of it was removed")   # 3.17.3: never finished by a later download
         self.forget_video_notices(video_id)   # 3.17.4: its problem notices are resolved
         self.forget_video_scene(video_id)     # 3.17.7: its PMVStash match
-        self.remove_storyboard(video_id)  # seekbar previews: only useful with the video in the library
-        self.remove_frames(video_id)  # video frames under the player (3.2.0)
+        await asyncio.to_thread(self.remove_storyboard, video_id)  # seekbar previews (3.17.8: folders deleted off the loop)
+        await asyncio.to_thread(self.remove_frames, video_id)      # video frames under the player (3.2.0)
         self.forget_watch_positions(video_id)  # everyone's place in it (2.24.0)
 
         # Stop whatever's actively running for this item, now that it's
@@ -1022,10 +1022,6 @@ class CoreMixin:
         await self._cancel_in_flight(video_id)
 
         deleted_files = 0
-        # 3.17.3: never a file another library video uses too (like Duplicates merges since 3.12.0).
-        in_use = {os.path.normcase(os.path.abspath(v)) for other in self._items.values() if other.status != "merged"
-                  for v in (other.video_path, other.funscript_path, other.metadata_path, other.thumbnail_path,
-                            other.preview_path) if v}
         if delete_files:
             attrs = ("video_path", "funscript_path", "metadata_path", "thumbnail_path", "preview_path")
         elif item.status not in ("done", "merged") and not _ever_finished(item):
@@ -1041,6 +1037,13 @@ class CoreMixin:
             attrs = ()
         removed: list[str] = []
         paths = [getattr(item, attr, None) for attr in attrs]
+        # 3.17.3: never a file another library video uses too (like Duplicates merges since 3.12.0).
+        # 3.17.8: worked out only when something is to be deleted, in a worker thread -- every video's
+        # paths, done for each video of a bulk removal, held the app up for a minute on big libraries.
+        others = [(o.video_path, o.funscript_path, o.metadata_path, o.thumbnail_path, o.preview_path)
+                  for o in self._items.values() if o.status != "merged"] if any(paths) else []
+        in_use = await asyncio.to_thread(
+            lambda: {os.path.normcase(os.path.abspath(v)) for row in others for v in row if v}) if others else set()
         if delete_files and item.thumbnail_path:
             # 3.17.3: and the site's thumbnail kept as "<name>_original.<ext>" when you set your own
             # ("everything of the video" -- it used to be left for Untracked files)

@@ -338,8 +338,9 @@ class PhotoPicksMixin:
             old = {pk["file"] for pk in self._perf_picks.get(owner, [])}
             self.db.set_performer_picks(owner, made, user)
             self._remove_pick_files(old - {m["file"] for m in made})
-            self._perf_load(force=True)
-            dropped = self._drop_automatic_photos(owner)   # 3.16.0
+            await self._perf_reload()
+            dropped = self._drop_automatic_photos(owner, reload=False)   # 3.16.0
+            await self._perf_reload()
         await self.clear_choice_cache(owner)
         logger.info("Performer {}: {} photos chosen by {} ({} photos the app had chosen removed)",
                     self._photo_owner_name(owner) or owner, len(made), user, dropped)
@@ -353,7 +354,7 @@ class PhotoPicksMixin:
             old = {pk["file"] for pk in self._perf_picks.get(owner, [])}
             self.db.delete_performer_picks(owner)
             self._remove_pick_files(old)
-            self._perf_load(force=True)
+            await self._perf_reload()
         await self.clear_choice_cache(owner)
         name = self._photo_owner_name(owner) or owner
         logger.info("Performer {}: back to the automatic photos ({})", name, user)
@@ -371,7 +372,7 @@ class PhotoPicksMixin:
         task.add_done_callback(self._pick_tasks.discard)
         return {"ok": True}
 
-    def _drop_automatic_photos(self, owner: str) -> int:
+    def _drop_automatic_photos(self, owner: str, reload: bool = True) -> int:
         """3.16.0, after you chose a performer's photos: the ones the app had chosen by itself are
         deleted -- only their recorded files (ThePornDB's listed for the profile and named after
         it, the links' recorded names, for a name without a profile the photos FansDB / StashDB /
@@ -401,7 +402,7 @@ class PhotoPicksMixin:
             bp = self._bp_of(owner)
             for c in [c for c in self._perf_custom.get(owner, []) if (c.get("created_by") or "") in SITE_ADDED]:
                 try:
-                    self.remove_custom_photo(owner, c["id"])
+                    self.remove_custom_photo(owner, c["id"], reload=False)
                     n += 1
                 except PerformerError:
                     pass
@@ -426,7 +427,8 @@ class PhotoPicksMixin:
                 n += len(names)
                 d.update(photos=[], src={}, tried=unshown(d.get("tried")))
                 self.db.set_performer_babepedia({**row, "data": d})
-        self._perf_load(force=True)
+        if reload:
+            self._perf_load(force=True)
         return n
 
     def _remove_pick_files(self, names) -> None:

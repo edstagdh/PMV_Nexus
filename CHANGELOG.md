@@ -4,6 +4,35 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.8] - 2026-12-10
+
+### Added
+- **Not a performer** (Performers page → ⋮ on a performer not matched to any site): a name that isn't a performer (a
+  singer tagged as one) is taken off every video, and off every video downloaded, synced or repaired later. Management
+  → Names → **Removed from every video** lists them; **Put back** returns the name to the videos it was taken off.
+- **Merge into…** on a performer's page: pick a performer you already have (matched ones first) — all of this
+  performer's names become theirs in every video, remembered for later videos (the Management → Names merge).
+- **Stall watchdog**: when the app doesn't answer for a second or more, the log says which part of the app held it up
+  and for how long (“The app is held up … by: …”), so a slow spot on your library can be found.
+
+### Fixed
+- **The app stopped answering while “Matching videos with PMVStash” ran** (its task sat at 100 % meanwhile): linking
+  the matched scenes' performers read every performer table again after each link, on the app's main loop — about
+  0.2 s each with thousands of ThePornDB profiles, so hundreds of links held every page up for minutes. Measured with
+  3,000 videos and 3,000 profiles: the slowest page request during the run went from 378 s to 0.16 s, and the run from
+  8.5 to 2.2 minutes. The task now shows the linking step's own progress.
+- The same kind of hold-up, found by going through the whole app:
+  - the daily FansDB / StashDB name matching, refreshing linked profiles, the link pass, Babepedia links and the
+    performer photo check read the performer tables once per performer — now once per run, or in a worker thread;
+  - **Maintenance → Performers** (refreshed every 4 s) re-read and decrypted every saved API key thousands of times per
+    refresh — 1.8 s with 2,200 names, now 0.05 s (the keys are kept until one is saved or the file changes);
+  - **Sync with PMVHaven** saved every video with its own commit and rewrote its details file, all without letting the
+    app answer — now 200 videos per commit, the files written in the background;
+  - **Sync from files** read every details file in one go on the main loop — now in the background;
+  - removing videos worked out every other video's file paths each time (a bulk removal: a minute on a big library) —
+    now only when files are deleted, in the background; finished uploads are moved, downloads written and details
+    files saved in the background too (a slow or busy disk no longer holds the app up).
+
 ## [3.17.7] - 2026-12-10
 
 ### Added

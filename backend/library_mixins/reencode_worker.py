@@ -439,7 +439,7 @@ class ReencodeWorkerMixin:
                 meta_dict["video_details"]["Re-encoded"] = True
                 if use_recovery:
                     meta_dict["video_details"]["Re-encoded via corruption recovery"] = True
-                atomic.write_text(meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))
+                await asyncio.to_thread(atomic.write_text, meta_path, json.dumps(meta_dict, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
             except Exception:
                 logger.warning("Could not update metadata JSON after re-encode for {}", item.id)
 

@@ -23,6 +23,7 @@ from .i18n import L
 import os
 import secrets as pysecrets
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Optional
@@ -125,9 +126,37 @@ def read_all() -> dict[str, dict]:
     return out
 
 
+_values_cache: tuple = (None, {})   # 3.17.8: (stamp, values)
+_values_lock = threading.Lock()
+_generation = 0                     # bumped by write()
+
+
+def _stamp() -> tuple:
+    """What values() depend on: both files as they are on disk (a restore replaces them) and our writes."""
+    out: list = [_generation]
+    for f in (DB_FILE, KEY_FILE):
+        try:
+            st = f.stat()
+            out += [st.st_mtime_ns, st.st_size]
+        except OSError:
+            out += [None, None]
+    return tuple(out)
+
+
 def values() -> dict[str, Optional[str]]:
-    stored = read_all()
-    return {name: (stored[name]["value"] if name in stored else d.get("default")) for name, d in FIELDS.items()}
+    """Every credential (default where unset). 3.17.8: kept until a credential is saved or the files
+    change -- before, each call opened the database and decrypted every key (~0.3 ms), and the sites'
+    "has a key?" checks made thousands of calls per Maintenance -> Performers refresh (seconds, every 4 s)."""
+    global _values_cache
+    stamp = _stamp()
+    cached_stamp, cached = _values_cache
+    if cached_stamp == stamp:
+        return dict(cached)
+    with _values_lock:
+        stored = read_all()
+        fresh = {name: (stored[name]["value"] if name in stored else d.get("default")) for name, d in FIELDS.items()}
+        _values_cache = (stamp, fresh)
+    return dict(fresh)
 
 
 def write(updates: dict[str, Optional[str]]) -> None:
@@ -135,8 +164,10 @@ def write(updates: dict[str, Optional[str]]) -> None:
     unknown = set(updates) - set(FIELDS) - {_ENV_IMPORTED}
     if unknown:
         raise ValueError(L('Unknown credentials: {names}', names=', '.join(sorted(unknown))))
+    global _generation
     f = _fernet()
     now = time.time()
+    _generation += 1   # values() reads them again (3.17.8)
     with _connect() as conn:
         for name, value in updates.items():
             value = (value or "").strip() if name != _ENV_IMPORTED else value
@@ -148,6 +179,7 @@ def write(updates: dict[str, Optional[str]]) -> None:
                     "ON CONFLICT(name) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
                     (name, f.encrypt(value.encode("utf-8")), now),
                 )
+    _generation += 1   # and after: a read during the write doesn't keep the old values
 
 
 def generate_token() -> str:

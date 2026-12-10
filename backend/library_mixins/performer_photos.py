@@ -578,7 +578,7 @@ class PerformerPhotosMixin:
             if profile_id in self._perf_picks:   # 3.15.0: you chose its photos -- left alone (photo_picks.py)
                 made = await self.renew_picks(profile_id)
                 if made:
-                    self._perf_load(force=True)
+                    await self._perf_reload()
                 return {"kept": len(self._picked_paths(profile_id)), "removed": 0, "added": made}
             seen = await asyncio.to_thread(self._own_pics, profile_id, True)
             st = {"kept": 0, "removed": 0, "added": 0}
@@ -600,7 +600,7 @@ class PerformerPhotosMixin:
                 one = await self._fill_bp_photos(bp[0], max(0, room), seen)
                 st["removed"] += one["removed"]
                 st["added"] += one["added"]
-            self._perf_load(force=True)
+            await self._perf_reload()
             return st
 
     async def fill_local_photos(self, key: str) -> dict:
@@ -614,7 +614,7 @@ class PerformerPhotosMixin:
             if owner in self._perf_picks:   # 3.15.0: you chose its photos -- left alone (photo_picks.py)
                 made = await self.renew_picks(owner)
                 if made:
-                    self._perf_load(force=True)
+                    await self._perf_reload()
                 return {**st, "kept": len(self._picked_paths(owner)), "added": made}
             seen = await asyncio.to_thread(self._own_pics, owner)
             site = [c for c in self._perf_custom.get(owner, []) if (c.get("created_by") or "") in SITE_LABELS]
@@ -631,7 +631,7 @@ class PerformerPhotosMixin:
                     continue
                 verdict, lk, pic = await self._judge(raw, seen, checked=checked)
                 if kept >= MAX_PHOTOS or verdict in ("wide", "same", "faces"):
-                    self.remove_custom_photo(owner, c["id"])
+                    self.remove_custom_photo(owner, c["id"], reload=False)   # read once at the end
                     st["removed"] += 1
                     continue
                 kept += 1
@@ -681,7 +681,7 @@ class PerformerPhotosMixin:
                         self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
                     row["data"] = new
             st["kept"] = kept
-            self._perf_load(force=True)
+            await self._perf_reload()
             return st
 
     # ---------------------------------------------------------------- what needs doing

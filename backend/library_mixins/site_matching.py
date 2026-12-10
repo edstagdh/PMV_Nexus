@@ -275,19 +275,23 @@ class SiteMatchingMixin:
                 state[box]["name"] = name
                 show()
                 try:
-                    await self._match_name_on(box, key, name)
+                    await self._match_name_on(box, key, name, lib=names)
                 except stashbox.StashBoxError as exc:
                     logger.warning("{}: looking up '{}' failed: {}", site_label(box), name, exc)
                     break   # the site isn't answering: the rest next time
                 state[box]["done"] += 1
+                await asyncio.sleep(0)
             show()
             logger.info("Matched {} of {} performer name(s) with {}", state[box]["done"], len(lists[box]), site_label(box))
 
         if lists:
-            await asyncio.gather(*(one_site(b) for b in lists))
+            try:
+                await asyncio.gather(*(one_site(b) for b in lists))
+            finally:
+                await self._perf_reload()   # 3.17.8: once at the end, not after each link
         return {box: state[box]["done"] for box in lists}
 
-    async def _match_name_on(self, box: str, key: str, name: str) -> str:
+    async def _match_name_on(self, box: str, key: str, name: str, lib: Optional[dict] = None) -> str:
         st = self._site_status.get((key, box)) or {}
         blocked = set(st.get("blocked") or [])
         results = [r for r in await stashbox.search(box, name, limit=MAX_CANDIDATES + 2) if r.get("id") not in blocked]
@@ -295,7 +299,8 @@ class SiteMatchingMixin:
         by_name = [r for r in exact if fold(r.get("name") or "") == key]
         pick = by_name[0] if len(by_name) == 1 else exact[0] if len(exact) == 1 else None
         if pick is not None:
-            await self.stashbox_link(name, box, pick["id"], "auto", photos=False)   # photos: the photo check (on Tasks)
+            # photos: the photo check (on Tasks); 3.17.8: in a run (lib given) the tables are read again at its end
+            await self.stashbox_link(name, box, pick["id"], "auto", photos=False, reload=lib is None, lib=lib)
             self.db.delete_site_status(key, box)
             self._load_site_status()
             return "linked"
@@ -325,6 +330,13 @@ class SiteMatchingMixin:
                                 site_label(box), len(due), cap)
                     due = due[:cap]
             stale += due
+        try:
+            return await self._refresh_site_rows(stale, lib)
+        finally:
+            if stale:
+                await self._perf_reload()   # 3.17.8: once at the end, not after each profile
+
+    async def _refresh_site_rows(self, stale: list, lib: dict) -> int:
         n = done = 0
         for box in stashbox.BOXES:
             rows = [r for r in stale if r["box"] == box]
@@ -348,8 +360,9 @@ class SiteMatchingMixin:
                         continue
                     try:
                         await self.stashbox_link(lib[r["name_key"]][0], box, r["sb_id"], r.get("linked_by") or "auto",
-                                                 photos=False, profile=p)
+                                                 photos=False, profile=p, reload=False, lib=lib)
                         n += 1
+                        await asyncio.sleep(0)
                     except Exception as exc:  # noqa: BLE001 -- one profile mustn't stop the rest
                         logger.warning("Couldn't refresh the {} profile of {}: {}", site_label(box), r["name"], exc)
         if stale:

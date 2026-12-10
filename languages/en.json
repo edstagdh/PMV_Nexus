@@ -4,7 +4,7 @@
   "name": "English",
   "native": "English",
   "direction": "ltr",
-  "version": "3.17.7"
+  "version": "3.17.8"
  },
  "messages": {
   " (thorough)": " (thorough)",
@@ -963,6 +963,7 @@
   "every video": "every video",
   "Every video already has that writing": "Every video already has that writing",
   "Every video has them already": "Every video has them already",
+  "Every video with “{name}” gets “{into}” instead, and videos that come later too. This can't be undone from here (Management → Names → remembered fixes stops it for later videos).": "Every video with “{name}” gets “{into}” instead, and videos that come later too. This can't be undone from here (Management → Names → remembered fixes stops it for later videos).",
   "Every week": "Every week",
   "Every word, in any order": "Every word, in any order",
   "Every {day} at {time}": "Every {day} at {time}",
@@ -1294,6 +1295,7 @@
   "Invalid time '{time}' -- expected HH:MM": "Invalid time '{time}' -- expected HH:MM",
   "Invalid username or password": "Invalid username or password",
   "Is it running? Is the network up? This page comes back by itself once the connection does.": "Is it running? Is the network up? This page comes back by itself once the connection does.",
+  "Is this someone you already have? Pick them: all of this performer's names are merged into theirs.": "Is this someone you already have? Pick them: all of this performer's names are merged into theirs.",
   "it can't be recovered": "it can't be recovered",
   "it had failed — trying again": "it had failed — trying again",
   "It needs a free API key in Server Settings → Credentials (not saved yet); the free tier allows a limited number of requests a day, and Google may use free-tier requests to improve its products.": "It needs a free API key in Server Settings → Credentials (not saved yet); the free tier allows a limited number of requests a day, and Google may use free-tier requests to improve its products.",
@@ -1545,6 +1547,7 @@
    "one": "Mark {n} match as Not them?",
    "other": "Mark these {n} matches as Not them?"
   },
+  "Marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.": "Marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.",
   "Marked as not duplicates": "Marked as not duplicates",
   "Marked as right": "Marked as right",
   "masked": "masked",
@@ -1582,7 +1585,10 @@
   "Memory": "Memory",
   "Menu": "Menu",
   "Merge": "Merge",
+  "Merge into": "Merge into",
+  "Merge into {into}?": "Merge into {into}?",
   "Merge into “{name}”": "Merge into “{name}”",
+  "Merge into…": "Merge into…",
   "Merge “{old}” into “{new}”? Every video with “{old}” gets “{new}” instead ({new} already has {n} videos).": {
    "one": "Merge “{old}” into “{new}”? Every video with “{old}” gets “{new}” instead ({new} already has {n} video).",
    "other": "Merge “{old}” into “{new}”? Every video with “{old}” gets “{new}” instead ({new} already has {n} videos)."
@@ -1590,6 +1596,7 @@
   "Merged": "Merged",
   "merged into": "merged into",
   "merged into another video as its duplicate — not downloaded": "merged into another video as its duplicate — not downloaded",
+  "Merged into “{into}”: {n} videos changed": "Merged into “{into}”: {n} videos changed",
   "Method": "Method",
   "Midnight": "Midnight",
   "Min": "Min",
@@ -1797,6 +1804,8 @@
   "Normal (256 px)": "Normal (256 px)",
   "Not a Babepedia performer page (https://www.babepedia.com/babe/…)": "Not a Babepedia performer page (https://www.babepedia.com/babe/…)",
   "Not a frame from the player": "Not a frame from the player",
+  "Not a performer — remove from all videos": "Not a performer — remove from all videos",
+  "Not a performer?": "Not a performer?",
   "Not a usable crop": "Not a usable crop",
   "Not a usable image ({name})": "Not a usable image ({name})",
   "Not a valid folder name": "Not a valid folder name",
@@ -1823,6 +1832,7 @@
   "Not found on {site}": "Not found on {site}",
   "not in the download folder": "not in the download folder",
   "not in the download or cache folder": "not in the download or cache folder",
+  "Not in the list": "Not in the list",
   "Not installed": "Not installed",
   "Not known": "Not known",
   "Not linked any more": "Not linked any more",
@@ -2182,6 +2192,7 @@
   "Public": "Public",
   "Public playlists can be seen and played by every user of this app; only you can change them.": "Public playlists can be seen and played by every user of this app; only you can change them.",
   "Public playlists from other users": "Public playlists from other users",
+  "Put back": "Put back",
   "Put these {n} matches back to waiting?": {
    "one": "Put {n} match back to waiting?",
    "other": "Put these {n} matches back to waiting?"
@@ -2276,6 +2287,7 @@
   "Reading photos": "Reading photos",
   "Reading the Babepedia page of {name}": "Reading the Babepedia page of {name}",
   "Reading the page and its galleries": "Reading the page and its galleries",
+  "Reading the performers' PMVStash profiles": "Reading the performers' PMVStash profiles",
   "Reading the videos": "Reading the videos",
   "Reading upload dates": "Reading upload dates",
   "Reading videos": "Reading videos",
@@ -2310,6 +2322,7 @@
   "Remove and delete files": "Remove and delete files",
   "Remove chapters": "Remove chapters",
   "Remove every waiting match with a score below {score}, for everyone? Approved and Not them stay. They can come back only if a later scan finds them at or above “Suggest from”.": "Remove every waiting match with a score below {score}, for everyone? Approved and Not them stay. They can come back only if a later scan finds them at or above “Suggest from”.",
+  "Remove from all videos": "Remove from all videos",
   "Remove from the chosen": "Remove from the chosen",
   "Remove from the library": "Remove from the library",
   "Remove from this playlist": "Remove from this playlist",
@@ -2338,6 +2351,7 @@
    "other": "Removed and deleted {n} files"
   },
   "Removed by you, not added again: {list}": "Removed by you, not added again: {list}",
+  "Removed from every video": "Removed from every video",
   "Removed from Favorites": "Removed from Favorites",
   "Removed from the library": "Removed from the library",
   "Removed from {name}": "Removed from {name}",
@@ -2494,6 +2508,7 @@
   "Search failed": "Search failed",
   "Search for {query}": "Search for {query}",
   "Search frame": "Search frame",
+  "Search performers": "Search performers",
   "Search performers…": "Search performers…",
   "Search tags…": "Search tags…",
   "Search the library": "Search the library",
@@ -2765,6 +2780,10 @@
   "Tags containing \"avc\" anywhere": "Tags containing \"avc\" anywhere",
   "Tags used once or twice make lots of small dots.": "Tags used once or twice make lots of small dots.",
   "tags: {values}": "tags: {values}",
+  "taken off {n} videos": {
+   "one": "taken off {n} video",
+   "other": "taken off {n} videos"
+  },
   "Takes its tags and performers off; this scene is never matched with the video again": "Takes its tags and performers off; this scene is never matched with the video again",
   "Task": "Task",
   "Tasks": "Tasks",
@@ -2812,6 +2831,7 @@
   "That's one of the app's other folders -- choose a folder of its own": "That's one of the app's other folders -- choose a folder of its own",
   "That's switched off in Server Settings": "That's switched off in Server Settings",
   "That's the folder already in use": "That's the folder already in use",
+  "That's the same performer": "That's the same performer",
   "That's {n} downloads at the same time. More than 2 often gets downloads refused or slowed down by the site. Save anyway?": "That's {n} downloads at the same time. More than 2 often gets downloads refused or slowed down by the site. Save anyway?",
   "The account is signed out and removed for good. Their settings go with it; the library is not affected.": "The account is signed out and removed for good. Their settings go with it; the library is not affected.",
   "The address redirected nowhere": "The address redirected nowhere",
@@ -3010,6 +3030,7 @@
   "This file is already {codec} -- re-encoding it again would only reduce quality (it's 1080p or smaller, so there's nothing to downscale)": "This file is already {codec} -- re-encoding it again would only reduce quality (it's 1080p or smaller, so there's nothing to downscale)",
   "This file is already {codec} -- re-encoding it again would only reduce quality (turn on “Downscale to 1080p” to keep the codec and only make it smaller)": "This file is already {codec} -- re-encoding it again would only reduce quality (turn on “Downscale to 1080p” to keep the codec and only make it smaller)",
   "This is a built-in system job -- it can be disabled, but not deleted": "This is a built-in system job -- it can be disabled, but not deleted",
+  "This is someone you already have: merge all their names into that performer": "This is someone you already have: merge all their names into that performer",
   "This is the last video of the playlist": "This is the last video of the playlist",
   "This is the one": "This is the one",
   "This isn't a supported video file (it's {format})": "This isn't a supported video file (it's {format})",
@@ -3721,10 +3742,16 @@
   "“{name}” is built in and can't be deleted": "“{name}” is built in and can't be deleted",
   "“{name}” is built in and can't be renamed": "“{name}” is built in and can't be renamed",
   "“{name}” is empty.": "“{name}” is empty.",
+  "“{name}” is taken off all {n} videos, and off every video downloaded or synced later. Management → Names can put it back.": "“{name}” is taken off all {n} videos, and off every video downloaded or synced later. Management → Names can put it back.",
   "“{name}” isn't {performer}? It stops being shown as {performer}, won't be merged into that profile again, and is looked up on its own.": "“{name}” isn't {performer}? It stops being shown as {performer}, won't be merged into that profile again, and is looked up on its own.",
   "“{name}” left alone on {site}": "“{name}” left alone on {site}",
   "“{name}” linked to {site}: {profile}": "“{name}” linked to {site}: {profile}",
+  "“{name}” put back on {n} videos": {
+   "one": "“{name}” put back on {n} video",
+   "other": "“{name}” put back on {n} videos"
+  },
   "“{name}” split off": "“{name}” split off",
+  "“{name}” taken off {n} videos": "“{name}” taken off {n} videos",
   "“{old}” → “{new}” in {n} videos": {
    "one": "“{old}” → “{new}” in {n} video",
    "other": "“{old}” → “{new}” in {n} videos"
