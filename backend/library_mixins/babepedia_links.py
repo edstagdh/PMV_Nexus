@@ -42,7 +42,7 @@ def bp_prefix(key: str) -> str:
 
 class BabepediaMixin:
     _bp_tasks: set = set()
-    _bp_by_pid: dict = {}
+    # _bp_by_pid: performers.PerformersMixin (3.17.13: read again after leaving memory)
 
     # ---------------------------------------------------------------- state (performers._perf_load)
     def _read_babepedia(self, names: dict, by_id: dict) -> tuple[dict, dict, dict]:

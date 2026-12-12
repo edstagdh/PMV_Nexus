@@ -18,7 +18,7 @@ from loguru import logger
 
 from ..i18n import L
 from ..resources import AUTO, resources
-from .. import activity, scene_match
+from .. import activity, scene_match, workers
 
 
 class ScenesMixin:
@@ -125,7 +125,7 @@ class ScenesMixin:
                 state["current"] = video_id
                 try:
                     async with resources.use({"cpu"}, L("Shared scenes: reading {title}", title=getattr(self._items.get(video_id), "title", None) or video_id), AUTO):   # 3.12.0
-                        blob = await asyncio.to_thread(scene_match.hash_storyboard, self.storyboard_folder(video_id), info)
+                        blob = await workers.call(scene_match.hash_storyboard, self.storyboard_folder(video_id), info)   # 3.17.13
                     self.derived.set_scene_hash(video_id, scene_match.VERSION, info.get("made_at"), blob)
                     hashed += 1
                 except Exception as exc:  # noqa: BLE001 -- one bad sheet mustn't stop the rest
@@ -138,8 +138,11 @@ class ScenesMixin:
             state.update(stage=L("Comparing"), done=0, total=1)
             blobs = {k: v for k, v in self.derived.scene_hash_blobs().items() if k in self._items}
             async with resources.use({"cpu"}, L("Shared scenes: comparing"), AUTO):   # 3.12.0
-                links = await asyncio.to_thread(scene_match.find_links, blobs, lambda: self._scene_stop)
-            self.derived.replace_scene_links([(lk.a, lk.b, lk.frames_a, lk.frames_b, lk.scenes) for lk in links])
+                # 3.17.13: in the worker process; this one step can't be stopped part-way any more
+                links = await workers.call(scene_match.find_links_rows, blobs)
+            if self._scene_stop:
+                raise InterruptedError
+            self.derived.replace_scene_links(links)
             self._scene_links = None
             state["done"] = 1
             took = time.monotonic() - started

@@ -279,6 +279,9 @@
  "about {s} s in common": [
   "ui/src/views/VideoView.vue"
  ],
+ "above {n}": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "Accent": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -575,6 +578,9 @@
  "After a repair / update": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "After this many minutes without anyone using the app and with nothing running, the library and performer data leave memory; the first page after that takes a second longer. 0 = always keep them.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "After you pick a performer, tag or music value, the list of suggestions stays open so you can pick the next one. Off: it closes until you type again.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -701,6 +707,9 @@
  "Always included: the database ({size}) and your settings, installed languages, own performer photos and playlist covers ({n} files).": [
   "ui/src/views/admin/BackupsView.vue"
  ],
+ "always kept in memory": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "An encode uses {used} of {total} cores — the rest stay free for playback and other work.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -787,10 +796,10 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "App": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "app itself {cpu} CPU, {memory}": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "App-wide settings for everyone. Your own interface preferences are under": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -1096,8 +1105,8 @@
   "backend/library_mixins/app_folders.py",
   "ui/src/lib/portalTabs.js",
   "ui/src/views/admin/BackupsView.vue",
-  "ui/src/views/admin/ServerSettingsView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Backups saved to another folder are listed and can be tested and restored like the others; only the backups folder keeps just the newest ones.": [
   "ui/src/views/admin/BackupsView.vue"
@@ -1244,7 +1253,7 @@
   "ui/src/views/admin/FacesView.vue"
  ],
  "Cache": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "cache": [
   "ui/src/views/admin/BackupsView.vue"
@@ -1631,8 +1640,14 @@
  "Close the player": [
   "ui/src/components/PlayerHost.vue"
  ],
+ "closed": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "Closed, open with a click": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "closes after {n} s without work": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Codec": [
   "ui/src/components/ReencodeOptions.vue",
@@ -1986,6 +2001,7 @@
   "ui/src/components/admin/SpellingsPanel.vue"
  ],
  "Could not load the stats": [
+  "ui/src/views/admin/MonitoringView.vue",
   "ui/src/views/admin/StatsView.vue"
  ],
  "Could not load the users": [
@@ -2361,11 +2377,11 @@
   "ui/src/views/admin/BackupsView.vue"
  ],
  "Database and settings": [
-  "ui/src/views/admin/SchedulerView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue",
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "database {size}": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Database, settings + {parts}": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -2747,7 +2763,7 @@
  ],
  "Drives": [
   "ui/src/components/admin/FolderPicker.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Drives / root": [
   "ui/src/components/admin/FolderPicker.vue"
@@ -2835,7 +2851,7 @@
  "Each dot is a performer; a line means they share videos — the thicker, the more. “Shared videos at least” hides the weaker lines.": [
   "ui/src/views/WallView.vue"
  ],
- "Each drive with a folder of the app on it, in its own colour (Now → Drives says which folders).": [
+ "Each drive with a folder of the app on it, in its own colour (Monitoring → Drives says which folders).": [
   "ui/src/views/admin/StatsView.vue"
  ],
  "Each label is a tag; a line means they're on the same videos — the thicker, the more. “Shared videos at least” hides the weaker lines.": [
@@ -2984,7 +3000,7 @@
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "every drive with a folder of the app on it": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Every few hours": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -3254,6 +3270,9 @@
  ],
  "Fewest videos first": [
   "ui/src/views/PerformersView.vue"
+ ],
+ "FFmpeg and other tools": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "FFmpeg can't find a video in this file": [
   "backend/library_mixins/local_upload.py"
@@ -3575,6 +3594,9 @@
  "Free disk space": [
   "ui/src/views/admin/StatsView.vue"
  ],
+ "Free the library's memory when nobody uses the app": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Free, no key. Best for well-known songs.": [
   "ui/src/components/songs/SongMethodPicker.vue"
  ],
@@ -3659,8 +3681,8 @@
   "ui/src/components/admin/CredentialsPanel.vue"
  ],
  "Generated files": [
-  "ui/src/views/admin/ServerSettingsView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Generated files (seekbar previews, video frames)": [
   "backend/library_mixins/app_folders.py"
@@ -3800,6 +3822,9 @@
  "Heavy disk steps at once": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Heavy jobs (faces, the duplicate scan, shared scenes, songs, fingerprints) run in a separate worker process that closes a minute after its last job, giving its memory back. Management → Monitoring shows how much the app uses.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Height": [
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
@@ -3934,6 +3959,9 @@
  "In its order": [
   "ui/src/views/SettingsView.vue"
  ],
+ "in memory": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "In the library": [
   "ui/src/views/WallView.vue"
  ],
@@ -3948,6 +3976,9 @@
  ],
  "in under a minute": [
   "ui/src/components/JobList.vue"
+ ],
+ "In use": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "In use by: {who}": [
   "ui/src/lib/turns.js"
@@ -4332,6 +4363,9 @@
  "Leave out… e.g. tag:avc title:downbad music:remix pov": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "leaves memory after {n} min without use": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "Leaving a video page while it plays (or while a playlist plays) keeps it going in a small floating player. Off: leaving the page stops the video.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -4346,6 +4380,9 @@
  ],
  "Left out of Faces": [
   "ui/src/components/faces/FaceVideos.vue"
+ ],
+ "left {when}; read again when needed": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Length": [
   "ui/src/views/SettingsView.vue",
@@ -4365,6 +4402,7 @@
  "Library": [
   "ui/src/components/AppSidebar.vue",
   "ui/src/views/SettingsView.vue",
+  "ui/src/views/admin/MonitoringView.vue",
   "ui/src/views/admin/StatsView.vue"
  ],
  "Library care": [
@@ -4403,6 +4441,9 @@
  "Likes": [
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue"
+ ],
+ "limit {limit} · heavy work waits from {at}": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Line strength": [
   "ui/src/views/SettingsView.vue"
@@ -4510,7 +4551,7 @@
   "ui/src/views/admin/LogsView.vue"
  ],
  "Live figures update every 5 s.": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Loaded": [
   "ui/src/components/admin/ExtensionsPanel.vue"
@@ -4549,7 +4590,7 @@
   "backend/permissions.py",
   "ui/src/lib/portalTabs.js",
   "ui/src/views/admin/LogsView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Longest": [
   "ui/src/components/DurationRange.vue"
@@ -4877,6 +4918,9 @@
  "Maximum entries": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "MB": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Measurements": [
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue"
@@ -4902,7 +4946,14 @@
   "ui/src/components/admin/AccessPanel.vue"
  ],
  "Memory": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Memory is near its limit: new heavy work waits until it's lower.": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
+ "Memory limit": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Menu": [
   "ui/src/App.vue"
@@ -4969,6 +5020,9 @@
  "minute hour day-of-month month day-of-week, server time — “0 3 * * *” is every day at 03:00, “0 */6 * * *” every 6 hours.": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "minutes": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Missing": [
   "ui/src/views/admin/ToolsView.vue"
  ],
@@ -4993,6 +5047,9 @@
  ],
  "Monday": [
   "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Monitoring": [
+  "ui/src/lib/portalTabs.js"
  ],
  "More data arrived than the file's size — upload refused": [
   "backend/library_mixins/local_upload.py"
@@ -5217,7 +5274,7 @@
   "ui/src/views/admin/ToolsView.vue"
  ],
  "Network": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Never": [
   "ui/src/views/SettingsView.vue",
@@ -5401,6 +5458,9 @@
  ],
  "no limit": [
   "ui/src/components/DurationRange.vue"
+ ],
+ "no limit (Server Settings → Background work)": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "No matches": [
   "ui/src/components/MultiSelect.vue"
@@ -5696,6 +5756,12 @@
  "Not found on {site}": [
   "backend/stashbox.py"
  ],
+ "Not idle: {why}.": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
+ "not in memory": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "not in the download folder": [
   "backend/library_mixins/adopt.py",
   "backend/library_mixins/file_check.py"
@@ -5764,6 +5830,9 @@
  ],
  "Not password-protected — set a backup password below.": [
   "ui/src/views/admin/BackupsView.vue"
+ ],
+ "not possible: the app wasn't started with run.py": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Not re-encoded, the file looks damaged: {title}": [
   "backend/library_mixins/reencode_worker.py"
@@ -5848,7 +5917,7 @@
   "ui/src/components/MiniChart.vue"
  ],
  "Nothing is being worked on.": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Nothing is overwritten: a file already there stays in the old folder.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -5897,9 +5966,6 @@
  "Notifications, {n} unread problems": [
   "ui/src/components/NotificationBell.vue"
  ],
- "Now": [
-  "ui/src/views/admin/StatsView.vue"
- ],
  "Now: {percent}% free ({gb} GB) on {path}": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -5917,6 +5983,9 @@
   "ui/src/components/VideoPlayer.vue",
   "ui/src/lib/pmvSkin.js",
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "off": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Off = nothing is recorded anywhere.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -6427,8 +6496,8 @@
  ],
  "Performer photos from the sites": [
   "backend/library_mixins/app_folders.py",
-  "ui/src/views/admin/ServerSettingsView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Performer profiles come from ThePornDB, FansDB and StashDB — each one you have an API key for (the {link1} tab), all matched the same way. Matching status and names waiting for a pick: {link2}.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -7558,6 +7627,12 @@
  "Resolved {when}": [
   "ui/src/components/NotificationBell.vue"
  ],
+ "Restart when idle": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
+ "Restart when idle and above": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Restore": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -7620,7 +7695,7 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Right now": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Right when decided": [
   "ui/src/views/admin/StatsView.vue"
@@ -7649,7 +7724,7 @@
   "ui/src/components/admin/SharedScenesPanel.vue"
  ],
  "running {time}": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Running…": [
   "ui/src/components/admin/PerformersPanel.vue",
@@ -8536,6 +8611,9 @@
  "Started from a shortcut. Clicking a shortcut while it's already running always opens it.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "started when a heavy job needs it": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "Started {name}": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -8991,10 +9069,13 @@
   "backend/routers/users.py"
  ],
  "The app": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "The app detected {keys}:": [
   "ui/src/components/PanicKeysSetting.vue"
+ ],
+ "The app itself": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "The app was closed": [
   "backend/library_mixins/frames.py",
@@ -9002,6 +9083,12 @@
  ],
  "The app was closed after the file arrived but before it was added to the library. Please upload it again.": [
   "backend/library_mixins/local_upload.py"
+ ],
+ "The app, its worker process and FFmpeg together. From 80% of it new heavy work waits; above it the worker process is stopped and its job is done again later — the app, downloads and pages go on. 0 = no limit; at least 400 MB.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "the app, its worker process and the tools it runs": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "The backup failed": [
   "ui/src/views/admin/BackupsView.vue"
@@ -9151,6 +9238,9 @@
  ],
  "The last sync failed: {error}": [
   "ui/src/components/admin/SiteSyncPanel.vue"
+ ],
+ "The library": [
+  "ui/src/views/admin/StatsView.vue"
  ],
  "The library already has this video, in another file that is there — this one is a second copy": [
   "ui/src/views/admin/MaintenanceView.vue"
@@ -9516,7 +9606,7 @@
   "backend/routers/auth.py"
  ],
  "this app": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "This backup has no manifest and cannot be restored automatically": [
   "backend/backup.py"
@@ -10008,6 +10098,9 @@
  "Untracked files": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
+ "unused for {n}": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "Up": [
   "ui/src/views/TasksView.vue"
  ],
@@ -10355,6 +10448,7 @@
   "backend/permissions.py",
   "ui/src/lib/i18n.js",
   "ui/src/views/PerformersView.vue",
+  "ui/src/views/admin/MonitoringView.vue",
   "ui/src/views/admin/StatsView.vue"
  ],
  "videos": [
@@ -10503,6 +10597,9 @@
   "ui/src/views/TasksView.vue",
   "ui/src/views/admin/StatsView.vue"
  ],
+ "waiting": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "Waiting ({n})": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -10616,6 +10713,9 @@
  "When it starts": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "When nobody has used the app for 10 minutes, nothing is running and the app itself stays above this for 10 more, it restarts (a few seconds; nothing is lost). Only when started with run.py, the Start menu or the Windows service. 0 = never.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "When scans start on their own (Server Settings → Duplicate scan; the daily scan is on the Scheduler page)": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -10651,13 +10751,13 @@
   "ui/src/components/dialogs/PlaylistEditDialog.vue"
  ],
  "whole machine": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Whole machine {percent}": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "whole machine {usage}": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "will use the site's on save": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
@@ -10683,8 +10783,12 @@
  "Work in progress (re-encode, repair)": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Worker process": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "working": [
-  "ui/src/components/admin/ProxyPanel.vue"
+  "ui/src/components/admin/ProxyPanel.vue",
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Working…": [
   "ui/src/components/JobList.vue",
@@ -10743,7 +10847,7 @@
   "ui/src/views/admin/FacesView.vue"
  ],
  "yes": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "Yes — same email and password as PMVHaven": [
   "ui/src/components/admin/CredentialsPanel.vue"
@@ -10839,8 +10943,8 @@
  ],
  "Your own performer photos": [
   "backend/library_mixins/app_folders.py",
-  "ui/src/views/admin/ServerSettingsView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue",
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Your own picture": [
   "ui/src/components/playlists/CoverDialog.vue"
@@ -10916,7 +11020,7 @@
  ],
  "{done} of {total}": [
   "ui/src/views/UploadView.vue",
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "{done} of {total} done": [
   "ui/src/components/JobList.vue",
@@ -11123,6 +11227,9 @@
  "{n} downloads at the same time.": [
   "ui/src/components/admin/ProxyPanel.vue"
  ],
+ "{n} ended unexpectedly": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "{n} entries match": [
   "ui/src/views/admin/LogsView.vue"
  ],
@@ -11154,6 +11261,9 @@
   "ui/src/components/DurationRange.vue",
   "ui/src/views/admin/StatsView.vue"
  ],
+ "{n} h ago": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "{n} had no metadata file": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -11179,6 +11289,9 @@
   "ui/src/components/DurationRange.vue",
   "ui/src/views/admin/DuplicatesView.vue",
   "ui/src/views/admin/StatsView.vue"
+ ],
+ "{n} min ago": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "{n} min left": [
   "ui/src/views/UploadView.vue"
@@ -11271,6 +11384,9 @@
  "{n} s": [
   "ui/src/views/admin/DuplicatesView.vue",
   "ui/src/views/admin/StatsView.vue"
+ ],
+ "{n} s ago": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "{n} s left": [
   "ui/src/views/UploadView.vue"
@@ -11386,13 +11502,13 @@
   "ui/src/views/admin/BackupsView.vue"
  ],
  "{percent} of the memory": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "{percent}% ({used} of {total})": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "{percent}% free": [
-  "ui/src/views/admin/StatsView.vue"
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "{percent}% match": [
   "ui/src/views/admin/DuplicatesView.vue"

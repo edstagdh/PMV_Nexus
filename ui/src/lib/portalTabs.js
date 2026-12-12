@@ -13,6 +13,7 @@ export const PORTAL_TABS = [
   { key: "maintenance", get label() { return t("Maintenance"); }, permission: ["settings.manage", "maintenance.run", "performers.manage", "videos.maintain"] },
   { key: "scheduler", get label() { return t("Scheduler"); }, permission: "settings.manage" },
   { key: "backups", get label() { return t("Backups"); }, permission: "settings.manage" },
+  { key: "monitoring", get label() { return t("Monitoring"); }, permission: "stats.view" },   // 3.17.13
   { key: "stats", get label() { return t("Stats"); }, permission: "stats.view" },
   { key: "logs", get label() { return t("Logs"); }, permission: "logs.view" },
   { key: "tools", get label() { return t("Tools"); }, permission: "settings.manage" },

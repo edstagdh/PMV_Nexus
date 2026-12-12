@@ -14,7 +14,8 @@ frames, shared scenes, faces). A waiting step is only passed by a lower-priority
 none of what it waits for, so nothing waits forever.
 
 While a video is being converted for watching, new heavy CPU steps wait until it's done (the ones
-running finish). Downloads don't take a slot: they're limited by the network and by
+running finish). 3.17.13: the same while the app's memory is near its limit (memory_tight, set by
+backend/memory.py). Downloads don't take a slot: they're limited by the network and by
 "Downloads at once", and taking the disk slot would stop every download during a long backup.
 
 background_limits(pid): every background ffmpeg runs at low CPU and disk priority, on the same
@@ -55,6 +56,7 @@ class Resources:
         self._holding: list[_Ticket] = []
         self._waiting: list[_Ticket] = []
         self._live = 0
+        self.memory_tight = False   # 3.17.13: near the memory limit -- new heavy CPU steps wait
         self._loop: Optional[asyncio.AbstractEventLoop] = None
         self._mutex = threading.Lock()
 
@@ -74,7 +76,7 @@ class Resources:
 
     # ------------------------------------------------------------ taking turns
     def _free(self, kind: str) -> bool:
-        if kind == "cpu" and self._live:
+        if kind == "cpu" and (self._live or self.memory_tight):
             return False
         return sum(1 for t in self._holding if kind in t.needs) < self._slots(kind)
 
@@ -147,6 +149,15 @@ class Resources:
         self._loop = loop
 
     # ------------------------------------------------------------ watching first
+    def set_memory_tight(self, tight: bool) -> None:
+        """3.17.13 (backend/memory.py): near the memory limit or not any more."""
+        with self._mutex:
+            if tight == self.memory_tight:
+                return
+            self.memory_tight = tight
+            if not tight:
+                self._grant_waiting()
+
     def live_started(self) -> None:
         with self._mutex:
             self._live += 1
@@ -162,7 +173,8 @@ class Resources:
             def rows(ts):
                 return [{"label": t.label, "needs": sorted(t.needs), "since": t.since, **(t.ref or {})}
                         for t in sorted(ts, key=lambda t: (t.priority, t.seq))]
-            return {"slots": {k: self._slots(k) for k in KINDS}, "live": self._live, "cpu_cores": self.cpu_cores(),
+            return {"slots": {k: self._slots(k) for k in KINDS}, "live": self._live, "memory_wait": self.memory_tight,
+                    "cpu_cores": self.cpu_cores(),
                     "total_cores": os.cpu_count() or 1, "holding": rows(self._holding), "waiting": rows(self._waiting)}
 
 

@@ -31,11 +31,9 @@ from loguru import logger
 from ..i18n import L
 from ..resources import AUTO, JOB, resources
 from ..spellings import fold
-from .. import activity, faces
-from .face_refs import consistent_refs
+from .. import activity, face_jobs, faces, workers
 
 STATUSES = ("suggested", "approved", "rejected")
-SAME_FACE = 0.85     # two faces of one video this alike are one face shown again: only the better one is kept
 MATCH_VERSION = 3    # 3.13.0: how matches are made changed -> every video is compared again once
                      # 3.16.0: decided matches whose face was read again get their face back (pictures)
 SORTS = ("score", "performer", "video", "found", "faces", "time")
@@ -329,8 +327,9 @@ class FacesMixin:
                 for pid in set(site) & set(people):
                     refs[pid] = refs.get(pid, []) + site[pid]
             refs_changed = refs_changed or site_mark != self.db.get_app_state("faces_site_refs_used", "")
-            use = {pid: consistent_refs(rows, cfg.max_refs) for pid, rows in refs.items()}
-            index = faces.RefIndex({pid: [e for _n, e in rows] for pid, rows in use.items()})
+            # 3.17.13: compared in the worker process (face_jobs): the performers' faces are sent once
+            index = self._face_refs = {"token": f"{time.time_ns()}", "refs": refs, "most": cfg.max_refs}
+            await workers.call(face_jobs.refs_load, index["token"], refs, cfg.max_refs)
             full_compare = refs_changed or rematch or self.face_match_outdated()
 
             # 2. the videos' pictures
@@ -441,8 +440,8 @@ class FacesMixin:
                         continue
                 keep.add(key)
                 if row and row["version"] == version and row["photo_mtime"] == mtime:
-                    emb = faces.from_blob(row["embedding"]) if row["embedding"] else None
-                    if emb is not None:
+                    emb = bytes(row["embedding"]) if row["embedding"] else None   # 3.17.13: kept as bytes
+                    if emb and len(emb) == faces.EMBED_DIM * 4:
                         refs.setdefault(pid, []).append((p.name, emb))
                 else:
                     todo.setdefault(pid, []).append((p.name, str(p), mtime))
@@ -450,16 +449,15 @@ class FacesMixin:
         return todo, stale, refs
 
     def _face_read_photos(self, pid: str, photos: list, cfg) -> list:
-        """BLOCKING (faces thread). The biggest face of each photo -> [(file name, embedding)]."""
+        """BLOCKING (faces thread). The biggest face of each photo -> [(file name, embedding bytes)];
+        3.17.13: read in the worker process."""
         out = []
         version = self._face_ref_version(cfg)
         for name, path, mtime in photos:
-            found = faces.find_faces(faces.read_image(path), min_size=cfg.photo_min_face_px, min_quality=cfg.min_quality, max_faces=3)
-            best = found[0] if found else None
-            self.derived.set_face_ref(pid, name, mtime, version,
-                                      faces.to_blob(best["embedding"]) if best else None, best["quality"] if best else None)
-            if best:
-                out.append((name, best["embedding"]))
+            emb, quality = workers.call_sync(face_jobs.photo_face, path, cfg.photo_min_face_px, cfg.min_quality)
+            self.derived.set_face_ref(pid, name, mtime, version, emb, quality)
+            if emb:
+                out.append((name, emb))
         return out
 
     # ------------------------------------------------------------ videos (worker threads)
@@ -503,61 +501,41 @@ class FacesMixin:
                 out.append((item.id, sig))
         return out
 
-    def _face_pictures(self, item, sources: dict, cfg):
-        """BLOCKING. (source, seconds or None, picture, upscale below) for each picture to read."""
-        th = sources.get("thumbnail")
-        if th:
-            yield "thumbnail", None, faces.read_image(th), 0
+    def _face_spec(self, item, sources: dict, cfg) -> dict:
+        """3.17.13: the pictures of a video to read, for face_jobs.video_faces (worker process)."""
+        spec: dict = {"thumbnail": sources.get("thumbnail"), "frames": [], "storyboard": None,
+                      "every": cfg.storyboard_every}
         info = sources.get("frames")
         if info:
             folder = self.frames_folder(item.id)
-            for f in info["frames"]:
-                yield "frame", f.get("seconds"), faces.read_image(str(folder / f["file"])), 400
+            spec["frames"] = [(str(folder / f["file"]), f.get("seconds")) for f in info["frames"]]
         info = sources.get("storyboard")
         if info:
-            folder = self.storyboard_folder(item.id)
-            w, h, cols, rows = int(info["width"]), int(info["height"]), int(info["cols"]), int(info["rows"])
-            per = cols * rows
-            total = int(info.get("frames") or info["sheets"] * per)
-            sheet_no, sheet = -1, None
-            for t in range(0, total, max(1, cfg.storyboard_every)):
-                if self._face_stop:
-                    return
-                s = t // per
-                if s != sheet_no:
-                    sheet_no, sheet = s, faces.read_image(str(folder / f"{s}.webp"))
-                if sheet is None:
-                    continue
-                r, c = divmod(t % per, cols)
-                tile = sheet[r * h:(r + 1) * h, c * w:(c + 1) * w]
-                if tile.size:
-                    yield "storyboard", t * float(info["interval"]), tile, 400
+            spec["storyboard"] = {**{k: info.get(k) for k in ("width", "height", "cols", "rows", "frames", "sheets", "interval")},
+                                  "folder": str(self.storyboard_folder(item.id))}
+        return spec
 
     def _face_read_video(self, item, sig: str, cfg) -> int:
-        """BLOCKING (faces thread). Finds the faces in a video's pictures and keeps the clearest
-        different ones (at most max_faces_per_video). -> how many."""
+        """BLOCKING (faces thread). Finds the faces in a video's pictures (in the worker process,
+        face_jobs.video_faces) and keeps the clearest different ones (at most max_faces_per_video). -> how many."""
         _sig, sources = self._face_signature(item, cfg)
-        found = []
-        for source, at, pic, upscale in self._face_pictures(item, sources, cfg):
-            for f in faces.find_faces(pic, min_size=cfg.min_face_px, min_quality=cfg.min_quality,
-                                      upscale_below=upscale if cfg.upscale_small else 0, max_faces=12):
-                f.update(source=source, at=at)
-                found.append(f)
+        kept = workers.call_sync(face_jobs.video_faces, self._face_spec(item, sources, cfg), cfg.min_face_px,
+                                 cfg.min_quality, cfg.upscale_small, cfg.max_faces_per_video)
         if self._face_stop:
             return 0
-        found.sort(key=lambda f: -(f["quality"] * min(f["box"][2], f["box"][3])))
-        kept: list = []
-        for f in found:
-            if len(kept) >= cfg.max_faces_per_video:
-                break
-            if any(float(f["embedding"] @ k["embedding"]) >= SAME_FACE for k in kept):
-                continue
-            kept.append(f)
-        self.derived.replace_face_detections(item.id, faces.MODEL_VERSION, sig,
-                                             [{**f, "embedding": faces.to_blob(f["embedding"])} for f in kept])
+        self.derived.replace_face_detections(item.id, faces.MODEL_VERSION, sig, kept)
         return len(kept)
 
-    def _face_match_video(self, video_id: str, index, cfg, who: "_Resolver") -> dict:
+    def _face_compare(self, fn, index: dict, *args):
+        """BLOCKING. face_jobs.refs_assign / refs_best in the worker; the performers' faces are sent
+        again when the worker doesn't have them (it was closed or started again meanwhile)."""
+        try:
+            return workers.call_sync(fn, index["token"], *args)
+        except (KeyError, workers.WorkerLost):
+            workers.call_sync(face_jobs.refs_load, index["token"], index["refs"], index["most"])
+            return workers.call_sync(fn, index["token"], *args)
+
+    def _face_match_video(self, video_id: str, index: dict, cfg, who: "_Resolver") -> dict:
         """BLOCKING (faces thread). Compares one video's faces with the performers' and writes what
         changed. Your decisions are never overwritten: the rows are read and written under the
         database's lock, so an Approve / Not them clicked meanwhile is seen. -> counts, and the
@@ -566,9 +544,10 @@ class FacesMixin:
         item = self._items.get(video_id)
         if not item or item.status != "done":
             return result
-        dets = [(d, e) for d, e in ((d, faces.from_blob(b)) for d, b in self.derived.face_detections_of(video_id)) if e is not None]
+        dets = [(d, bytes(b)) for d, b in self.derived.face_detections_of(video_id) if b and len(b) == faces.EMBED_DIM * 4]
         skip = self._face_on_video(item)
-        found = index.assign(dets, skip, line=faces.SAME_PERSON, margin=cfg.margin / 100) if dets else {}
+        found = self._face_compare(face_jobs.refs_assign, index, dets, frozenset(skip), faces.SAME_PERSON,
+                                   cfg.margin / 100) if dets else {}
         good = sorted(((pid, m) for pid, m in found.items()
                        if m["score"] >= cfg.suggest_score and m["support"] >= cfg.min_support),
                       key=lambda pm: -pm[1]["score"])[:cfg.max_per_video]
@@ -594,7 +573,7 @@ class FacesMixin:
                     if row["status"] != "suggested" and row["performer_id"] not in written
                     and row.get("detection_id") not in present]
             if lost and dets:
-                best = index.best_matches(dets)
+                best = self._face_compare(face_jobs.refs_best, index, dets)
                 for pid, row in lost:
                     m = best.get(pid) or best.get(row["performer_id"])
                     if m:
@@ -794,58 +773,35 @@ class FacesMixin:
     def face_picture(self, detection_id: int, kind: str, size: int) -> Optional[bytes]:
         """BLOCKING. 3.13.0: the picture a face was found in (kind "frame": the seekbar picture,
         frame or thumbnail, with the face marked) or the face itself, bigger (kind "face": the
-        face with some room around it, `size` px). Made from the video's own pictures each time."""
-        import cv2
+        face with some room around it, `size` px). Made from the video's own pictures each time
+        (3.17.13: in the worker process, face_jobs.face_picture)."""
         d = (self.derived.face_detections_info([detection_id]) or {}).get(detection_id)
         item = self._items.get(d["video_id"]) if d else None
         if not d or not item or not d.get("box"):
             return None
-        pic = self._face_source_picture(item, d["source"], d.get("at_seconds"))
-        if pic is None:
+        source = self._face_source(item, d["source"], d.get("at_seconds"))
+        if source is None:
             return None
-        x, y, w, h = (int(v) for v in d["box"])
-        H, W = pic.shape[:2]
-        if kind == "face":
-            side = int(max(w, h) * 1.8)
-            cx, cy = x + w // 2, y + h // 2
-            x0, y0 = max(0, cx - side // 2), max(0, cy - side // 2)
-            part = pic[y0:min(H, y0 + side), x0:min(W, x0 + side)]
-            if not part.size:
-                return None
-            scale = size / max(part.shape[:2])
-            part = cv2.resize(part, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC if scale > 1 else cv2.INTER_AREA)
-        else:
-            part = pic.copy()
-            scale = max(1.0, min(4.0, size / max(W, H)))
-            if scale > 1:
-                part = cv2.resize(part, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-            t = max(2, int(round(2 * scale)))
-            cv2.rectangle(part, (int(x * scale), int(y * scale)), (int((x + w) * scale), int((y + h) * scale)), (0, 200, 255), t)
-        ok, jpg = cv2.imencode(".jpg", part, [cv2.IMWRITE_JPEG_QUALITY, 88])
-        return jpg.tobytes() if ok else None
+        return workers.call_sync(face_jobs.face_picture, source, list(d["box"]), kind, size)
 
-    def _face_source_picture(self, item, source: str, at):
-        """BLOCKING. The picture of a video a face was found in (as the scan read it), or None."""
+    def _face_source(self, item, source: str, at) -> Optional[dict]:
+        """Where the picture a face was found in is (as the scan read it), for face_jobs.face_picture."""
         if source == "thumbnail":
-            return faces.read_image(item.thumbnail_path) if item.thumbnail_path else None
+            return {"path": item.thumbnail_path} if item.thumbnail_path else None
         if source == "frame":
             info = self.frames_info(item.id)
             if not info or at is None:
                 return None
             f = min(info["frames"], key=lambda f: abs((f.get("seconds") or 0) - at), default=None)
-            return faces.read_image(str(self.frames_folder(item.id) / f["file"])) if f else None
+            return {"path": str(self.frames_folder(item.id) / f["file"])} if f else None
         if source == "storyboard":
             info = self.storyboard_info(item.id)
             if not info or at is None:
                 return None
-            w, h, cols, rows = int(info["width"]), int(info["height"]), int(info["cols"]), int(info["rows"])
+            cols, rows = int(info["cols"]), int(info["rows"])
             t = int(round(at / float(info["interval"])))
-            sheet = faces.read_image(str(self.storyboard_folder(item.id) / f"{t // (cols * rows)}.webp"))
-            if sheet is None:
-                return None
-            r, c = divmod(t % (cols * rows), cols)
-            tile = sheet[r * h:(r + 1) * h, c * w:(c + 1) * w]
-            return tile if tile.size else None
+            return {"path": str(self.storyboard_folder(item.id) / f"{t // (cols * rows)}.webp"), "tile": t,
+                    "info": {k: info.get(k) for k in ("width", "height", "cols", "rows")}}
         return None
 
     # ------------------------------------------------------------ video page / performer page

@@ -28,7 +28,7 @@ from typing import Optional
 from loguru import logger
 
 from ..i18n import L
-from .. import activity, faces
+from .. import activity, faces, workers
 from ..resources import AUTO, resources
 
 OUTLIER = 0.3        # median similarity to the performer's other faces below this: not them
@@ -171,8 +171,8 @@ class FaceRefsMixin:
                                                        None, None, None, time.time())
                         continue
                     async with resources.use({"cpu"}, L("Faces: photos of {name}", name=name), AUTO, None):
-                        verdict, emb, quality, sharp = await faces.run(read_site_face, data, cfg.photo_min_face_px,
-                                                                       cfg.min_quality, cfg.ref_min_sharpness)
+                        verdict, emb, quality, sharp = await workers.call(read_site_face, data, cfg.photo_min_face_px,
+                                                                          cfg.min_quality, cfg.ref_min_sharpness)   # 3.17.13
                     self.derived.set_face_site_ref(pid, uid, src, u, faces.MODEL_VERSION, verdict, emb, quality, sharp, time.time())
                     have[uid] = {"verdict": verdict}
                     st["photos"] += 1
@@ -201,7 +201,7 @@ class FaceRefsMixin:
         return f"{self.derived.face_site_refs_mark()}:{cfg.site_refs}:{cfg.max_refs}:{cfg.ref_min_sharpness}"
 
     def _site_ref_embeddings(self) -> dict:
-        """BLOCKING. {performer id: [(name, embedding)]} of the usable site faces (sharp enough by
+        """BLOCKING. {performer id: [(name, embedding bytes)]} of the usable site faces (sharp enough by
         today's setting), sharpest first."""
         out: dict = {}
         line = self.settings.faces.ref_min_sharpness
@@ -210,8 +210,8 @@ class FaceRefsMixin:
                 and (r["sharp"] is None or r["sharp"] >= line)]
         rows.sort(key=lambda r: (SOURCE_ORDER.index(r["source"]) if r["source"] in SOURCE_ORDER else 9, -(r["sharp"] or 0)))
         for r in rows:
-            emb = faces.from_blob(r["embedding"])
-            if emb is not None:
+            emb = bytes(r["embedding"])
+            if len(emb) == faces.EMBED_DIM * 4:   # 3.17.13: kept as bytes (compared in the worker process)
                 out.setdefault(r["performer_id"], []).append((f"site:{r['url_id']}", emb))
         return out
 

@@ -185,6 +185,55 @@ def tray_folder_check() -> bool:
         return False
 
 
+SUPERVISED = "PMV_SUPERVISED"   # set for the app process run.py's supervisor starts (3.17.13)
+
+
+def supervise(argv: list[str]) -> int:
+    """3.17.13: a small process that starts the app (this file again, as a child) and starts it again
+    when it ends asking for that (exit code app_control.RESTART_CODE: Server Settings -> Background
+    work -> restart when idle above). Any other end ends this too, with the app's exit code. Uses
+    nothing but the standard library: it stays a few MB."""
+    import signal
+    import subprocess
+    import time
+
+    restart_code = 75   # backend/app_control.RESTART_CODE (not imported: this process stays small)
+    first = True
+    while True:
+        args = list(argv)
+        if not first:   # a restore and opening the browser happen once, at the first start
+            args = [a for a in args if a != "--open-browser"]
+            if "--restore" in args:
+                i = args.index("--restore")
+                del args[i:i + 2]
+        child = subprocess.Popen([sys.executable, "-u", str(Path(__file__).resolve()), *args],
+                                 env={**os.environ, SUPERVISED: "1"})
+        if os.name != "nt":
+            # a service manager's stop (SIGTERM) is passed on; Ctrl+C reaches the app by itself
+            signal.signal(signal.SIGTERM, lambda *_: child.send_signal(signal.SIGTERM))
+            signal.signal(signal.SIGINT, signal.SIG_IGN)
+        while True:
+            try:
+                code = child.wait()
+                break
+            except KeyboardInterrupt:   # Ctrl+C reached the app too: wait for it to close
+                continue
+        if code != restart_code:
+            return code
+        first = False
+        print("PMV Nexus: restarting...", flush=True)
+        time.sleep(2)
+
+
+def restart_tray(argv: list[str]) -> None:
+    """3.17.13: the tray (no supervisor) starts a new copy of itself and this one ends."""
+    import subprocess
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    args = [a for a in argv if a != "--open-browser"]
+    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *args], cwd=str(ROOT),
+                     creationflags=flags if os.name == "nt" else 0, close_fds=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Start PMV Nexus")
     parser.add_argument("--host", help="address to listen on (default: config.yaml server.host, else 0.0.0.0)")
@@ -197,6 +246,11 @@ def main() -> None:
     parser.add_argument("--no-start", action="store_true",
                         help="only restore (--restore) and check the folders, then exit (installers)")
     args = parser.parse_args()
+    # 3.17.13: the console / service start runs the app as a child of a small supervisor (above),
+    # which starts it again when it asks to restart. The tray restarts itself; --no-start never starts it.
+    if not args.tray and not args.no_start and os.environ.get(SUPERVISED) != "1" \
+            and os.environ.get("PMV_NO_SUPERVISOR") != "1":
+        sys.exit(supervise(sys.argv[1:]))
     from backend.winproc import hide_console_windows
     hide_console_windows()  # no flashing windows for FFprobe / FFmpeg (3.0.1)
     restore = Path(args.restore).expanduser().resolve() if args.restore else None  # relative to where it was typed
@@ -266,6 +320,7 @@ def main() -> None:
 
     from backend import app_control
     app_control.register(port, stop_server)
+    app_control.set_restart_mode("tray" if args.tray else "supervisor" if os.environ.get(SUPERVISED) == "1" else None)
     try:
         if args.tray:
             from backend.tray import run as run_tray
@@ -278,6 +333,11 @@ def main() -> None:
         pass
     finally:
         app_control.unregister()
+        if app_control.restart_requested():   # 3.17.13: Server Settings -> restart when idle
+            if args.tray:
+                restart_tray(sys.argv[1:])
+            else:
+                sys.exit(app_control.RESTART_CODE)
 
 
 if __name__ == "__main__":

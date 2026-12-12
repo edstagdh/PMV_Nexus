@@ -276,12 +276,15 @@ function saveUploads() {
   }));
 }
 // 3.12.0: Background work (backend/resources.py)
-const work = ref({ cpu_percent: 50, cpu_slots: 1, disk_slots: 1 });
+const work = ref({ cpu_percent: 50, cpu_slots: 1, disk_slots: 1, memory_limit_mb: 2048, unload_idle_minutes: 10, restart_idle_above_mb: 0 });
 const workCores = computed(() => Math.max(1, Math.min(cpuCount.value, Math.round(cpuCount.value * (work.value.cpu_percent || 50) / 100))));
 function saveWork() {
   const w = work.value;
   return run("work", () => api("/api/settings/tasks", { method: "POST",
-    body: { cpu_percent: int(w.cpu_percent, 5, 100), cpu_slots: int(w.cpu_slots, 1, 8), disk_slots: int(w.disk_slots, 1, 8) } }));
+    body: { cpu_percent: int(w.cpu_percent, 5, 100), cpu_slots: int(w.cpu_slots, 1, 8), disk_slots: int(w.disk_slots, 1, 8),
+            // 3.17.13: memory (backend/memory.py, library_mixins/idle.py)
+            memory_limit_mb: int(w.memory_limit_mb, 0, 1048576), unload_idle_minutes: int(w.unload_idle_minutes, 0, 1440),
+            restart_idle_above_mb: int(w.restart_idle_above_mb, 0, 1048576) } }));
 }
 async function saveLogging() {
   const l = lg.value;
@@ -744,6 +747,30 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
       <div class="form-row">
         <label class="label" for="work-disk-slots">{{ $t("Heavy disk steps at once") }}<small>{{ $t("Reading counts too. 1 for a hard disk; an SSD can take 2.") }}</small></label>
         <input id="work-disk-slots" v-model.number="work.disk_slots" class="input input-num" style="max-width: 6rem" type="number" min="1" max="8">
+      </div>
+      <!-- 3.17.13: memory -->
+      <h3 class="sub-h">{{ $t("Memory") }}</h3>
+      <p class="help-text">{{ $t("Heavy jobs (faces, the duplicate scan, shared scenes, songs, fingerprints) run in a separate worker process that closes a minute after its last job, giving its memory back. Management → Monitoring shows how much the app uses.") }}</p>
+      <div class="form-row">
+        <label class="label" for="work-mem-limit">{{ $t("Memory limit") }}<small>{{ $t("The app, its worker process and FFmpeg together. From 80% of it new heavy work waits; above it the worker process is stopped and its job is done again later — the app, downloads and pages go on. 0 = no limit; at least 400 MB.") }}</small></label>
+        <div class="inline-input">
+          <input id="work-mem-limit" v-model.number="work.memory_limit_mb" class="input input-num" style="max-width: 7rem" type="number" min="0" step="256">
+          <span class="muted">{{ $t("MB") }}</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="label" for="work-unload">{{ $t("Free the library's memory when nobody uses the app") }}<small>{{ $t("After this many minutes without anyone using the app and with nothing running, the library and performer data leave memory; the first page after that takes a second longer. 0 = always keep them.") }}</small></label>
+        <div class="inline-input">
+          <input id="work-unload" v-model.number="work.unload_idle_minutes" class="input input-num" style="max-width: 6rem" type="number" min="0" max="1440">
+          <span class="muted">{{ $t("minutes") }}</span>
+        </div>
+      </div>
+      <div class="form-row">
+        <label class="label" for="work-restart">{{ $t("Restart when idle and above") }}<small>{{ $t("When nobody has used the app for 10 minutes, nothing is running and the app itself stays above this for 10 more, it restarts (a few seconds; nothing is lost). Only when started with run.py, the Start menu or the Windows service. 0 = never.") }}</small></label>
+        <div class="inline-input">
+          <input id="work-restart" v-model.number="work.restart_idle_above_mb" class="input input-num" style="max-width: 7rem" type="number" min="0" step="50">
+          <span class="muted">{{ $t("MB") }}</span>
+        </div>
       </div>
       <div class="form-actions"><button class="btn btn-primary btn-sm" :disabled="busy === 'work'" @click="saveWork">{{ $t("Save") }}</button></div>
     </section>

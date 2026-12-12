@@ -38,6 +38,7 @@ from typing import Optional
 
 from loguru import logger
 
+from .idle import Reloaded
 from ..i18n import L
 from ..resources import JOB, resources
 from .. import tpdb
@@ -305,17 +306,20 @@ class PerformerError(ValueError):
 
 
 class PerformersMixin:
+    # 3.17.13: read from the database the first time they're used, and again after leaving memory
+    # while the app was idle (library_mixins/idle.py)
     _perf_loaded = False
-    _perf_by_id: dict = {}
-    _perf_custom: dict = {}  # owner id -> photos added by hand (2.16.0)
-    _perf_local: dict = {}   # name key -> performer_local row (2.17.0)
-    _perf_sb: dict = {}      # (name key, fansdb | stashdb) -> performer_stashbox row (3.9.0)
-    _perf_sb_photos: dict = {}  # profile id -> FansDB / StashDB photos shown after ThePornDB's (3.12.0)
-    _perf_picks: dict = {}   # owner id -> the photos you chose from the sites (3.15.0, photo_picks.py)
-    _perf_bp: dict = {}      # name key -> performer_babepedia row (3.15.0, babepedia_links.py)
-    _perf_bp_photos: dict = {}  # profile id -> Babepedia photos shown after the other sites' (3.15.0)
-    _perf_by_tpdb: dict = {}
-    _perf_names: dict = {}
+    _perf_by_id = Reloaded("_wake_performers")
+    _perf_custom = Reloaded("_wake_performers")  # owner id -> photos added by hand (2.16.0)
+    _perf_local = Reloaded("_wake_performers")   # name key -> performer_local row (2.17.0)
+    _perf_sb = Reloaded("_wake_performers")      # (name key, fansdb | stashdb) -> performer_stashbox row (3.9.0)
+    _perf_sb_photos = Reloaded("_wake_performers")  # profile id -> FansDB / StashDB photos shown after ThePornDB's (3.12.0)
+    _perf_picks = Reloaded("_wake_performers")   # owner id -> the photos you chose from the sites (3.15.0, photo_picks.py)
+    _perf_bp = Reloaded("_wake_performers")      # name key -> performer_babepedia row (3.15.0, babepedia_links.py)
+    _perf_bp_photos = Reloaded("_wake_performers")  # profile id -> Babepedia photos shown after the other sites' (3.15.0)
+    _bp_by_pid = Reloaded("_wake_performers")    # (babepedia_links.py)
+    _perf_by_tpdb = Reloaded("_wake_performers")
+    _perf_names = Reloaded("_wake_performers")
     _perf_busy: Optional[str] = None
     _perf_running = False
     _perf_step: dict = {}

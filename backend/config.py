@@ -502,12 +502,38 @@ class ProxyConfig(BaseModel):
         return urlunsplit(parts)
 
 
+MIN_MEMORY_LIMIT_MB = 400   # 3.17.13: the app with its library loaded needs ~250-300 MB
+MIN_RESTART_MB = 200
+
+
 class TasksConfig(BaseModel):
     """Server Settings -> Background work (3.12.0, backend/resources.py): heavy steps take turns
     for the CPU and the disk; background ffmpeg uses at most this share of the CPU."""
     cpu_percent: int = Field(50, ge=5, le=100)
     cpu_slots: int = Field(1, ge=1, le=8)      # heavy CPU steps at once
     disk_slots: int = Field(1, ge=1, le=8)     # heavy disk steps at once (reading counts too)
+    # 3.17.13 (backend/memory.py): memory. memory_limit_mb -- the app with its worker process and
+    # FFmpeg together; near it new heavy steps wait, over it the worker process is stopped (0 = no
+    # limit). unload_idle_minutes -- nobody using the app and nothing running this long: the library
+    # and performer data leave memory until needed (0 = never). restart_idle_above_mb -- idle and
+    # the app above this for 10 minutes: it restarts itself (0 = never).
+    memory_limit_mb: int = Field(2048, ge=0, le=1_048_576)
+    unload_idle_minutes: int = Field(10, ge=0, le=1440)
+    restart_idle_above_mb: int = Field(0, ge=0, le=1_048_576)
+
+    @field_validator("memory_limit_mb")
+    @classmethod
+    def _limit_sane(cls, v: int) -> int:
+        if v and v < MIN_MEMORY_LIMIT_MB:
+            raise ValueError(f"The memory limit must be at least {MIN_MEMORY_LIMIT_MB} MB (or 0 for none)")
+        return v
+
+    @field_validator("restart_idle_above_mb")
+    @classmethod
+    def _restart_sane(cls, v: int) -> int:
+        if v and v < MIN_RESTART_MB:
+            raise ValueError(f"Restart above must be at least {MIN_RESTART_MB} MB (or 0 for never)")
+        return v
 
 
 FACE_GENDERS = ("female", "male", "trans", "unknown")   # 3.17.5: FacesConfig.genders

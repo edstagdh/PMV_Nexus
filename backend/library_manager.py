@@ -56,6 +56,7 @@ from .library_mixins.upload_link import UploadLinkMixin
 from .library_mixins.site_matching import SiteMatchingMixin
 from .library_mixins.notification_check import NotificationCheckMixin
 from .library_mixins.scene_matching import SceneMatchingMixin
+from .library_mixins.idle import IdleMixin
 
 
 class LibraryManager(
@@ -101,6 +102,7 @@ class LibraryManager(
     UploadLinkMixin,
     SiteMatchingMixin,
     SceneMatchingMixin,
+    IdleMixin,
 ):
     """Composes every mixin above into the one class the rest of the app
     uses. Method resolution order (MRO) only matters if two mixins define

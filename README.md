@@ -165,7 +165,8 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   [`languages/`](languages/) — each person picks theirs; admins install them from GitHub (checked against a list of
   SHA-256 hashes) or from a file. Right-to-left languages get a mirrored layout. Adding a language:
   [languages/TRANSLATING.md](languages/TRANSLATING.md).
-- **Stats:** live CPU, memory, network and disks; library growth; watching and failures over time.
+- **Monitoring:** live CPU, memory (the app, its worker process, FFmpeg, the limit), network and drives.
+- **Stats:** the library's make-up; library growth; watching and failures over time.
 - **Logs:** every action and change, and every request the app sends out or receives, searchable and exportable.
   Passwords and keys are never logged.
 - **Backups:** scheduled (daily and weekly built in) or by hand, optionally password-protected (AES-256), tested and

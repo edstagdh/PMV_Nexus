@@ -45,7 +45,7 @@ from typing import Optional
 from loguru import logger
 
 from ..i18n import L
-from .. import activity, stashbox, tpdb
+from .. import activity, stashbox, tpdb, workers
 from .performers import MAX_PHOTOS, _hamming, _safe_photo_name
 
 RELOAD_EVERY = 100   # 3.17.11: fill_all_performer_photos reads the performer tables again this often
@@ -213,6 +213,21 @@ def same_as(pic: Pic, seen: list) -> bool:
     return any(same_picture(pic, o) for o in seen)
 
 
+def same_as_data(h: int, data: bytes, seen: list) -> bool:
+    """WORKER (3.17.13). same_as for a photo and the ones shown, as [(hash, data)]."""
+    return same_as(Pic(h, data), [Pic(sh, sd) for sh, sd in seen])
+
+
+async def same_as_any(pic: Pic, seen: list) -> bool:
+    """Is it one of the photos already shown? A close hash answers here; the crop check (OpenCV)
+    runs in the worker process (3.17.13)."""
+    if any(_hamming(pic.hash, o.hash) <= SAME_BITS for o in seen):
+        return True
+    if not seen:
+        return False
+    return await workers.call(same_as_data, pic.hash, pic.data, [(o.hash, o.data) for o in seen])
+
+
 def count_faces(data: bytes, min_px: int, min_quality: float) -> Optional[int]:
     """BLOCKING (the faces thread). Faces in a photo at least half as tall as its biggest one
     (a small face far behind doesn't count). None if the picture can't be read."""
@@ -272,7 +287,7 @@ class PerformerPhotosMixin:
             return None
         cfg = self.settings.faces
         try:
-            return await faces.run(count_faces, data, cfg.photo_min_face_px, cfg.min_quality)
+            return await workers.call(count_faces, data, cfg.photo_min_face_px, cfg.min_quality)   # 3.17.13
         except Exception as exc:  # noqa: BLE001 -- the check is a bonus: never blocks the photos
             logger.debug("Faces in a performer photo not counted: {}", exc)
             return None
@@ -286,7 +301,7 @@ class PerformerPhotosMixin:
         pic = Pic(lk[2], data)
         if not shown_shape(lk):
             return "wide", lk, pic
-        if await asyncio.to_thread(same_as, pic, seen):
+        if await same_as_any(pic, seen):
             return "same", lk, pic
         if not checked:
             n = await self._faces_in(data)

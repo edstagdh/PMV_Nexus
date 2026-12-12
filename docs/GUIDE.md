@@ -893,7 +893,8 @@ your account, and the first tab is the one that opens when you come to the page.
 | Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, untracked files |
 | Scheduler | Run jobs on a schedule (every day, every week, every few hours, **one time** at a date and time — it switches itself off after it ran — or cron) or immediately, with run history and live progress. **System** jobs are built in — Daily backup, Weekly backup, Check for updates (daily), Daily duplicate scan, Match & refresh performers (daily) and Daily stats snapshot; they can be changed or disabled, not deleted. Backup jobs have their own options: parts, how many to keep, copy folders, upload to Filester |
 | Backups | Back up and restore the database and settings; **Copies elsewhere** shows where backup jobs copy and upload theirs |
-| Stats | Two tabs (3.16.0). **Now:** live CPU / memory (this app and the whole computer) / network; **Drives** — every drive with a folder of the app on it (the app, database, videos, cache, generated files, both photo folders, backups, logs), each with its % free and which folders are on it; the library's make-up; **Performers** (videos with and without, linked to which site, with photos), **Faces** (videos read, faces found, approved by you / by the app, Not them, waiting, how often a decided suggestion was right) and **Songs** (videos with and without music, listened to, songs heard / added / dismissed, by Shazam or Gemini). **Over time:** library growth, activity, failures and watching over 7 days … all, free space per drive in its own colour (% or GB), most watched |
+| Monitoring | (3.17.13) Live CPU / memory (this app and the whole computer) / network and what's being worked on; **Drives** — every drive with a folder of the app on it (the app, database, videos, cache, generated files, both photo folders, backups, logs), each with its % free and which folders are on it; **Memory** — the app itself, its worker process for heavy jobs, FFmpeg, the limit, whether the library is in memory |
+| Stats | Two tabs. **The library:** the library's make-up; **Performers** (videos with and without, linked to which site, with photos), **Faces** (videos read, faces found, approved by you / by the app, Not them, waiting, how often a decided suggestion was right) and **Songs** (videos with and without music, listened to, songs heard / added / dismissed, by Shazam or Gemini). **Over time:** library growth, activity, failures and watching over 7 days … all, free space per drive in its own colour (% or GB), most watched |
 | Logs | Everything the app does and every change made by a user |
 | Tools | Status of FFmpeg, Python packages and other requirements |
 
@@ -936,11 +937,16 @@ work holds it up for a second or more, the log has a warning saying where (searc
 “The app is held up (no answer for 1.0 s) by: …” and, once it's over, how long it lasted. Sending that line along with
 a report points straight at the cause.
 
-**How much memory does the app use?** (3.17.11) Stats → Now shows it ("app itself"), and the log notes it 10 minutes
-after the start and every hour (search Logs for "memory"; above 1 GB it's a warning). Most of it is the library and the
-performer profiles kept in memory for quick pages: a few hundred MB for a few thousand videos and performers. Big
-jobs (reading faces, checking photos) use more while they run; a minute after the last task ends the app gives the
-memory it no longer needs back to the system, and the face models are unloaded after 2 minutes without use (3.17.12).
+**How much memory does the app use?** (3.17.13) Management → **Monitoring** shows it: the app itself, the worker
+process for heavy jobs, FFmpeg, and the limit. The log notes it 10 minutes after the start and every hour (search Logs
+for "memory"). Most of it is the library and performer data, kept in memory while the app is used so pages are quick
+(a few hundred MB for a few thousand videos); when nobody has used the app for 10 minutes and nothing is running, they
+leave memory and are read again when needed. Heavy jobs (faces, the duplicate scan, shared scenes, songs, fingerprints)
+run in a separate worker process that closes a minute after its last job, giving back everything it used.
+Server Settings → **Background work → Memory**: the memory limit (default 2 GB: from 80 % heavy work waits, above it the
+worker process is stopped and its job is done again later), when the library leaves memory, and an optional restart
+when idle above a size. The console, Start-menu and service starts run the app under a small supervisor (run.py) that
+starts it again after such a restart.
 
 **Songs (finding the music in a video).** A video's ⋮ menu → **Find songs** listens to it: every 30 seconds a
 12-second sample of its sound is recognised by **Shazam** (free, no key). Only these short sound samples leave the

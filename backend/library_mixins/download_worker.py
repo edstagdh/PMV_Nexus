@@ -14,7 +14,7 @@ import httpx
 from loguru import logger
 
 from ..resources import VIDEO, resources
-from .. import media_tools, proxy, stats_store
+from .. import media_tools, proxy, stats_store, workers
 from ..models import LibraryItem
 from ..notifications import notify, resolve, title_of, video_link
 from .. import sources
@@ -432,7 +432,7 @@ class DownloadWorkerMixin:
                     # video, or the v1 HTML-fallback path, which has no access to
                     # this field at all) -- compute our own right away so the
                     # item isn't left out of duplicate detection entirely.
-                    local_phash = await asyncio.to_thread(media_tools.generate_stash_phash, str(video_path))
+                    local_phash = await workers.call(media_tools.generate_stash_phash, str(video_path))   # 3.17.13: worker process
                     if local_phash:
                         item.local_phash = local_phash
                         item.local_phash_generated_at = time.time()

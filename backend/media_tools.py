@@ -40,8 +40,12 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 import hashlib
-import cv2
-import numpy as np
+from .lazy_import import lazy
+
+# 3.17.13: loaded the first time they're used -- only the pHash / frame-hash code here needs them,
+# and that runs in the worker process (backend/workers.py), so the app itself never loads them
+cv2 = lazy("cv2")
+np = lazy("numpy")
 from pymediainfo import MediaInfo
 from loguru import logger
 

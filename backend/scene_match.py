@@ -22,9 +22,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-import cv2
-import numpy as np
 from PIL import Image
+
+from .lazy_import import lazy
+
+# 3.17.13: loaded when first used -- in the worker process (backend/workers.py), never in the app
+cv2 = lazy("cv2")
+np = lazy("numpy")
 
 INTRO_SECONDS = 4.0
 MIN_CONTRAST = 14.0      # grey-level spread (std dev, 0-255) below which a frame is "flat"
@@ -36,7 +40,7 @@ MIN_FRAMES = 3           # matching frames needed in each video
 SCENE_GAP = 12.0         # seconds: matches closer than this (in both videos) are one scene
 OFFSET_TOLERANCE = 4.0   # seconds: the same footage plays at the same offset (frames are 2+ s apart)
 VERSION = 1              # bump when the hash changes: every video is hashed again
-_RECORD = np.dtype([("t", "<f4"), ("h", "<u8")])
+_RECORD_SPEC = [("t", "<f4"), ("h", "<u8")]   # 3.17.13: np.dtype(_RECORD_SPEC) where used (numpy loaded late)
 
 
 def _phash(tile: np.ndarray) -> Optional[int]:
@@ -74,11 +78,11 @@ def hash_storyboard(folder: Path, info: dict) -> bytes:
             value = _phash(tile)
             if value is not None:
                 out.append((seconds, value))
-    return np.array(out, dtype=_RECORD).tobytes()
+    return np.array(out, dtype=np.dtype(_RECORD_SPEC)).tobytes()
 
 
 def unpack(blob: bytes) -> np.ndarray:
-    return np.frombuffer(blob or b"", dtype=_RECORD)
+    return np.frombuffer(blob or b"", dtype=np.dtype(_RECORD_SPEC))
 
 
 @dataclass
@@ -159,6 +163,11 @@ def find_links(videos: dict[str, bytes], stop=None) -> list[Link]:
         if frames_a >= MIN_FRAMES and frames_b >= MIN_FRAMES:
             links.append(Link(names[int(va[s])], names[int(vb[s])], frames_a, frames_b, scenes))
     return links
+
+
+def find_links_rows(videos: dict[str, bytes]) -> list[tuple]:
+    """WORKER (3.17.13). find_links as plain rows (a, b, frames_a, frames_b, scenes)."""
+    return [(lk.a, lk.b, int(lk.frames_a), int(lk.frames_b), lk.scenes) for lk in find_links(videos)]
 
 
 def _scenes(ta: list, tb: list) -> tuple[list, int, int]:

@@ -23,7 +23,7 @@ from .routers import health, auth, me, users, settings, library, scheduler, stat
 from .routers import i18n as i18n_routes
 from .routers import faces as faces_routes
 from .routers import scenes as scenes_routes   # 3.17.7: PMVStash
-from . import loop_watch
+from . import loop_watch, usage
 from . import i18n
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -150,6 +150,8 @@ app.add_middleware(i18n.LanguageMiddleware)
 app.add_middleware(ActionLogMiddleware)
 # 3.12.0: while long upgrade steps run, the API waits (backend/upgrades/gate.py).
 app.add_middleware(UpgradeGate)
+# 3.17.13: when the app was last used (library_mixins/idle.py: data out of memory while idle).
+app.add_middleware(usage.UsageMark)
 # Security headers, cross-site request refusal, body size cap (backend/hardening.py).
 # Added last = outermost: it also covers what the other middleware returns.
 app.add_middleware(SecurityMiddleware)

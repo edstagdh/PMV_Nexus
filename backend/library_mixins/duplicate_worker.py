@@ -5,12 +5,11 @@ import json
 import time
 from pathlib import Path
 
-import numpy as np
 from loguru import logger
 
 from ..i18n import L
 from ..resources import AUTO, JOB, resources
-from .. import dupfinder
+from .. import dupfinder, workers
 from ..config import get_settings
 from .. import activity, notifications
 from ..notifications import title_of
@@ -31,53 +30,6 @@ def _compare_signature(cfg) -> str:
     )
 
 
-def _compare_delta_item(i: int, d: dict, cfg) -> tuple[list[dict], int]:
-    """BLOCKING numpy work for ONE delta file against its duration-compatible
-    candidates. Pure function of the arrays in `d` (no DB, no app state), so
-    it is safe to run in a worker thread. Returns (matches, rejected_by_audio)."""
-    durs = d["durs"]
-    tol = cfg.duration_tolerance_percent
-    lo = np.searchsorted(durs, durs[i] - max(2.0, tol / 100.0 * durs[i]), side="left")
-    hi = np.searchsorted(durs, dupfinder.duration_window(float(durs[i]), tol), side="right")
-    cand = np.arange(lo, hi)
-    cand = cand[cand != i]
-    # Each unordered pair once: when both are delta items, only the lower index owns it.
-    cand = cand[~(d["delta_mask"][cand] & (cand < i))]
-    if cand.size:
-        keep = np.abs(durs[cand] - durs[i]) <= np.maximum(2.0, tol / 100.0 * np.maximum(durs[cand], durs[i]))
-        cand = cand[keep]
-    if not cand.size:
-        return [], 0
-
-    results = dupfinder.compare_one_to_many(
-        d["frames"][i], d["valid"][i], d["phash"][i],
-        d["frames"][cand], d["valid"][cand], d["phash"][cand],
-        algorithm=cfg.algorithm, percent=cfg.percent, phash_quorum=cfg.phash_quorum,
-    )
-    matches: list[dict] = []
-    rejected = 0
-    for j, res in zip(cand.tolist(), results):
-        if d["size"][i] == d["size"][j] and d["qhash"][i] == d["qhash"][j]:
-            matches.append({"a": i, "b": j, "pct": 100.0, "verdict": "identical", "audio": None, "details": None})
-            continue
-        if res is None or not res["matched"]:
-            continue
-        audio = None
-        fa, fb = d["audio"].get(i), d["audio"].get(j)
-        if cfg.use_audio and fa is not None and fb is not None:
-            audio = dupfinder.audio_similarity(fa, fb)
-            if audio < cfg.audio_min_similarity:
-                rejected += 1  # same footage, different soundtrack
-                continue
-        matches.append({
-            "a": i, "b": j, "pct": res["similarity_pct"], "verdict": "duplicate", "audio": audio,
-            "details": {
-                "algorithm": cfg.algorithm, "gray_pct": res["gray_pct"], "phash_pct": res["phash_pct"],
-                "positions": res["positions"], "valid_positions": res["valid_positions"],
-                "duration_diff": round(abs(float(durs[i]) - float(durs[j])), 2),
-            },
-        })
-    return matches, rejected
 
 
 def _plan_sampling(done_items, stamps: dict, failures: dict, cfg) -> tuple[list, dict]:
@@ -401,7 +353,7 @@ class DuplicateWorkerMixin:
                                                  getattr(self, "_dup_priority", JOB)):
                             if self._shutting_down:
                                 return
-                            sample = await asyncio.to_thread(
+                            sample = await workers.call(   # 3.17.13: in the worker process
                                 dupfinder.sample_file, item.video_path, cfg.samples, cfg.use_audio
                             )
                     except Exception as exc:  # noqa: BLE001
@@ -441,23 +393,11 @@ class DuplicateWorkerMixin:
             found_pairs: list[tuple[str, str, float]] = []
             if t:
                 ids = [r["item_id"] for r in rows]
-                frames = np.empty((t, n, dupfinder.FRAME_BYTES), dtype=np.uint8)
-                valid = np.empty((t, n), dtype=bool)
-                for k, r in enumerate(rows):
-                    frames[k] = np.frombuffer(r["frames"], dtype=np.uint8).reshape(n, dupfinder.FRAME_BYTES)
-                    valid[k] = np.frombuffer(r["valid"], dtype=np.uint8).astype(bool)
-                phash = (dupfinder.phash_frames(frames) if cfg.algorithm != "grayscale"
-                         else np.zeros((t, n), dtype=np.uint64))
-                data = {
-                    "frames": frames, "valid": valid, "phash": phash,
-                    "durs": np.array([r["duration"] for r in rows], dtype=np.float64),
-                    "size": [r["source_size"] for r in rows], "qhash": [r["quick_hash"] for r in rows],
-                    "audio": {k: np.frombuffer(r["audio_fp"], dtype="<u4") for k, r in enumerate(rows)
-                              if r["audio_status"] == "ok" and r["audio_fp"]},
-                }
                 delta = [k for k, i in enumerate(ids) if full or i in sampled_ids]
-                data["delta_mask"] = np.zeros(t, dtype=bool)
-                data["delta_mask"][delta] = True
+                # 3.17.13: the arrays are made and compared in the worker process (dupfinder.compare_*)
+                token = f"{time.time_ns()}"
+                prep = (token, rows, n, cfg.algorithm, delta)
+                await workers.call(dupfinder.compare_prepare, *prep)
                 if not full:
                     for k in delta:
                         self.db.delete_duplicate_matches_for_item(ids[k])  # file changed: old edges are stale
@@ -468,7 +408,11 @@ class DuplicateWorkerMixin:
                     if self._shutting_down:
                         break
                     async with resources.use({"cpu"}, L("Duplicate scan: comparing"), getattr(self, "_dup_priority", JOB)):   # 3.12.0
-                        found, rej = await asyncio.to_thread(_compare_delta_item, k, data, cfg)
+                        try:
+                            found, rej = await workers.call(dupfinder.compare_item, token, k, cfg)
+                        except (KeyError, workers.WorkerLost):   # the worker was started again meanwhile
+                            await workers.call(dupfinder.compare_prepare, *prep)
+                            found, rej = await workers.call(dupfinder.compare_item, token, k, cfg)
                     rejected_audio += rej
                     for m in found:
                         self.db.upsert_duplicate_match(
@@ -483,6 +427,7 @@ class DuplicateWorkerMixin:
                                 + (f", audio {m['audio']:.0f}%" if m["audio"] is not None else "") + ")"
                             )
                     self._duplicate_scan_progress["compared"] += 1
+                await workers.call(dupfinder.compare_done, token)
 
             elapsed = round(time.time() - started, 1)
             if not self._shutting_down:

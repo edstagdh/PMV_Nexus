@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .idle import Reloaded
 from ..i18n import L, Msg
 from .. import activity, notifications, stats_store
 import asyncio
@@ -108,6 +109,7 @@ class JobBlockedError(RuntimeError):
 
 
 class CoreMixin:
+    _items = Reloaded("_wake_items")   # 3.17.13: may leave memory while the app is idle (idle.py)
 
     # Always the current settings: get_settings() is cached and the cache is
     # cleared whenever settings change, so changes apply without a restart.
@@ -1134,6 +1136,9 @@ class CoreMixin:
         # After a restore: find the files in the folders now set (2.25.1, backend/folders.py).
         self._relink_task = asyncio.create_task(self.run_pending_relink())
         self._ensure_disk_guard()
+        self._ensure_idle_watch()   # 3.17.13: library out of memory while idle, restart when idle (idle.py)
+        from .. import memory
+        memory.start_watch()        # 3.17.13: the memory limit
         self.update_notices()   # 3.11.5: drop a "new version" notice the app is now at (after an update)
         self._prune_task = asyncio.create_task(self.prune_installer_backups())   # 3.13.0: the installer's backups after N days
         self._faces_start_task = asyncio.create_task(self.faces_at_start())      # 3.13.0: approvals before it; new matching
@@ -1384,6 +1389,9 @@ class CoreMixin:
             await stashbox.close()   # 3.17.3: the kept FansDB / StashDB connections
         with contextlib.suppress(Exception):
             await tpdb.close()       # 3.17.4: and ThePornDB's
+        from .. import workers
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(workers.shutdown, "the app is closing", True)   # 3.17.13
         logger.info("LibraryManager shutdown complete")
 
 

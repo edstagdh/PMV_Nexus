@@ -11,7 +11,7 @@ from loguru import logger
 
 from ..i18n import L
 from ..resources import VIDEO, resources
-from .. import media_tools, open_files, stats_store
+from .. import media_tools, open_files, stats_store, workers
 from ..config import HEVC_PRESETS
 from ..models import LibraryItem
 from ..notifications import notify, resolve, title_of, video_link
@@ -452,7 +452,7 @@ class ReencodeWorkerMixin:
         # Recompute the local phash from the NEW (re-encoded) file -- the
         # pixels changed, so the pre-encode hash no longer describes what's
         # actually on disk.
-        new_phash = await asyncio.to_thread(media_tools.generate_stash_phash, str(video_path))
+        new_phash = await workers.call(media_tools.generate_stash_phash, str(video_path))   # 3.17.13: worker process
         if new_phash:
             item.local_phash = new_phash
             item.local_phash_generated_at = time.time()

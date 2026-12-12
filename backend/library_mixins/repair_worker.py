@@ -11,7 +11,7 @@ from typing import Optional
 from loguru import logger
 
 from ..resources import JOB, VIDEO, resources
-from .. import media_tools
+from .. import media_tools, workers
 from .. import activity, stats_store
 from ..models import LibraryItem
 from ..notifications import notify, resolve, title_of, video_link
@@ -441,7 +441,7 @@ class RepairWorkerMixin:
             elif needs_phash:
                 logger.info("Repair / update for {}: computing a local phash for duplicate detection", item.id)
                 await self._set_repair_progress(item, "Computing perceptual hash\u2026")
-                local_phash = await asyncio.to_thread(media_tools.generate_stash_phash, str(video_path))
+                local_phash = await workers.call(media_tools.generate_stash_phash, str(video_path))   # 3.17.13: worker process
                 if local_phash:
                     source_hash = await asyncio.to_thread(media_tools.compute_file_sha256, str(video_path))
                     async with self._lock:

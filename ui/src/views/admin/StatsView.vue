@@ -12,25 +12,26 @@
 // 3.16.0: two tabs -- "Now" (what's running, every drive with the app's folders on it, the
 // library, performers, faces, songs) and "Over time" (the range charts, free space per drive in
 // the drive's colour, most watched).
+// 3.17.13: what's running and the drives moved to Management -> Monitoring (MonitoringView.vue);
+// "Now" is "The library" now.
 import { t, formatNumber, tn, locale } from "../../lib/i18n.js";
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import Icon from "../../components/Icon.vue";
 import MiniChart from "../../components/MiniChart.vue";
 import { api } from "../../lib/api.js";
-import { formatBytes, formatUptime } from "../../lib/format.js";
+import { formatBytes } from "../../lib/format.js";
 import { toast } from "../../stores/toast.js";
 
-const VIEWS = [["now", t("Now")], ["time", t("Over time")]];
+const VIEWS = [["now", t("The library")], ["time", t("Over time")]];
 const VIEW_KEY = "pmv-stats-view";
 const view = ref((() => { try { return localStorage.getItem(VIEW_KEY) === "time" ? "time" : "now"; } catch { return "now"; } })());
-watch(view, (v) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } if (v === "now") { loadLive(); loadLibrary(); } });
+watch(view, (v) => { try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } if (v === "now") loadLibrary(); });
 const RANGES = [["7d", t("7 days")], ["30d", t("30 days")], ["90d", t("90 days")], ["1y", t("Year")], ["all", t("All")]];
 const RANGE_KEY = "pmv-stats-range";
 const range = ref((() => { try { return localStorage.getItem(RANGE_KEY) || "30d"; } catch { return "30d"; } })());
 const hist = ref(null);
 const lib = ref(null);
 const details = ref(null);   // 3.16.0: performers, faces, songs
-const live = ref(null);
 const error = ref("");
 
 // Colours: one per kind of activity, the same in every chart.
@@ -52,14 +53,12 @@ async function loadLibrary() {
   catch (err) { libError.value = err.message || t("Could not load the stats"); }
   finally { libLoading = false; }
 }
-async function loadLive() {
-  if (document.hidden || view.value !== "now") return;
-  if (!lib.value) loadLibrary();
-  try { live.value = await api("/api/stats/machine"); } catch { /* next tick */ }
+function retryLibrary() {   // 3.17.13 (was done with the live figures, now on Monitoring)
+  if (!document.hidden && view.value === "now" && !lib.value) loadLibrary();
 }
 watch(range, (r) => { try { localStorage.setItem(RANGE_KEY, r); } catch { /* private mode */ } loadHistory(); });
 let timer = null;
-onMounted(() => { loadHistory(); loadLibrary(); loadLive(); timer = setInterval(loadLive, 5000); });
+onMounted(() => { loadHistory(); loadLibrary(); timer = setInterval(retryLibrary, 5000); });
 onBeforeUnmount(() => clearInterval(timer));
 
 async function snapshot() {
@@ -132,27 +131,6 @@ const fmtCount = (v) => formatNumber(Math.round(v));
 const fmtBytesShort = (v) => formatBytes(v);
 const UNITS = { day: t("per day"), week: t("per week"), month: t("per month") };
 
-// Live
-const m = computed(() => live.value?.machine || {});
-const sys = computed(() => live.value?.system || {});
-// 3.16.0: every drive with a folder of the app on it, and which folders those are
-const FOLDER_NAMES = { app: t("The app"), database: t("Database and settings"), videos: t("Videos"), cache: t("Cache"),
-  generated: t("Generated files"), performer_photos: t("Performer photos from the sites"), own_photos: t("Your own performer photos"),
-  backups: t("Backups"), logs: t("Logs") };
-const disks = computed(() => (sys.value.drives || []).map((d, i) => {
-  const freePct = d.free_percent ?? (d.total_bytes ? Math.round((d.free_bytes / d.total_bytes) * 1000) / 10 : null);
-  return { d, color: driveColor(i), freePct, pct: freePct == null ? 0 : Math.round(100 - freePct) };   // filled = not free
-}));
-const app = computed(() => m.value.app || null);
-const pct = (v) => (v == null ? "—" : `${v < 10 ? v.toFixed(1) : Math.round(v)}%`);
-const workers = computed(() => Object.entries(sys.value.workers || {}).filter(([, n]) => n));
-function rate(b) {
-  if (b == null) return "—";
-  if (b < 1024) return `${Math.round(b)} B/s`;
-  if (b < 1024 ** 2) return `${(b / 1024).toFixed(b < 10240 ? 1 : 0)} KB/s`;
-  return `${(b / 1024 ** 2).toFixed(1)} MB/s`;
-}
-
 // Library composition
 const LISTS = [[t("Codecs"), "top_codecs"], [t("Resolutions"), "top_resolutions"], [t("Top tags"), "top_tags"], [t("Top performers"), "top_performers"]];
 const pairs = (v) => (Array.isArray(v) ? v : Object.entries(v || {}));
@@ -177,43 +155,6 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
     </div>
     <p v-if="error" class="error-text">{{ error }}</p>
 
-    <!-- Live -->
-    <section v-if="view === 'now'" class="card panel">
-      <h2><span class="dot" aria-hidden="true" />{{ $t("Right now") }} <span class="muted small">{{ $t("Live figures update every 5 s.") }}</span></h2>
-      <div class="live-grid">
-        <!-- Machine total (grey) with this app's part of it (colour) inside the same bar. -->
-        <div class="gauge"><span class="k">CPU</span>
-          <span class="v">{{ pct(app?.cpu_percent) }} <small class="of">{{ $t("this app") }}</small></span>
-          <div class="meter two"><span class="all" :style="{ width: `${m.cpu_percent || 0}%` }" /><span class="mine" :style="{ width: `${app?.cpu_percent || 0}%` }" /></div>
-          <span class="s">{{ $t("Whole machine {percent}", { percent: pct(m.cpu_percent) }) }}<template v-if="app?.helpers?.count"> · FFmpeg ×{{ app.helpers.count }} {{ pct(app.helpers.cpu_percent) }}</template></span></div>
-        <div class="gauge"><span class="k">{{ $t("Memory") }}</span>
-          <span class="v">{{ app ? formatBytes(app.memory_bytes) : "—" }} <small class="of">{{ $t("this app") }}</small></span>
-          <div class="meter two"><span class="all" :style="{ width: `${m.memory?.percent || 0}%` }" /><span class="mine" :style="{ width: `${app?.memory_percent || 0}%` }" /></div>
-          <span class="s">{{ app ? $t("{percent} of the memory", { percent: pct(app.memory_percent) }) + " · " : "" }}{{ $t("whole machine {usage}", { usage: m.memory ? $t("{percent}% ({used} of {total})", { percent: Math.round(m.memory.percent), used: formatBytes(m.memory.used), total: formatBytes(m.memory.total) }) : "—" }) }}</span></div>
-        <div class="gauge"><span class="k">{{ $t("Network") }}</span><span class="v small-v">↓ {{ rate(m.net?.rx_per_s) }}</span><span class="s">↑ {{ rate(m.net?.tx_per_s) }} · {{ $t("whole machine") }}</span></div>
-        <div class="gauge"><span class="k">{{ $t("App") }}</span><span class="v small-v">{{ $t("running {time}", { time: formatUptime(sys.uptime_seconds) }) }}</span>
-          <span class="s">{{ $t("database {size}", { size: formatBytes(sys.database_size_bytes) }) }}<template v-if="app?.self"> · {{ $t("app itself {cpu} CPU, {memory}", { cpu: pct(app.self.cpu_percent), memory: formatBytes(app.self.memory_bytes) }) }}</template></span></div>
-      </div>
-      <div class="workers">
-        <span v-if="!workers.length" class="muted small">{{ $t("Nothing is being worked on.") }}</span>
-        <span v-for="[k, n] in workers" :key="k" class="pill pill-accent">{{ k.replace(/_/g, " ") }}: {{ n === true ? $t("yes") : n }}</span>
-        <span v-for="d in m.downloading || []" :key="d.title" class="pill">⬇ {{ d.title }} {{ d.percent != null ? `${Math.round(d.percent)}%` : "" }} {{ d.speed }}</span>
-      </div>
-    </section>
-
-    <!-- 3.16.0: the drives with the app's folders -->
-    <section v-if="view === 'now'" class="card panel">
-      <h2>{{ $t("Drives") }} <span class="muted small">{{ $t("every drive with a folder of the app on it") }}</span></h2>
-      <p v-if="!disks.length" class="muted small">—</p>
-      <div v-for="x in disks" :key="x.d.key" class="disk">
-        <div class="disk-head"><span class="drive"><i :style="{ background: x.color }" aria-hidden="true" /><strong class="mono">{{ x.d.mount }}</strong></span>
-          <span class="muted"><strong :class="{ low: x.freePct != null && x.freePct < 15 }">{{ $t("{percent}% free", { percent: x.freePct ?? "—" }) }}</strong>
-          · {{ $t("{done} of {total}", { done: formatBytes(x.d.free_bytes), total: formatBytes(x.d.total_bytes) }) }}</span></div>
-        <div class="meter"><span :class="{ full: x.pct > 90 }" :style="{ width: `${x.pct}%`, background: x.pct > 90 ? undefined : x.color }" /></div>
-        <div class="folders"><span v-for="f in x.d.folders" :key="f.key" class="pill" :title="f.path">{{ FOLDER_NAMES[f.key] || f.key }}</span></div>
-      </div>
-    </section>
-
     <!-- Range -->
     <template v-if="view === 'time'">
     <div v-if="!h" class="skeleton" style="height: 14rem; border-radius: var(--radius-lg)" />
@@ -236,7 +177,7 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
             <button class="btn btn-sm" :class="{ 'btn-primary': diskAs === 'bytes' }" @click="diskAs = 'bytes'">GB</button></span></h2>
           <MiniChart v-if="diskSeries.length" type="line" :labels="diskLabels" :series="diskSeries" :format="fmtDisk" :x-format="(l) => l.slice(5)" />
           <p v-else class="muted small">{{ $t("Recorded by the daily snapshot (Scheduler → Daily stats snapshot) — the chart fills in from tomorrow.") }}</p>
-          <p class="muted small note">{{ $t("Each drive with a folder of the app on it, in its own colour (Now → Drives says which folders).") }}</p></section>
+          <p class="muted small note">{{ $t("Each drive with a folder of the app on it, in its own colour (Monitoring → Drives says which folders).") }}</p></section>
       </div>
 
       <section class="card panel">

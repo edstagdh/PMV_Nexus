@@ -191,8 +191,10 @@ def set_features(payload: FeaturesSettingsRequest, user: AuthContext = Depends(r
 def set_tasks_settings(payload: TasksConfig, user: AuthContext = Depends(require_permission("settings.manage"))):
     """3.12.0: Background work -- the CPU share of background ffmpeg, heavy steps at once."""
     save_overrides(tasks=payload.model_dump())
-    logger.info("Background work set by {}: {}% of the CPU, {} CPU / {} disk step(s) at once",
-                user.username, payload.cpu_percent, payload.cpu_slots, payload.disk_slots)
+    logger.info("Background work set by {}: {}% of the CPU, {} CPU / {} disk step(s) at once; memory limit {} MB, "
+                "library out of memory after {} idle minute(s), restart when idle above {} MB",
+                user.username, payload.cpu_percent, payload.cpu_slots, payload.disk_slots, payload.memory_limit_mb or "none",
+                payload.unload_idle_minutes or "never", payload.restart_idle_above_mb or "never")
     from ..resources import resources
     with resources._mutex:   # more slots: let waiting steps go now
         resources._grant_waiting()

@@ -4,6 +4,31 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.13] - 2026-12-12
+
+### Changed
+- **Memory: heavy jobs run in a worker process.** Reading faces, comparing performer photos, the duplicate scan's
+  sampling and comparing, shared-scene hashing, video fingerprints (pHash) and Shazam lookups run in one separate
+  process, started when a job needs it and closed a minute after its last job, giving back everything it used. The app
+  itself no longer loads OpenCV, numpy or shazamio at all (82 MB instead of 129 MB before any data is loaded). With
+  ~2,800 videos, a run of post-download jobs left the app at ~253 MB instead of ~440 MB in our test.
+- **The library leaves memory when nobody uses the app.** After 10 minutes (Server Settings → Background work) with no
+  page or extension using the app and nothing running or waiting (tasks, downloads, re-encodes, uploads, a video
+  playing), the library and performer data leave memory and are read again from the database when needed (about a
+  second, once). In our test: ~150 MB idle after a normal start, ~130 MB after downloads, from ~250–450 MB.
+- **Management → Monitoring** (new tab): what the app is doing now, its memory (the app itself, the worker process,
+  FFmpeg, the limit), whether the library is in memory, and the drives — moved out of Stats. **Stats** keeps the
+  library ("The library", was "Now") and "Over time".
+
+### Added
+- **Memory limit** (Server Settings → Background work, default 2 GB, 0 = none, at least 400 MB): the app, its worker
+  process and FFmpeg together. From 80 % new heavy steps wait (Tasks shows it); above it the worker process is stopped
+  and its job is done again later — the app, downloads and pages go on.
+- **Restart when idle** (same place, off by default): idle for 10 minutes and the app itself above the set size for 10
+  more → it restarts itself (a few seconds, nothing is lost). Console and service starts now run the app under a small
+  supervisor in run.py (~16 MB) that starts it again; the tray restarts itself.
+- The hourly memory line in the log includes the worker process and FFmpeg.
+
 ## [3.17.12] - 2026-12-12
 
 ### Fixed

@@ -39,7 +39,9 @@ from .resources import run_background
 from pathlib import Path
 from typing import Optional
 
-import numpy as np
+from .lazy_import import lazy
+
+np = lazy("numpy")   # 3.17.13: loaded when first used -- in the worker process (backend/workers.py), never in the app
 
 # Bump whenever sampling/fingerprint output changes -- invalidates stored samples.
 ALGO_VERSION = 2
@@ -315,3 +317,89 @@ def compare_one_to_many(
                 "positions": positions, "valid_positions": nv,
             })
     return results
+
+
+# ------------------------------------------------------------------ comparing (3.17.13: in the worker process)
+def compare_delta_item(i: int, d: dict, cfg) -> tuple[list[dict], int]:
+    """BLOCKING numpy work for ONE delta file against its duration-compatible
+    candidates. Pure function of the arrays in `d` (no DB, no app state), so
+    it is safe to run in a worker thread. Returns (matches, rejected_by_audio)."""
+    durs = d["durs"]
+    tol = cfg.duration_tolerance_percent
+    lo = np.searchsorted(durs, durs[i] - max(2.0, tol / 100.0 * durs[i]), side="left")
+    hi = np.searchsorted(durs, duration_window(float(durs[i]), tol), side="right")
+    cand = np.arange(lo, hi)
+    cand = cand[cand != i]
+    # Each unordered pair once: when both are delta items, only the lower index owns it.
+    cand = cand[~(d["delta_mask"][cand] & (cand < i))]
+    if cand.size:
+        keep = np.abs(durs[cand] - durs[i]) <= np.maximum(2.0, tol / 100.0 * np.maximum(durs[cand], durs[i]))
+        cand = cand[keep]
+    if not cand.size:
+        return [], 0
+
+    results = compare_one_to_many(
+        d["frames"][i], d["valid"][i], d["phash"][i],
+        d["frames"][cand], d["valid"][cand], d["phash"][cand],
+        algorithm=cfg.algorithm, percent=cfg.percent, phash_quorum=cfg.phash_quorum,
+    )
+    matches: list[dict] = []
+    rejected = 0
+    for j, res in zip(cand.tolist(), results):
+        if d["size"][i] == d["size"][j] and d["qhash"][i] == d["qhash"][j]:
+            matches.append({"a": i, "b": j, "pct": 100.0, "verdict": "identical", "audio": None, "details": None})
+            continue
+        if res is None or not res["matched"]:
+            continue
+        audio = None
+        fa, fb = d["audio"].get(i), d["audio"].get(j)
+        if cfg.use_audio and fa is not None and fb is not None:
+            audio = audio_similarity(fa, fb)
+            if audio < cfg.audio_min_similarity:
+                rejected += 1  # same footage, different soundtrack
+                continue
+        matches.append({
+            "a": i, "b": j, "pct": res["similarity_pct"], "verdict": "duplicate", "audio": audio,
+            "details": {
+                "algorithm": cfg.algorithm, "gray_pct": res["gray_pct"], "phash_pct": res["phash_pct"],
+                "positions": res["positions"], "valid_positions": res["valid_positions"],
+                "duration_diff": round(abs(float(durs[i]) - float(durs[j])), 2),
+            },
+        })
+    return matches, rejected
+
+
+def compare_prepare(token: str, rows: list, n: int, algorithm: str, delta: list) -> int:
+    """WORKER. The stored samples of every video (rows from db.load_dup_samples, sorted by duration)
+    as the arrays compare_item uses, kept in the worker under `token`. -> how many."""
+    from . import workers
+    workers.cache.pop(next((k for k in workers.cache if k.startswith("dup:")), ""), None)   # one scan at a time
+    t = len(rows)
+    frames = np.empty((t, n, FRAME_BYTES), dtype=np.uint8)
+    valid = np.empty((t, n), dtype=bool)
+    for k, r in enumerate(rows):
+        frames[k] = np.frombuffer(r["frames"], dtype=np.uint8).reshape(n, FRAME_BYTES)
+        valid[k] = np.frombuffer(r["valid"], dtype=np.uint8).astype(bool)
+    phash = phash_frames(frames) if algorithm != "grayscale" else np.zeros((t, n), dtype=np.uint64)
+    data = {
+        "frames": frames, "valid": valid, "phash": phash,
+        "durs": np.array([r["duration"] for r in rows], dtype=np.float64),
+        "size": [r["source_size"] for r in rows], "qhash": [r["quick_hash"] for r in rows],
+        "audio": {k: np.frombuffer(r["audio_fp"], dtype="<u4") for k, r in enumerate(rows)
+                  if r["audio_status"] == "ok" and r["audio_fp"]},
+        "delta_mask": np.zeros(t, dtype=bool),
+    }
+    data["delta_mask"][delta] = True
+    workers.cache["dup:" + token] = data
+    return t
+
+
+def compare_item(token: str, k: int, cfg) -> tuple[list[dict], int]:
+    """WORKER. compare_delta_item for video k of the prepared samples. KeyError: not prepared here."""
+    from . import workers
+    return compare_delta_item(k, workers.cache["dup:" + token], cfg)
+
+
+def compare_done(token: str) -> None:
+    from . import workers
+    workers.cache.pop("dup:" + token, None)

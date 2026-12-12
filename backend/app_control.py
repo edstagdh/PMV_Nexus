@@ -55,3 +55,35 @@ def request_stop(reason: str) -> None:
     logger.info("Closing the app: {}", reason)
     if _stop:
         threading.Timer(0.5, _stop).start()  # after the answer has gone out
+
+
+# ------------------------------------------------------------------ 3.17.13: restarting itself
+RESTART_CODE = 75          # run.py's supervisor starts the app again when it ends with this
+_restart_mode: Optional[str] = None   # "supervisor" (run.py starts it again) / "tray" (starts itself again)
+_restart_requested = False
+
+
+def set_restart_mode(mode: Optional[str]) -> None:
+    global _restart_mode
+    _restart_mode = mode
+
+
+def can_restart() -> bool:
+    return _restart_mode is not None and _stop is not None
+
+
+def restart_requested() -> bool:
+    return _restart_requested
+
+
+def request_restart(reason: str) -> bool:
+    """Closes the app the usual way, then it's started again (a fresh process). -> False when
+    nothing would start it again (started without run.py's supervisor)."""
+    global _restart_requested
+    if not can_restart():
+        logger.info("Not restarting ({}): the app wasn't started by run.py, which would start it again", reason)
+        return False
+    logger.warning("Restarting the app: {}", reason)
+    _restart_requested = True
+    threading.Timer(0.5, _stop).start()
+    return True

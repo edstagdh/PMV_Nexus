@@ -66,10 +66,18 @@ def _log_memory() -> None:
     mb = _memory_mb()
     if mb is None:
         return
+    extra = ""
+    try:   # 3.17.13: with the worker process and FFmpeg
+        from . import memory
+        u = memory.usage()
+        if u["worker"] or u["tools"]:
+            extra = f" (with its worker process {u['worker'] or 0:.0f} MB and FFmpeg {u['tools']:.0f} MB: {u['total']:.0f} MB)"
+    except Exception:  # noqa: BLE001
+        pass
     if mb > MEMORY_WARN:
-        logger.warning("The app is using {:.0f} MB of memory (more than {} MB)", mb, MEMORY_WARN)
+        logger.warning("The app is using {:.0f} MB of memory (more than {} MB){}", mb, MEMORY_WARN, extra)
     else:
-        logger.info("The app is using {:.0f} MB of memory", mb)
+        logger.info("The app is using {:.0f} MB of memory{}", mb, extra)
 
 
 def _watch(thread_id: int) -> None:

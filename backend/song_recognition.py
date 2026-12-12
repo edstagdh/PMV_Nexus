@@ -92,42 +92,53 @@ def to_wav(pcm: bytes) -> bytes:
 
 # ------------------------------------------------------------------ Shazam
 class ShazamClient:
-    """One shazamio client for a whole scan (async with)."""
-
-    def __init__(self) -> None:
-        self._shazam = None
+    """The Shazam lookups of a whole scan (async with). 3.17.13: each lookup runs in the worker
+    process (backend/workers.py, shazam_lookup), so shazamio and what it loads never enter the app."""
 
     async def __aenter__(self) -> "ShazamClient":
-        from shazamio import Shazam
-        self._shazam = Shazam()
         return self
 
     async def __aexit__(self, *exc) -> None:
-        try:
-            await self._shazam.close()
-        except Exception:  # noqa: BLE001
-            pass
+        return None
 
     async def lookup(self, wav: bytes) -> Optional[dict]:
-        from shazamio_core import SignatureError
-        started = time.monotonic()
+        from . import workers
+        return await workers.call(shazam_lookup, wav)
+
+
+def shazam_lookup(wav: bytes) -> Optional[dict]:
+    """WORKER. One sample to Shazam -> the song, or None. Raises RecognitionError when Shazam can't
+    be used now (network, 429, a changed API)."""
+    return asyncio.run(_shazam_lookup(wav))
+
+
+async def _shazam_lookup(wav: bytes) -> Optional[dict]:
+    from shazamio import Shazam
+    from shazamio_core import SignatureError
+    shazam = Shazam()
+    started = time.monotonic()
+    try:
+        answer = await shazam.recognize(wav)
+        # shazamio talks to Shazam through aiohttp, not httpx: logged here (3.9.0, see net_log)
+        logger.bind(category="network", event="network.out").debug(
+            "Out: Shazam recognize -> answered in {:.1f}s", time.monotonic() - started)
+    except SignatureError as exc:  # made here, before anything is sent: this sample only
+        logger.warning("Song scan: Shazam's signature couldn't be made from a sample: {}", exc)
+        return None
+    except Exception as exc:  # noqa: BLE001 -- network, 429, changed API...
+        status = getattr(exc, "status", None)
+        logger.bind(category="network", event="network.out").warning(
+            "Out: Shazam recognize failed after {:.1f}s: {} {}", time.monotonic() - started,
+            exc.__class__.__name__ + (f" {status}" if status else ""), str(exc)[:200])
+        if status == 429:
+            raise RecognitionError(L('Shazam is limiting requests right now -- try again later')) from None
+        raise RecognitionError(L("Shazam didn't answer ({error})", error=exc.__class__.__name__ + (f' {status}' if status else ''))) from None
+    finally:
         try:
-            answer = await self._shazam.recognize(wav)
-            # shazamio talks to Shazam through aiohttp, not httpx: logged here (3.9.0, see net_log)
-            logger.bind(category="network", event="network.out").debug(
-                "Out: Shazam recognize -> answered in {:.1f}s", time.monotonic() - started)
-        except SignatureError as exc:  # made here, before anything is sent: this sample only
-            logger.warning("Song scan: Shazam's signature couldn't be made from a sample: {}", exc)
-            return None
-        except Exception as exc:  # noqa: BLE001 -- network, 429, changed API...
-            status = getattr(exc, "status", None)
-            logger.bind(category="network", event="network.out").warning(
-                "Out: Shazam recognize failed after {:.1f}s: {} {}", time.monotonic() - started,
-                exc.__class__.__name__ + (f" {status}" if status else ""), str(exc)[:200])
-            if status == 429:
-                raise RecognitionError(L('Shazam is limiting requests right now -- try again later')) from exc
-            raise RecognitionError(L("Shazam didn't answer ({error})", error=exc.__class__.__name__ + (f' {status}' if status else ''))) from exc
-        return parse_shazam(answer)
+            await shazam.close()
+        except Exception:  # noqa: BLE001
+            pass
+    return parse_shazam(answer)
 
 
 def parse_shazam(answer: dict) -> Optional[dict]:

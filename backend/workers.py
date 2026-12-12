@@ -1,0 +1,274 @@
+"""The worker process for heavy jobs (3.17.13).
+
+Reading faces, comparing photos, the duplicate scan's sampling and comparing, scene hashing, pHash
+and song lookups use OpenCV, numpy and shazamio: big libraries, and working memory that a process
+keeps once it has had it. They run here, in ONE separate process, started when the first job needs
+it and closed when nothing has used it for IDLE_CLOSE seconds -- everything it loaded and used goes
+back to the system then. The app itself never loads those libraries (backend/lazy_import.py).
+
+    result = await workers.call(module.function, arg, ...)     # from the app's loop
+    result = workers.call_sync(module.function, arg, ...)      # from a worker thread
+
+The function must be a module-level function; its arguments and result go between the processes
+(pickled), so they're plain values -- bytes, numbers, strings, lists, dicts -- never numpy arrays
+(those would load numpy into the app to be read). What the function logs shows in the app's log,
+from "worker".
+
+A job that needs data kept between calls (the duplicate scan's arrays, the performers' faces)
+keeps it in `cache` here, under a name of its own; it's gone when the process closes, so such a
+job checks with `cached(name)` and sends it again (WorkerLost / a missing entry).
+
+If the process ends unexpectedly (a crash in a library), the call raises WorkerLost and the next
+call starts a new process.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+import threading
+import time
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
+from typing import Any, Callable, Optional
+
+from loguru import logger
+
+IDLE_CLOSE = 60.0      # seconds without a job before the process closes
+_lock = threading.RLock()
+_pool: Optional[ProcessPoolExecutor] = None
+_pending = 0
+_last_used = 0.0
+_reaper: Optional[threading.Thread] = None
+_log_queue = None
+_log_thread: Optional[threading.Thread] = None
+_started = 0           # processes started (Monitoring)
+_lost = 0              # processes that ended unexpectedly
+
+# In the worker process: data kept between calls ({name: value}); IN_WORKER tells code where it runs.
+cache: dict[str, Any] = {}
+IN_WORKER = False
+
+
+class WorkerLost(RuntimeError):
+    """The worker process ended in the middle of a job (it's started again by the next call)."""
+
+
+# ------------------------------------------------------------------ the worker process's side
+def _worker_init(log_queue, root: str, level: str) -> None:
+    global IN_WORKER
+    IN_WORKER = True
+    import signal
+    signal.signal(signal.SIGINT, signal.SIG_IGN)   # Ctrl+C is for the app: it closes this process itself
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    try:   # the lowest CPU priority: the app's pages and downloads come first
+        if sys.platform == "win32":
+            import psutil
+            psutil.Process().nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
+        else:
+            os.nice(10)
+    except Exception:  # noqa: BLE001
+        pass
+    logger.remove()
+
+    def forward(message) -> None:
+        r = message.record
+        text = r["message"]
+        if r["exception"] is not None:
+            import traceback
+            exc = r["exception"]
+            text += "\n" + "".join(traceback.format_exception(exc.type, exc.value, exc.traceback))
+        extra = {k: v for k, v in r["extra"].items() if isinstance(v, (str, int, float, bool, type(None)))}
+        try:
+            log_queue.put_nowait((r["level"].name, text, r["name"], extra))
+        except Exception:  # noqa: BLE001 -- a full / closed queue: the line is lost, the job isn't
+            pass
+    logger.add(forward, level=level, format="{message}", catch=True)
+
+
+def _plain(o):
+    """A result made of plain values: numpy numbers / arrays become Python ones (reading a numpy
+    value in the app would load numpy into it)."""
+    if isinstance(o, (str, bytes, int, float, bool, type(None))):
+        return o
+    if isinstance(o, dict):
+        return {_plain(k): _plain(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple, set, frozenset)):
+        return type(o)(_plain(v) for v in o)
+    if type(o).__module__ == "numpy":
+        return o.tolist() if hasattr(o, "tolist") else o.item()
+    return o
+
+
+def _run(fn: Callable, args: tuple):
+    """In the worker: one job, its result made plain."""
+    return _plain(fn(*args))
+
+
+def ping() -> int:
+    """For tests and Monitoring: the worker's process id."""
+    return os.getpid()
+
+
+def cached(name: str) -> bool:
+    return name in cache
+
+
+def drop(name: str) -> None:
+    cache.pop(name, None)
+
+
+# ------------------------------------------------------------------ the app's side
+def _relay_logs(q) -> None:
+    while True:
+        try:
+            item = q.get()
+        except (EOFError, OSError, ValueError):
+            return
+        if item is None:
+            return
+        level, text, name, extra = item
+        try:
+            logger.bind(**extra, source=f"worker:{name}").log(level, text)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _log_level() -> str:
+    try:
+        from .config import get_settings
+        return get_settings().logging.level
+    except Exception:  # noqa: BLE001
+        return "INFO"
+
+
+def _get_pool() -> ProcessPoolExecutor:
+    global _pool, _log_queue, _log_thread, _reaper, _started
+    with _lock:
+        if _pool is None:
+            import multiprocessing
+            ctx = multiprocessing.get_context("spawn")   # a clean process (the same on Windows and Linux)
+            if _log_queue is None:
+                _log_queue = ctx.Queue()
+                _log_thread = threading.Thread(target=_relay_logs, args=(_log_queue,), name="worker-logs", daemon=True)
+                _log_thread.start()
+            root = str(__import__("pathlib").Path(__file__).resolve().parent.parent)
+            _pool = ProcessPoolExecutor(max_workers=1, mp_context=ctx, initializer=_worker_init,
+                                        initargs=(_log_queue, root, _log_level()))
+            _started += 1
+            logger.debug("Worker process started")
+            if _reaper is None or not _reaper.is_alive():
+                _reaper = threading.Thread(target=_reap, name="worker-reaper", daemon=True)
+                _reaper.start()
+        return _pool
+
+
+def _reap() -> None:
+    """Closes the process when no job has used it for IDLE_CLOSE seconds."""
+    while True:
+        time.sleep(min(10.0, IDLE_CLOSE / 2))
+        with _lock:
+            if _pool is None:
+                return
+            if _pending or time.monotonic() - _last_used < IDLE_CLOSE:
+                continue
+        shutdown("idle")
+        return
+
+
+def shutdown(why: str = "", kill: bool = False) -> None:
+    """Closes the worker process: when idle (waits for a running job), or at the app's end
+    (kill=True: a running job is stopped -- it's done again at the next start)."""
+    global _pool
+    with _lock:
+        pool, _pool = _pool, None
+    if pool is not None:
+        if kill:
+            for proc in list((getattr(pool, "_processes", None) or {}).values()):
+                try:
+                    proc.terminate()
+                except Exception:  # noqa: BLE001
+                    pass
+            pool.shutdown(wait=False, cancel_futures=True)
+        else:
+            pool.shutdown(wait=True, cancel_futures=True)
+        logger.debug("Worker process closed{}", f" ({why})" if why else "")
+        if why == "idle":
+            try:
+                from . import memory
+                memory.release()
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def _begin() -> ProcessPoolExecutor:
+    global _pending, _last_used
+    with _lock:
+        _pending += 1
+        _last_used = time.monotonic()
+        return _get_pool()
+
+
+def _end() -> None:
+    global _pending, _last_used
+    with _lock:
+        _pending -= 1
+        _last_used = time.monotonic()
+
+
+def _lost_pool(pool: ProcessPoolExecutor) -> WorkerLost:
+    global _pool, _lost
+    with _lock:
+        if _pool is pool:
+            _pool = None
+        _lost += 1
+    logger.warning("The worker process for heavy jobs ended unexpectedly; it's started again for the next job")
+    return WorkerLost("The worker process ended unexpectedly")
+
+
+async def call(fn: Callable, *args) -> Any:
+    """fn(*args) in the worker process, awaited from the app's loop."""
+    pool = _begin()
+    try:
+        return await asyncio.get_running_loop().run_in_executor(pool, _run, fn, args)
+    except BrokenProcessPool:
+        raise _lost_pool(pool) from None
+    finally:
+        _end()
+
+
+def call_sync(fn: Callable, *args) -> Any:
+    """fn(*args) in the worker process, from a worker thread (BLOCKING)."""
+    pool = _begin()
+    try:
+        return pool.submit(_run, fn, args).result()
+    except BrokenProcessPool:
+        raise _lost_pool(pool) from None
+    finally:
+        _end()
+
+
+def status() -> dict:
+    """For Monitoring."""
+    with _lock:
+        running = _pool is not None
+        pid = None
+        if running:
+            procs = getattr(_pool, "_processes", None) or {}
+            pid = next(iter(procs), None)
+        return {"running": running, "pid": pid, "jobs": _pending, "started": _started, "lost": _lost,
+                "idle_seconds": round(time.monotonic() - _last_used) if running and not _pending else 0,
+                "closes_after": IDLE_CLOSE}
+
+
+def memory_mb() -> Optional[float]:
+    """The worker process's memory now (None when it isn't running)."""
+    pid = status()["pid"]
+    if not pid:
+        return None
+    try:
+        import psutil
+        return psutil.Process(pid).memory_info().rss / 2**20
+    except Exception:  # noqa: BLE001
+        return None

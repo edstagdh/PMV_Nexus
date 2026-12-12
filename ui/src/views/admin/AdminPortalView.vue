@@ -1,7 +1,7 @@
 <script setup>
 // Management (sidebar: Server -> Management): the admin pages that have no tabs of their own, as tabs of
 // one page (/admin/portal/<tab>) -- Users, Duplicates, Maintenance,
-// Scheduler, Backups, Stats, Logs, Tools. Each tab is the page it always
+// Scheduler, Backups, Monitoring (3.17.13), Stats, Logs, Tools. Each tab is the page it always
 // was; only the tabs you may open are shown. Server Settings stays separate.
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -14,6 +14,7 @@ import FacesView from "./FacesView.vue";
 import SchedulerView from "./SchedulerView.vue";
 import BackupsView from "./BackupsView.vue";
 import StatsView from "./StatsView.vue";
+import MonitoringView from "./MonitoringView.vue";
 import LogsView from "./LogsView.vue";
 import ToolsView from "./ToolsView.vue";
 import { hasPermission, isAdmin, hasAny } from "../../stores/session.js";
@@ -23,7 +24,7 @@ import TabBar from "../../components/TabBar.vue";
 
 const VIEWS = {
   users: UsersView, duplicates: DuplicatesView, names: NamesView, songs: SongsView, faces: FacesView, maintenance: MaintenanceView, scheduler: SchedulerView,
-  backups: BackupsView, stats: StatsView, logs: LogsView, tools: ToolsView,
+  backups: BackupsView, monitoring: MonitoringView, stats: StatsView, logs: LogsView, tools: ToolsView,
 };
 
 const route = useRoute();
