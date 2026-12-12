@@ -636,6 +636,11 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) — nothi
 4. If Discord is set up, it renames the server's version channel to "📦 Latest: v<version>". This needs the
    repository secret `DISCORD_BOT_TOKEN` (a bot with *Manage Channels* on that channel) and the repository variable
    `DISCORD_VERSION_CHANNEL_ID`. Without them the step is skipped, and a Discord problem never fails the release.
+5. The same bot posts to Discord (each skipped when its channel isn't set; it needs *View Channel*, *Send Messages*
+   and *Embed Links* there): the release notes (variable `DISCORD_RELEASE_CHANNEL_ID`; the secret
+   `DISCORD_RELEASE_WEBHOOK`, if set, is used instead) and "New release published" (variable
+   `DISCORD_RELEASES_CHANNEL_ID`). Pushed commits are posted by the **Discord feed** workflow
+   (`.github/workflows/discord-feed.yml`, variable `DISCORD_COMMITS_CHANNEL_ID`).
 
 The **Upgrades** workflow (`.github/workflows/upgrades.yml`, every push and pull request) makes a library with 3.6.0,
 the newest release tag and the previous commit — each with its own code and packages — and opens it with the new

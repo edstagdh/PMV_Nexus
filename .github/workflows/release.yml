@@ -173,8 +173,27 @@ jobs:
           python .github/scripts/discord_release.py --notes "$env:RUNNER_TEMP/notes.md" --version "$env:APP_VERSION"
           --url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/v$env:APP_VERSION"
 
+      # 3.17.12: "New release published" in the releases channel, posted by the bot (in place of GitHub's own
+      # Discord webhook). Needs DISCORD_BOT_TOKEN + the repository variable DISCORD_RELEASES_CHANNEL_ID; skipped
+      # when not set. A release made here doesn't start other workflows, so it's posted from this one.
+      - name: Post the release on Discord
+        if: github.ref_type == 'tag'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_RELEASES_CHANNEL_ID: ${{ vars.DISCORD_RELEASES_CHANNEL_ID }}
+        run: >-
+          python .github/scripts/discord_feed.py release --version "$env:APP_VERSION"
+          --url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/v$env:APP_VERSION"
+
       # A test build (Run workflow) shows the Discord message it would post, without posting it.
       - name: Preview the Discord release message
         if: github.ref_type != 'tag'
         shell: pwsh
         run: python .github/scripts/discord_release.py --notes "$env:RUNNER_TEMP/notes.md" --version "$env:APP_VERSION" --dry-run
+
+      - name: Preview the Discord release post
+        if: github.ref_type != 'tag'
+        shell: pwsh
+        run: python .github/scripts/discord_feed.py release --version "$env:APP_VERSION" --dry-run
