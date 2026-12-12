@@ -748,7 +748,10 @@ How it works:
     shoot, where the person moved, isn't the same). When the face models are there (Management → Faces), a photo with
     two or more faces of about the same size is left out too, so a performer's faces for Faces are theirs; a photo
     where no face is found is kept. What was decided about each photo is remembered, so it isn't downloaded again (a
-    download that failed is tried again after a week). **Unlink** removes the photos that link saved, nothing else.
+    download that failed is tried again after a week). 3.17.16: the check also remembers each saved photo's size and
+    fingerprint and which photos it already compared, so checking a performer again reads and compares only what's new
+    (it used to read every kept photo again: about a second per performer, now next to nothing). Photos fetched from the
+    same site one after another share one connection, with the same safety checks for every photo. **Unlink** removes the photos that link saved, nothing else.
   - **The first start of 3.14.0** (and again of 3.14.1, for crops; faces aren't counted again) checks every
     performer's site photos once (**Checking performer photos** on
     Tasks, can be stopped; it carries on at the next start): landscape and square photos, duplicates and photos with
@@ -780,8 +783,8 @@ How it works:
 
 - **Not a performer**: on the Performers page, ⋮ on a performer not matched to any site → **Not a performer — remove
   from all videos**. For a name that was tagged by mistake (a singer, say): it's taken off every video, and stays off
-  whatever brings it again (a new download, a sync, Repair / update, PMVStash). **Management → Names → Removed from
-  every video** lists them; **Put back** lets the name come again and returns it to the videos it was taken off.
+  whatever brings it again (a new download, a sync, Repair / update, PMVStash). **Management → Names → Removed**
+  lists them (3.17.16: **Remove** there does the same for any tag, performer or music name); **Put back** lets the name come again and returns it to the videos it was taken off.
 - **Merge into…** on a performer's page (with the Names permission): for someone you already have under another name.
   Pick the performer (matched ones first): every name of this one becomes theirs in every video, and is remembered for
   videos that come later (it's the merge of Management → Names with **Remember** on; **Remembered fixes** there shows
@@ -887,7 +890,7 @@ your account, and the first tab is the one that opens when you come to the page.
 | Server Settings | Tabs: **Download** (folders — also performer photos and generated files, 3.12.0 —, downloads at once, retries), **Background work** (3.12.0: heavy steps at once, CPU share), **Proxy** (where to use a proxy, speed test), **Re-encode** (codec, quality, CPU use), **Uploads** (what to convert files browsers can't play to, and whether to do it without asking), **Performers** (alias merging, how often profiles refresh), **Duplicate scan** (when it runs and how videos are compared), **Logging** (on/off, where to record, level, how long to keep, how addresses show), **Credentials**, **Opening the app** (browser, open on start) |
 | Users | Create, edit, disable and remove accounts; roles, groups and per-person permissions |
 | Duplicates | Duplicate groups found by the scan, side by side; **Merged** and **Not duplicates** (3.12.0) |
-| Names | Every tag, performer and music name: rename, merge misspellings, likely typos, remembered fixes, upper/lower case spellings |
+| Names | Every tag, performer and music name: rename, merge misspellings, remove from every video, likely typos, remembered fixes, upper/lower case spellings |
 | Songs | Songs heard in videos, waiting to be added to their Music; find songs in videos without music; settings |
 | Faces | Performers recognised in videos by their face: matches waiting for you, approved ones, "Not them"; Scan; settings (3.12.0, see *Faces* below) |
 | Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, untracked files |
@@ -987,7 +990,10 @@ Shazam is used through *shazamio*, an unofficial client of Shazam's app — free
 limit it (the scan then stops with "Shazam is limiting requests"; try later) or change it (an app update with a newer
 shazamio fixes that). Mash-ups, sped-up or pitched songs and songs under loud sound effects are found less often.
 
-**Names** lists every tag, performer and music name with how many videos use it. **Rename / merge** changes a
+**Names** has a tab for **Tags**, **Performers** and **Music**, and under it a tab for each part: the names
+themselves, **Possible typos**, **Spellings**, **Remembered fixes** and **Removed** (3.17.16; the tab you're on is kept
+in the address, so a link or a reload opens it again).
+The names tab lists every tag, performer and music name with how many videos use it. **Rename / merge** changes a
 name in every video that has it; typing an existing name merges into it (e.g. "aurora vael" → "aurora vale").
 Typing the same name in other capitals rewrites every way it's written (e.g. "PMV" shown as "Pmv" → "PMV": all
 videos get "PMV", and that's the spelling shown).
@@ -995,6 +1001,9 @@ With **Remember** (on by default) the misspelling is also kept as a fix, so it s
 on a new download or a sync (**Remembered fixes** lists them; **Forget** stops that without changing any video).
 **Possible typos** suggests names only a letter or two apart (numbers that differ, like "Vol 2" / "Vol 3", aren't
 suggested) — merge either way, or mark them as different. A performer's ThePornDB link moves with the name.
+**Remove** (3.17.16) takes a name off every video that has it — a tag you don't want, say — and keeps it off every video
+downloaded, synced or repaired later (the same as **Not a performer** on the Performers page). The **Removed** tab
+lists what was removed; **Put back** lets the name come again and returns it to the videos it was taken off.
 
 **Bulk edit:** in the library, **Select** (next to the layout buttons), click videos to pick them (or **Select this
 page**; picks are kept across pages), then **Add to playlists…** (tick one or more playlists, or make a new one with

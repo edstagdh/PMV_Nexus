@@ -566,7 +566,7 @@ extensions/
 ```
 data/
 ├── library.db                 # SQLite database — the source of truth for the library
-├── derived.db                 # rebuildable data: shared-scene fingerprints, faces found (3.12.0)
+├── derived.db                 # rebuildable data: shared-scene fingerprints, faces found (3.12.0), photo-check memory (3.17.16)
 ├── backups/before-upgrade/    # a copy of library.db before each upgrade step (the last 3)
 ├── settings_overrides.json    # UI-changed settings, layered over config.yaml
 ├── logs/
@@ -641,7 +641,10 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) — nothi
    and *Embed Links* there): the release notes (variable `DISCORD_RELEASE_CHANNEL_ID`; the secret
    `DISCORD_RELEASE_WEBHOOK`, if set, is used instead) and "New release published" (variable
    `DISCORD_RELEASES_CHANNEL_ID`). Pushed commits are posted by the **Discord feed** workflow
-   (`.github/workflows/discord-feed.yml`, variable `DISCORD_COMMITS_CHANNEL_ID`).
+   (`.github/workflows/discord-feed.yml`, variable `DISCORD_COMMITS_CHANNEL_ID`). In an **Announcement channel** the bot
+   also publishes each post, so servers following the channel get it (Discord allows 10 published messages an hour
+   per channel; a post past that stays in your channel only). Posts made through `DISCORD_RELEASE_WEBHOOK` can't be
+   published by the bot — use the bot (remove that secret) for an Announcement channel.
 
 The **Upgrades** workflow (`.github/workflows/upgrades.yml`, every push and pull request) makes a library with 3.6.0,
 the newest release tag and the previous commit — each with its own code and packages — and opens it with the new

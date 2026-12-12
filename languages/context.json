@@ -4818,9 +4818,6 @@
  "Mark these {n} matches as Not them?": [
   "ui/src/views/admin/FacesView.vue"
  ],
- "Marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.": [
-  "ui/src/views/admin/NamesView.vue"
- ],
  "Marked as not duplicates": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
@@ -5235,7 +5232,8 @@
  ],
  "Names": [
   "backend/permissions.py",
-  "ui/src/lib/portalTabs.js"
+  "ui/src/lib/portalTabs.js",
+  "ui/src/views/admin/NamesView.vue"
  ],
  "Names in your library": [
   "ui/src/views/PerformerView.vue"
@@ -5508,6 +5506,9 @@
  "No PMVStash API key": [
   "backend/library_mixins/scene_matching.py"
  ],
+ "No possible typos.": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
  "No preview available": [
   "backend/routers/library.py"
  ],
@@ -5519,6 +5520,9 @@
  ],
  "No related videos yet — they're matched by shared performers, creator and tags.": [
   "ui/src/views/VideoView.vue"
+ ],
+ "No remembered fixes.": [
+  "ui/src/views/admin/NamesView.vue"
  ],
  "No repair is currently waiting on a decision for this item": [
   "backend/library_mixins/item_extras.py"
@@ -5939,6 +5943,9 @@
  ],
  "Nothing needed repairing": [
   "ui/src/views/admin/MaintenanceView.vue"
+ ],
+ "Nothing removed.": [
+  "ui/src/views/admin/NamesView.vue"
  ],
  "Nothing running — no jobs, downloads, re-encodes, repairs or uploads.": [
   "ui/src/views/TasksView.vue"
@@ -7336,6 +7343,7 @@
   "ui/src/views/admin/BackupsView.vue",
   "ui/src/views/admin/DuplicatesView.vue",
   "ui/src/views/admin/FacesView.vue",
+  "ui/src/views/admin/NamesView.vue",
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "Remove all below": [
@@ -7353,6 +7361,12 @@
  ],
  "Remove from all videos": [
   "ui/src/views/PerformersView.vue"
+ ],
+ "Remove from every video": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
+ "Remove from every video?": [
+  "ui/src/views/admin/NamesView.vue"
  ],
  "Remove from the chosen": [
   "ui/src/components/PhotoChooser.vue"
@@ -7423,7 +7437,8 @@
  ],
  "Removed": [
   "ui/src/components/admin/CredentialsPanel.vue",
-  "ui/src/views/admin/DuplicatesView.vue"
+  "ui/src/views/admin/DuplicatesView.vue",
+  "ui/src/views/admin/NamesView.vue"
  ],
  "removed": [
   "backend/activity.py",
@@ -7448,6 +7463,12 @@
   "ui/src/components/PlayQueue.vue",
   "ui/src/components/dialogs/PlaylistDialog.vue"
  ],
+ "Removed here, or marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
+ "Removed “{name}” from {n} videos": [
+  "ui/src/views/admin/NamesView.vue"
+ ],
  "Removes your account and settings for good and signs you out. The library is not affected.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -7468,13 +7489,13 @@
  "Rename / merge": [
   "ui/src/views/admin/NamesView.vue"
  ],
- "Rename a music name, or merge a misspelled one into the right one: every video that has it is changed.": [
+ "Rename a music name, merge a misspelled one into the right one, or remove it: every video that has it is changed.": [
   "ui/src/views/admin/NamesView.vue"
  ],
- "Rename a performer, or merge a misspelled one into the right one: every video that has it is changed.": [
+ "Rename a performer, merge a misspelled one into the right one, or remove it: every video that has it is changed.": [
   "ui/src/views/admin/NamesView.vue"
  ],
- "Rename a tag, or merge a misspelled one into the right one: every video that has it is changed.": [
+ "Rename a tag, merge a misspelled one into the right one, or remove it: every video that has it is changed.": [
   "ui/src/views/admin/NamesView.vue"
  ],
  "Rename and merge tags / performers / music, spellings": [
@@ -8584,7 +8605,8 @@
   "ui/src/components/admin/SpellingsPanel.vue"
  ],
  "Spellings": [
-  "ui/src/components/admin/SpellingsPanel.vue"
+  "ui/src/components/admin/SpellingsPanel.vue",
+  "ui/src/views/admin/NamesView.vue"
  ],
  "Split big backups into parts": [
   "ui/src/views/admin/BackupsView.vue"
@@ -8860,6 +8882,9 @@
  ],
  "tags: {values}": [
   "ui/src/lib/libraryQuery.js"
+ ],
+ "Take it off every video, now and later": [
+  "ui/src/views/admin/NamesView.vue"
  ],
  "taken off {n} videos": [
   "ui/src/views/admin/NamesView.vue"
@@ -11661,6 +11686,9 @@
  ],
  "“{name}” is taken off all {n} videos, and off every video downloaded or synced later. Management → Names can put it back.": [
   "ui/src/views/PerformersView.vue"
+ ],
+ "“{name}” is taken off {n} videos, and off every video downloaded or synced later. The Removed tab can put it back.": [
+  "ui/src/views/admin/NamesView.vue"
  ],
  "“{name}” isn't {performer}? It stops being shown as {performer}, won't be merged into that profile again, and is looked up on its own.": [
   "ui/src/views/PerformerView.vue"

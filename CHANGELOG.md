@@ -4,6 +4,29 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.16] - 2026-12-12
+
+### Added
+- **Remove a name from every video** (Management → Names → **Remove**): for tags, performers and music. The name is
+  taken off every video that has it and stays off videos downloaded, synced or repaired later (what **Not a performer**
+  does on the Performers page). **Put back** on the **Removed** tab returns it to the videos it was taken off.
+
+### Changed
+- **Management → Names has tabs**: Tags / Performers / Music, and under them the names, **Possible typos**,
+  **Spellings**, **Remembered fixes** and **Removed**, each with its count. The tabs are kept in the address.
+  **Spellings** follows the tab you're on (it had its own Tags / Performers / Music switch).
+- **Checking performer photos is much quicker on later runs.** Each saved photo's size and fingerprint, and every pair
+  of photos already compared, are remembered (in `data/derived.db`, which can always be made again). Checking a
+  performer again now reads and compares only new photos and new pairs; before, every kept photo was read and compared
+  again (about a second per performer, measured with 12 photos, now next to nothing).
+- **Photos fetched by address** (FansDB, StashDB, Babepedia, photos from a link, the sites' icons, learning faces) keep
+  their connection open for the next photo from the same site, instead of a new connection per photo. Every request is
+  still checked first (public addresses only), a kept connection is only reused for the same checked address, takes
+  no cookies, and closes after a minute unused.
+- **Release posts on Discord reach the servers that follow the channel**: when the release-notes or feed channel is an
+  Announcement channel, the bot's post is now published there too (posting and publishing are separate steps on
+  Discord; a failed publish never fails the release).
+
 ## [3.17.15] - 2026-12-12
 
 ### Fixed

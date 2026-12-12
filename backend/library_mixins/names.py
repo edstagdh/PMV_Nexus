@@ -68,7 +68,8 @@ class NamesMixin:
     async def drop_name(self, field: str, name: str, user: str) -> dict:
         """Takes `name` (and the spellings shown as it) off every video, and keeps it off the videos
         that come later (LibraryItem._drop_not_names on every save). Remembers which videos had it,
-        for "Put back" (Management -> Names)."""
+        for "Put back" (Management -> Names). 3.17.8 "Not a performer"; 3.17.16 also Management ->
+        Names -> Remove, for tags and music too."""
         if field not in ("tags", "performers", "music"):
             raise ValueError(L('Unknown field'))
         name = _clean(name)
@@ -88,7 +89,7 @@ class NamesMixin:
             if changed:
                 self.db.save_items(changed)   # the save takes the name off (models._drop_not_names)
         self.db._note_change([field, "spellings", "names"])
-        logger.info("'{}' marked as not a {} by {}: taken off {} video(s){}", shown, field.rstrip("s"), user, len(changed),
+        logger.info("'{}' ({}) removed from every video by {}: taken off {} video(s){}", shown, field, user, len(changed),
                     f" (also written {', '.join(v for v in variants if v != name)})" if len(variants) > 1 else "")
         return {"videos": len(changed), "name": shown}
 

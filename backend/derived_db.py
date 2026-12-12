@@ -80,6 +80,23 @@ CREATE TABLE IF NOT EXISTS face_scans (
     scanned_at REAL NOT NULL,
     faces      INTEGER NOT NULL
 );
+-- 3.17.16: what the performer-photo check learnt (library_mixins/performer_photos.py), so a profile's
+-- kept photos aren't read and compared again every time it's checked
+CREATE TABLE IF NOT EXISTS photo_looks (
+    path     TEXT PRIMARY KEY,
+    size     INTEGER NOT NULL,         -- the file's size and time: read again when either changes
+    mtime_ns INTEGER NOT NULL,
+    width    INTEGER NOT NULL,
+    height   INTEGER NOT NULL,
+    hash     TEXT NOT NULL             -- 64-bit difference hash, 16 hex digits
+);
+CREATE TABLE IF NOT EXISTS photo_pairs (
+    a       TEXT NOT NULL,             -- "<hash>-<w>x<h>" of one photo (the smaller key first)
+    b       TEXT NOT NULL,
+    version INTEGER NOT NULL,          -- performer_photos.PAIR_VERSION: compared by these rules
+    same    INTEGER NOT NULL,          -- 1: the same picture (a crop / zoom of the other)
+    PRIMARY KEY (a, b)
+);
 """
 
 
@@ -108,6 +125,48 @@ class DerivedDB:
             if p.is_file():
                 total += p.stat().st_size
         return total
+
+    # ------------------------------------------------------------ performer photos (3.17.16)
+    MAX_PAIRS = 200_000
+
+    def photo_look(self, path: str) -> Optional[tuple]:
+        r = self._conn.execute("SELECT size, mtime_ns, width, height, hash FROM photo_looks WHERE path = ?", (path,)).fetchone()
+        return tuple(r) if r else None
+
+    def set_photo_look(self, path: str, size: int, mtime_ns: int, width: int, height: int, h: str) -> None:
+        self._conn.execute("INSERT OR REPLACE INTO photo_looks (path, size, mtime_ns, width, height, hash) VALUES (?, ?, ?, ?, ?, ?)",
+                           (path, size, mtime_ns, width, height, h))
+        self._conn.commit()
+
+    def photo_look_paths(self) -> list[str]:
+        return [r["path"] for r in self._conn.execute("SELECT path FROM photo_looks")]
+
+    def delete_photo_looks(self, paths: Iterable[str]) -> None:
+        self._conn.executemany("DELETE FROM photo_looks WHERE path = ?", [(p,) for p in paths])
+        self._conn.commit()
+
+    def photo_pairs(self, key: str, others: list[str], version: int) -> dict[str, bool]:
+        """{other key: same?} for the pairs of `key` already compared by these rules."""
+        out: dict[str, bool] = {}
+        for i in range(0, len(others), 400):
+            part = others[i:i + 400]
+            marks = ",".join("?" * len(part))
+            for r in self._conn.execute(
+                    f"SELECT a, b, same FROM photo_pairs WHERE version = ? AND "
+                    f"((a = ? AND b IN ({marks})) OR (b = ? AND a IN ({marks})))", (version, key, *part, key, *part)):
+                out[r["b"] if r["a"] == key else r["a"]] = bool(r["same"])
+        return out
+
+    def set_photo_pairs(self, rows: list[tuple[str, str, bool]], version: int) -> None:
+        if not rows:
+            return
+        self._conn.executemany("INSERT OR REPLACE INTO photo_pairs (a, b, version, same) VALUES (?, ?, ?, ?)",
+                               [(min(a, b), max(a, b), version, int(same)) for a, b, same in rows])
+        n = self._conn.execute("SELECT COUNT(*) FROM photo_pairs").fetchone()[0]
+        if n > self.MAX_PAIRS:   # the oldest go: only a little time is lost when one is compared again
+            self._conn.execute("DELETE FROM photo_pairs WHERE rowid IN (SELECT rowid FROM photo_pairs ORDER BY rowid LIMIT ?)",
+                               (n - self.MAX_PAIRS,))
+        self._conn.commit()
 
     # ------------------------------------------------------------ shared scenes (3.9.0)
     def scene_hash_marks(self) -> dict[str, tuple[int, Optional[float]]]:

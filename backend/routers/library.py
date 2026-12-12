@@ -991,7 +991,8 @@ async def rename_name(body: NameRename, user: AuthContext = Depends(require_perm
 
 @router.post("/api/names/drop")
 async def drop_name(body: NameDrop, user: AuthContext = Depends(require_permission("names.manage"))):
-    """3.17.8: "Not a performer" (Performers page): off every video, now and later; can be put back."""
+    """3.17.8: "Not a performer" (Performers page); 3.17.16: Management -> Names -> Remove, any field.
+    Off every video, now and later; can be put back."""
     try:
         return await library_manager.drop_name(body.field, body.name, user.username)
     except ValueError as exc:

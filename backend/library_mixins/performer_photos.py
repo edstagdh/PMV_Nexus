@@ -13,6 +13,10 @@ What was decided about each site photo is kept, so it isn't downloaded again:
 - FansDB / StashDB: in the link's row (performer_stashbox.data): "photos" (file names), "tried", "src", "rule".
 A download that failed is recorded with its time ("failed:<time>") and tried again after a week.
 
+3.17.16: checking a profile again doesn't read every kept photo again. Each saved photo's size and
+hash (photo_looks) and every pair already compared (photo_pairs) are remembered in derived.db, so
+only a new photo, or a pair not compared yet, is read and compared.
+
 When the face models are there (backend/faces.py), a photo with two or more faces of about the
 same size is left out too ("faces"): a performer's reference faces for Faces must be theirs. A
 photo without a face found is kept (a turned head, a body shot). Without the models this check
@@ -100,6 +104,26 @@ def look_file(path) -> Optional[tuple[int, int, int]]:
         return None
 
 
+PAIR_VERSION = 1     # 3.17.16: photo_pairs rows compared by other rules (same_picture) are compared again
+
+
+def look_cached(memo, path) -> Optional[tuple[int, int, int]]:
+    """BLOCKING. look_file, remembered in derived.db (3.17.16) while the file's size and time stay
+    the same: a kept photo isn't read again every time its profile is checked."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    if memo is not None:
+        row = memo.photo_look(str(path))
+        if row and row[0] == st.st_size and row[1] == st.st_mtime_ns:
+            return row[2], row[3], int(row[4], 16)
+    lk = look_file(path)
+    if lk and memo is not None:
+        memo.set_photo_look(str(path), st.st_size, st.st_mtime_ns, lk[0], lk[1], f"{lk[2]:016x}")
+    return lk
+
+
 def portrait(lk) -> bool:
     return bool(lk) and lk[1] >= lk[0] * PORTRAIT
 
@@ -119,11 +143,20 @@ def fresh_tried(tried: dict, rule) -> dict:
 
 class Pic:
     """A photo already shown (or one being judged): its hash, and for the crop check its feature
-    points, worked out the first time they're needed."""
-    __slots__ = ("hash", "data", "_feat")
+    points, worked out the first time they're needed. 3.17.16: a saved photo is read from its file
+    only when the crop check needs it (`path`); `key` (hash + size) names it in photo_pairs."""
+    __slots__ = ("hash", "_data", "_feat", "path", "key")
 
-    def __init__(self, h: int, data: bytes):
-        self.hash, self.data, self._feat = h, data, None
+    def __init__(self, h: int, data: Optional[bytes] = None, path=None, size: Optional[tuple] = None):
+        self.hash, self._data, self._feat, self.path = h, data, None, path
+        self.key = f"{h:016x}-{size[0]}x{size[1]}" if size else None
+
+    @property
+    def data(self) -> bytes:
+        """BLOCKING when read from the file (OSError if it's gone)."""
+        if self._data is None and self.path is not None:
+            self._data = Path(self.path).read_bytes()
+        return self._data
 
     def feat(self):
         """BLOCKING. (grey picture, keypoints, descriptors) at most 480 px, or False."""
@@ -213,19 +246,56 @@ def same_as(pic: Pic, seen: list) -> bool:
     return any(same_picture(pic, o) for o in seen)
 
 
-def same_as_data(h: int, data: bytes, seen: list) -> bool:
-    """WORKER (3.17.13). same_as for a photo and the ones shown, as [(hash, data)]."""
-    return same_as(Pic(h, data), [Pic(sh, sd) for sh, sd in seen])
+def same_pairs_data(h: int, data: bytes, seen: list) -> list[bool]:
+    """WORKER (3.17.13; 3.17.16 one answer per photo, to remember). The photo against each of the
+    ones shown, as [(hash, data)], in order, up to the first that is the same."""
+    pic, out = Pic(h, data), []
+    for sh, sd in seen:
+        out.append(same_picture(pic, Pic(sh, sd)))
+        if out[-1]:
+            break
+    return out
 
 
-async def same_as_any(pic: Pic, seen: list) -> bool:
+def _loaded(pic: Pic, others: list) -> tuple[Optional[bytes], list]:
+    """BLOCKING. The bytes for the crop check: (photo, [(other, hash, data)]); a file gone -> left out."""
+    try:
+        data = pic.data
+    except OSError:
+        return None, []
+    out = []
+    for o in others:
+        try:
+            out.append((o, o.hash, o.data))
+        except OSError:
+            continue
+    return data, out
+
+
+async def same_as_any(pic: Pic, seen: list, memo=None) -> bool:
     """Is it one of the photos already shown? A close hash answers here; the crop check (OpenCV)
-    runs in the worker process (3.17.13)."""
+    runs in the worker process (3.17.13). 3.17.16: pairs compared before are answered from
+    derived.db (`memo`), so only new pairs are read and compared."""
     if any(_hamming(pic.hash, o.hash) <= SAME_BITS for o in seen):
         return True
     if not seen:
         return False
-    return await workers.call(same_as_data, pic.hash, pic.data, [(o.hash, o.data) for o in seen])
+    others = list(seen)
+    if memo is not None and pic.key:
+        known = await asyncio.to_thread(memo.photo_pairs, pic.key, [o.key for o in others if o.key], PAIR_VERSION)
+        if any(known.get(o.key) for o in others if o.key):
+            return True
+        others = [o for o in others if not (o.key and o.key in known)]
+        if not others:
+            return False
+    data, loaded = await asyncio.to_thread(_loaded, pic, others)
+    if data is None or not loaded:
+        return False
+    answers = await workers.call(same_pairs_data, pic.hash, data, [(h, d) for _o, h, d in loaded])
+    if memo is not None and pic.key:
+        rows = [(pic.key, o.key, bool(a)) for (o, _h, _d), a in zip(loaded, answers) if o.key and o.key != pic.key]
+        await asyncio.to_thread(memo.set_photo_pairs, rows, PAIR_VERSION)
+    return any(answers)
 
 
 def count_faces(data: bytes, min_px: int, min_quality: float) -> Optional[int]:
@@ -298,12 +368,29 @@ class PerformerPhotosMixin:
         lk = await asyncio.to_thread(look, data)
         if not lk:
             return None, None, None
-        pic = Pic(lk[2], data)
+        return await self._judge_pic(Pic(lk[2], data, size=lk[:2]), lk, seen, checked)
+
+    async def _judge_file(self, path, seen: list, checked: bool = False) -> tuple[Optional[str], Optional[tuple], Optional[Pic]]:
+        """_judge for a saved photo (3.17.16): its look and its comparisons come from derived.db when
+        known, so a kept photo checked again is usually not read at all."""
+        lk = await asyncio.to_thread(look_cached, self._photo_memo(), path)
+        if not lk:
+            return None, None, None
+        return await self._judge_pic(Pic(lk[2], path=Path(path), size=lk[:2]), lk, seen, checked)
+
+    def _photo_memo(self):
+        return getattr(self, "derived", None)
+
+    async def _judge_pic(self, pic: Pic, lk: tuple, seen: list, checked: bool) -> tuple[Optional[str], Optional[tuple], Optional[Pic]]:
         if not shown_shape(lk):
             return "wide", lk, pic
-        if await same_as_any(pic, seen):
+        if await same_as_any(pic, seen, self._photo_memo()):
             return "same", lk, pic
         if not checked:
+            try:
+                data = await asyncio.to_thread(lambda: pic.data)
+            except OSError:
+                return None, None, None
             n = await self._faces_in(data)
             if n is not None and n >= 2:
                 return "faces", lk, pic
@@ -359,13 +446,9 @@ class PerformerPhotosMixin:
         for c in self._perf_custom.get(owner, []):
             if not site_too and (c.get("created_by") or "") in SITE_LABELS:
                 continue
-            try:
-                data = Path(c["path"]).read_bytes()
-            except OSError:
-                continue
-            lk = look(data)
+            lk = look_cached(self._photo_memo(), c["path"])   # 3.17.16: read only if the crop check needs it
             if lk:
-                out.append(Pic(lk[2], data))
+                out.append(Pic(lk[2], path=Path(c["path"]), size=lk[:2]))
         return out
 
     def _ours(self, profile_id: str, f: Path) -> bool:
@@ -400,11 +483,7 @@ class PerformerPhotosMixin:
             if not url.startswith("file:") and url not in cands:
                 gone.append(f)       # ThePornDB doesn't list it any more
                 continue
-            try:
-                raw = await asyncio.to_thread(f.read_bytes)
-            except OSError:
-                continue
-            verdict, lk, pic = await self._judge(raw, seen, checked=(info.get("rule") or 0) >= 2 and tried.get(url) == "kept")
+            verdict, lk, pic = await self._judge_file(f, seen, checked=(info.get("rule") or 0) >= 2 and tried.get(url) == "kept")
             if verdict in ("wide", "same", "faces"):
                 tried[url] = verdict
                 gone.append(f)
@@ -430,10 +509,7 @@ class PerformerPhotosMixin:
                 tried[url] = "wide"
                 continue
             saved = await asyncio.to_thread(tpdb.save_photo, raw, folder / f"{pid}_{_url_id(url)}")
-            try:
-                verdict, lk, pic = await self._judge(await asyncio.to_thread(saved.read_bytes), seen)
-            except OSError:
-                verdict, lk, pic = None, None, None
+            verdict, lk, pic = await self._judge_file(saved, seen)
             if verdict != "kept":
                 saved.unlink(missing_ok=True)
                 tried[url] = verdict or failed()
@@ -499,11 +575,7 @@ class PerformerPhotosMixin:
                 tried.pop(url, None)       # no room any more (more from ThePornDB): may come back later
                 gone.append(name)
                 continue
-            try:
-                raw = await asyncio.to_thread((folder / name).read_bytes)
-            except OSError:
-                continue
-            verdict, lk, pic = await self._judge(raw, seen, checked=(data.get("rule") or 0) >= 2 and tried.get(url) == "kept")
+            verdict, lk, pic = await self._judge_file(folder / name, seen, checked=(data.get("rule") or 0) >= 2 and tried.get(url) == "kept")
             if verdict in ("wide", "same", "faces"):
                 tried[url] = verdict
                 gone.append(name)
@@ -646,11 +718,7 @@ class PerformerPhotosMixin:
                 rules.append((self._perf_bp[key].get("data") or {}).get("rule") or 0)
             checked = bool(rules) and all(r >= 2 for r in rules)
             for c in site:
-                try:
-                    raw = await asyncio.to_thread(Path(c["path"]).read_bytes)
-                except OSError:
-                    continue
-                verdict, lk, pic = await self._judge(raw, seen, checked=checked)
+                verdict, lk, pic = await self._judge_file(c["path"], seen, checked=checked)
                 if kept >= MAX_PHOTOS or verdict in ("wide", "same", "faces"):
                     self.remove_custom_photo(owner, c["id"], reload=False)   # read once at the end
                     st["removed"] += 1
@@ -824,7 +892,20 @@ class PerformerPhotosMixin:
                                 removed=st["removed"], added=st["added"])
         if st["removed"] or st["added"]:
             logger.info("Performer photos: {} checked, {} removed, {} added", st["done"], st["removed"], st["added"])
+        await asyncio.to_thread(self._forget_gone_photo_looks)
         return st["changed"]
+
+    def _forget_gone_photo_looks(self) -> None:
+        """BLOCKING. 3.17.16: remembered looks of photo files that are gone (removed, replaced)."""
+        memo = self._photo_memo()
+        if memo is None:
+            return
+        try:
+            gone = [p for p in memo.photo_look_paths() if not os.path.isfile(p)]
+            if gone:
+                memo.delete_photo_looks(gone)
+        except Exception as exc:  # noqa: BLE001 -- only tidying
+            logger.debug("Remembered photo looks not tidied: {}", exc)
 
     async def check_performer_photos_at_start(self) -> None:
         """The first start of 3.14.0 / 3.14.1 (and after a stop halfway): every profile by the new rules."""

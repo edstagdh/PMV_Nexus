@@ -4,7 +4,7 @@
   "name": "English",
   "native": "English",
   "direction": "ltr",
-  "version": "3.17.15"
+  "version": "3.17.16"
  },
  "messages": {
   " (thorough)": " (thorough)",
@@ -1568,7 +1568,6 @@
    "one": "Mark {n} match as Not them?",
    "other": "Mark these {n} matches as Not them?"
   },
-  "Marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.": "Marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.",
   "Marked as not duplicates": "Marked as not duplicates",
   "Marked as right": "Marked as right",
   "masked": "masked",
@@ -1783,10 +1782,12 @@
   "No photo": "No photo",
   "No playlists yet. Make one with {b1}.": "No playlists yet. Make one with {b1}.",
   "No PMVStash API key": "No PMVStash API key",
+  "No possible typos.": "No possible typos.",
   "No preview available": "No preview available",
   "No problems — nothing failed.": "No problems — nothing failed.",
   "No proxy address set": "No proxy address set",
   "No related videos yet — they're matched by shared performers, creator and tags.": "No related videos yet — they're matched by shared performers, creator and tags.",
+  "No remembered fixes.": "No remembered fixes.",
   "No repair is currently waiting on a decision for this item": "No repair is currently waiting on a decision for this item",
   "No room for another clip": "No room for another clip",
   "No runs yet.": "No runs yet.",
@@ -1918,6 +1919,7 @@
   "Nothing matches.": "Nothing matches.",
   "Nothing more": "Nothing more",
   "Nothing needed repairing": "Nothing needed repairing",
+  "Nothing removed.": "Nothing removed.",
   "Nothing running — no jobs, downloads, re-encodes, repairs or uploads.": "Nothing running — no jobs, downloads, re-encodes, repairs or uploads.",
   "Nothing to change": "Nothing to change",
   "Nothing to save: no search, filters or sort in this view": "Nothing to save: no search, filters or sort in this view",
@@ -2361,6 +2363,8 @@
   "Remove chapters": "Remove chapters",
   "Remove every waiting match with a score below {score}, for everyone? Approved and Not them stay. They can come back only if a later scan finds them at or above “Suggest from”.": "Remove every waiting match with a score below {score}, for everyone? Approved and Not them stay. They can come back only if a later scan finds them at or above “Suggest from”.",
   "Remove from all videos": "Remove from all videos",
+  "Remove from every video": "Remove from every video",
+  "Remove from every video?": "Remove from every video?",
   "Remove from the chosen": "Remove from the chosen",
   "Remove from the library": "Remove from the library",
   "Remove from this playlist": "Remove from this playlist",
@@ -2393,15 +2397,20 @@
   "Removed from Favorites": "Removed from Favorites",
   "Removed from the library": "Removed from the library",
   "Removed from {name}": "Removed from {name}",
+  "Removed here, or marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.": "Removed here, or marked as not a performer (Performers page → ⋮): taken off every video, and off every video downloaded or synced later. Put back returns it to the videos it was taken off.",
+  "Removed “{name}” from {n} videos": {
+   "one": "Removed “{name}” from {n} video",
+   "other": "Removed “{name}” from {n} videos"
+  },
   "Removes your account and settings for good and signs you out. The library is not affected.": "Removes your account and settings for good and signs you out. The library is not affected.",
   "Removing old backups made before updates": "Removing old backups made before updates",
   "Removing pictures left from choosing performer photos": "Removing pictures left from choosing performer photos",
   "Removing…": "Removing…",
   "Rename": "Rename",
   "Rename / merge": "Rename / merge",
-  "Rename a music name, or merge a misspelled one into the right one: every video that has it is changed.": "Rename a music name, or merge a misspelled one into the right one: every video that has it is changed.",
-  "Rename a performer, or merge a misspelled one into the right one: every video that has it is changed.": "Rename a performer, or merge a misspelled one into the right one: every video that has it is changed.",
-  "Rename a tag, or merge a misspelled one into the right one: every video that has it is changed.": "Rename a tag, or merge a misspelled one into the right one: every video that has it is changed.",
+  "Rename a music name, merge a misspelled one into the right one, or remove it: every video that has it is changed.": "Rename a music name, merge a misspelled one into the right one, or remove it: every video that has it is changed.",
+  "Rename a performer, merge a misspelled one into the right one, or remove it: every video that has it is changed.": "Rename a performer, merge a misspelled one into the right one, or remove it: every video that has it is changed.",
+  "Rename a tag, merge a misspelled one into the right one, or remove it: every video that has it is changed.": "Rename a tag, merge a misspelled one into the right one, or remove it: every video that has it is changed.",
   "Rename and merge tags / performers / music, spellings": "Rename and merge tags / performers / music, spellings",
   "Rename video": "Rename video",
   "Rename “{old}” to “{new}” in every video?": "Rename “{old}” to “{new}” in every video?",
@@ -2821,6 +2830,7 @@
   "Tags containing \"avc\" anywhere": "Tags containing \"avc\" anywhere",
   "Tags used once or twice make lots of small dots.": "Tags used once or twice make lots of small dots.",
   "tags: {values}": "tags: {values}",
+  "Take it off every video, now and later": "Take it off every video, now and later",
   "taken off {n} videos": {
    "one": "taken off {n} video",
    "other": "taken off {n} videos"
@@ -3806,6 +3816,10 @@
   "“{name}” is built in and can't be renamed": "“{name}” is built in and can't be renamed",
   "“{name}” is empty.": "“{name}” is empty.",
   "“{name}” is taken off all {n} videos, and off every video downloaded or synced later. Management → Names can put it back.": "“{name}” is taken off all {n} videos, and off every video downloaded or synced later. Management → Names can put it back.",
+  "“{name}” is taken off {n} videos, and off every video downloaded or synced later. The Removed tab can put it back.": {
+   "one": "“{name}” is taken off {n} video, and off every video downloaded or synced later. The Removed tab can put it back.",
+   "other": "“{name}” is taken off {n} videos, and off every video downloaded or synced later. The Removed tab can put it back."
+  },
   "“{name}” isn't {performer}? It stops being shown as {performer}, won't be merged into that profile again, and is looked up on its own.": "“{name}” isn't {performer}? It stops being shown as {performer}, won't be merged into that profile again, and is looked up on its own.",
   "“{name}” left alone on {site}": "“{name}” left alone on {site}",
   "“{name}” linked to {site}: {profile}": "“{name}” linked to {site}: {profile}",

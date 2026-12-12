@@ -13,6 +13,13 @@ Where it posts (first one set wins; nothing set = skipped, exit 0):
 Mentions in the notes never ping anyone (allowed_mentions none) and links don't unfold into
 previews. Discord's rate limit (HTTP 429) is waited out.
 
+An Announcement channel (3.17.16): a message the bot posts there reaches the servers that follow
+the channel only once it's published ("crossposted" -- what Discord's Publish button does), so the
+bot publishes it right after posting. Its own message needs no more than "Send Messages". A
+message posted through a webhook can't be published this way (publish it by hand). Publishing that
+fails (not an Announcement channel, Discord's limit of 10 published messages an hour per channel)
+is noted in the log and never fails the release.
+
 Standard library only (runs on the GitHub runner before anything is installed).
   python .github/scripts/discord_release.py --notes notes.md --version 3.16.0 --url <release url> [--dry-run]
 """
@@ -72,15 +79,20 @@ def one_message(head: str, notes: str, url: str = "", limit: int = LIMIT) -> str
     return body + more
 
 
-def _post(url: str, payload: dict, headers: dict, tries: int = 6) -> None:
+def _post(url: str, payload: dict, headers: dict, tries: int = 6) -> dict:
+    """POST, Discord's 429 waited out. -> Discord's answer (the message), {} without one."""
     data = json.dumps(payload).encode("utf-8")
     for attempt in range(tries):
         req = urllib.request.Request(url, data=data, method="POST",
                                      headers={**headers, "Content-Type": "application/json; charset=utf-8"})
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
-                r.read()
-                return
+                body = r.read()
+                try:
+                    answer = json.loads(body or b"{}")
+                except ValueError:
+                    answer = {}
+                return answer if isinstance(answer, dict) else {}
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", "replace")
             if exc.code == 429 and attempt < tries - 1:
@@ -97,6 +109,31 @@ def _post(url: str, payload: dict, headers: dict, tries: int = 6) -> None:
                 time.sleep(2 * (attempt + 1))
                 continue
             raise SystemExit(f"Couldn't reach Discord: {exc.reason}") from None
+
+
+def publish(api: str, channel: str, message: dict, headers: dict) -> bool:
+    """3.17.16: publishes (crossposts) a message the bot just posted in an Announcement channel, so
+    the servers following the channel get it. Channel type 5 = Announcement; other channels: nothing
+    to do. Never fails the caller. -> published."""
+    if not message.get("id") or message.get("flags", 0) & 1:   # 1 = CROSSPOSTED already
+        return False
+    try:
+        _post(f"{api}/channels/{channel}/messages/{message['id']}/crosspost", {}, headers)
+    except SystemExit as exc:
+        print(f"Posted, but not published to the servers following the channel: {exc}")
+        return False
+    print("Published to the servers following the channel")
+    return True
+
+
+def is_announcement(api: str, channel: str, headers: dict) -> bool:
+    """Is it an Announcement channel (type 5)? Unknown -> True (publishing is tried; it fails harmlessly)."""
+    req = urllib.request.Request(f"{api}/channels/{channel}", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read()).get("type") == 5
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def main(argv=None) -> int:
@@ -135,8 +172,10 @@ def main(argv=None) -> int:
         print("Discord release notes aren't set up (DISCORD_RELEASE_WEBHOOK, or DISCORD_BOT_TOKEN + "
               "DISCORD_RELEASE_CHANNEL_ID); skipped.")
         return 0
-    _post(url, {"content": message, "allowed_mentions": {"parse": []}, "flags": SUPPRESS_EMBEDS}, headers)
+    sent = _post(url, {"content": message, "allowed_mentions": {"parse": []}, "flags": SUPPRESS_EMBEDS}, headers)
     print(f"Posted the release notes ({len(message)} characters{', cut' if len(head) + len(notes) + 2 > LIMIT else ''})")
+    if not hook and is_announcement(a.api, channel, headers):   # 3.17.16: to the servers following it
+        publish(a.api, channel, sent, headers)
     return 0
 
 

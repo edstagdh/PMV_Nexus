@@ -6,11 +6,15 @@
 // shown, filtered and suggested changes (see backend/spellings.py).
 import { t } from "../../lib/i18n.js";
 import { ref, watch } from "vue";
+
+// 3.17.16: Management -> Names passes the field of its tab (no switch of its own then)
+const props = defineProps({ field: { type: String, default: "" } });
 import { api, qs } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
 
 const FIELDS = [{ key: "tags", label: t("Tags") }, { key: "performers", label: t("Performers") }, { key: "music", label: t("Music") }];
-const field = ref("tags");
+const field = ref(props.field || "tags");
+watch(() => props.field, (f) => { if (f) field.value = f; });
 const groups = ref(null);
 const busy = ref("");
 const error = ref("");
@@ -40,7 +44,7 @@ async function choose(g, spelling) {
         <h2>{{ $t("Spellings") }}</h2>
         <p class="muted small">{{ $t("Values written in more than one way count as one: everywhere the app shows the spelling most videos use (on a tie, the newest), so it follows your library as new videos arrive. Pick a spelling to always use that one instead. Your videos keep what PMVHaven wrote; only what's shown, filtered and suggested changes.") }}</p>
       </div>
-      <div class="seg">
+      <div v-if="!props.field" class="seg">
         <button v-for="f in FIELDS" :key="f.key" type="button" class="btn btn-sm" :class="{ 'btn-primary': field === f.key }" @click="field = f.key">{{ f.label }}</button>
       </div>
     </div>

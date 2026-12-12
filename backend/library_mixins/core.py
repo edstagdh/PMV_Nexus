@@ -1390,6 +1390,9 @@ class CoreMixin:
             await stashbox.close()   # 3.17.3: the kept FansDB / StashDB connections
         with contextlib.suppress(Exception):
             await tpdb.close()       # 3.17.4: and ThePornDB's
+        from .. import safe_fetch
+        with contextlib.suppress(Exception):
+            await safe_fetch.close()  # 3.17.16: and the photo-by-address ones
         from .. import workers
         with contextlib.suppress(Exception):
             await asyncio.to_thread(workers.shutdown, "the app is closing", True)   # 3.17.13

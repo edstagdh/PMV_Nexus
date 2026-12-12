@@ -10,7 +10,9 @@ own Discord webhooks (which post as "GitHub").
             Channel: repository variable DISCORD_RELEASES_CHANNEL_ID.
 
 Both need the repository secret DISCORD_BOT_TOKEN; the bot needs View Channel, Send Messages and
-Embed Links in the channel. Not set = skipped (exit 0). Mentions never ping anyone.
+Embed Links in the channel. Not set = skipped (exit 0). Mentions never ping anyone. In an
+Announcement channel the post is also published to the servers following it (3.17.16,
+discord_release.publish).
 
 Standard library only.
   python .github/scripts/discord_feed.py commits [--dry-run]          (reads $GITHUB_EVENT_PATH)
@@ -24,7 +26,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from discord_release import API, _post  # noqa: E402
+from discord_release import API, _post, is_announcement, publish  # noqa: E402
 
 MAX_COMMITS = 10
 COLOR_COMMITS = 0x7289DA
@@ -103,8 +105,10 @@ def main(argv=None) -> int:
         raise SystemExit("The channel id must be the channel's number")
     headers = {"User-Agent": f"DiscordBot (https://github.com/{full_repo}, {a.version or '1'})",
                "Authorization": f"Bot {token}"}
-    _post(f"{a.api}/channels/{channel}/messages", {"embeds": [embed], "allowed_mentions": {"parse": []}}, headers)
+    sent = _post(f"{a.api}/channels/{channel}/messages", {"embeds": [embed], "allowed_mentions": {"parse": []}}, headers)
     print(f"Posted to the Discord {a.kind} channel")
+    if is_announcement(a.api, channel, headers):   # 3.17.16: an Announcement channel -> published to its followers
+        publish(a.api, channel, sent, headers)
     return 0
 
 

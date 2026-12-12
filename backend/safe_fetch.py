@@ -14,12 +14,19 @@ link"). The server makes the request, so it must not become a way into the serve
   - at most MAX_BYTES are read (the declared length is checked first), within TIMEOUT seconds;
   - the answer must say it's a picture (image/*, or octet-stream), and the caller still decodes
     it with Pillow (images.to_webp) before anything is saved.
+
+3.17.16: the connection is kept open for the next picture from the same place (one client per
+host + checked address + port, so it can only ever be reused for that same checked address; the
+host is still looked up and checked before every request, and a different answer gets its own
+connection). Kept clients take no cookies, and close after IDLE_CLOSE seconds unused.
 """
 from __future__ import annotations
 
 import asyncio
 import ipaddress
 import socket
+import time
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -32,6 +39,11 @@ MAX_REDIRECTS = 3
 TIMEOUT = 20.0
 PORTS = {80, 443, 8080, 8443}
 _CGNAT = ipaddress.ip_network("100.64.0.0/10")
+IDLE_CLOSE = 60.0    # 3.17.16: a kept connection unused this long is closed
+MAX_CLIENTS = 8      # kept clients at most (the least recently used goes first)
+
+# (event loop, scheme, host, port, checked address) -> [client, last used]
+_clients: dict[tuple, list] = {}
 
 
 class FetchRefused(ValueError):
@@ -81,6 +93,41 @@ async def _check(url: str) -> tuple[str, str, int, str]:
     return scheme, host, port, str(addresses[0])
 
 
+def _no_cookies() -> CookieJar:
+    return CookieJar(policy=DefaultCookiePolicy(allowed_domains=[]))   # every cookie refused
+
+
+async def _client(key: tuple) -> httpx.AsyncClient:
+    """The kept client for this checked address (a new one when there's none), after closing the
+    ones unused for IDLE_CLOSE seconds and the oldest beyond MAX_CLIENTS."""
+    now = time.monotonic()
+    loop = key[0]
+    for k, (c, used) in sorted(_clients.items(), key=lambda kv: kv[1][1]):
+        too_many = len(_clients) > MAX_CLIENTS - (key not in _clients)
+        if k != key and (k[0] != loop or now - used > IDLE_CLOSE or too_many or c.is_closed):
+            _clients.pop(k, None)
+            if k[0] == loop and not c.is_closed:   # another loop's client can't be closed from here: dropped
+                await c.aclose()
+    entry = _clients.get(key)
+    if entry is None or entry[0].is_closed:
+        entry = [httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT), follow_redirects=False, trust_env=False,
+                                   cookies=_no_cookies(),
+                                   limits=httpx.Limits(max_connections=4, max_keepalive_connections=2,
+                                                       keepalive_expiry=IDLE_CLOSE)), now]
+        _clients[key] = entry
+    entry[1] = now
+    return entry[0]
+
+
+async def close() -> None:
+    """At shutdown: the kept connections of this event loop are closed (others are dropped)."""
+    loop = id(asyncio.get_running_loop())
+    for k, (c, _used) in list(_clients.items()):
+        _clients.pop(k, None)
+        if k[0] == loop and not c.is_closed:
+            await c.aclose()
+
+
 async def fetch_image(url: str) -> bytes:
     """The picture's bytes (not decoded yet). FetchRefused with a reason otherwise."""
     for _hop in range(MAX_REDIRECTS + 1):
@@ -91,34 +138,37 @@ async def fetch_image(url: str) -> bytes:
         headers = {"Host": host if port in (80, 443) else f"{host}:{port}", "User-Agent": "PMV-Nexus",
                    "Accept": "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8"}
         try:
-            async with httpx.AsyncClient(timeout=httpx.Timeout(TIMEOUT), follow_redirects=False, trust_env=False) as client:
-                request = client.build_request("GET", target, headers=headers,
-                                               extensions={"sni_hostname": host} if scheme == "https" else None)
+            client = await _client((id(asyncio.get_running_loop()), scheme, host, port, ip))   # 3.17.16: kept (was a new client per request)
+            request = client.build_request("GET", target, headers=headers,
+                                           extensions={"sni_hostname": host} if scheme == "https" else None)
+            try:
                 response = await client.send(request, stream=True)
-                try:
-                    if response.status_code in (301, 302, 303, 307, 308):
-                        location = response.headers.get("location")
-                        if not location:
-                            raise FetchRefused(L("The address redirected nowhere"))
-                        url = urljoin(url, location)
-                        continue
-                    if response.status_code >= 400:
-                        raise FetchRefused(L("{host} answered {status}", host=host, status=response.status_code))
-                    ctype = response.headers.get("content-type", "").split(";")[0].strip().lower()
-                    if ctype and not (ctype.startswith("image/") or ctype == "application/octet-stream"):
-                        raise FetchRefused(L("That address isn't a picture ({type})", type=ctype))
-                    declared = response.headers.get("content-length")
-                    if declared and declared.isdigit() and int(declared) > MAX_BYTES:
+            except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError):
+                response = await client.send(request, stream=True)   # a kept connection the site had closed: once more
+            try:
+                if response.status_code in (301, 302, 303, 307, 308):
+                    location = response.headers.get("location")
+                    if not location:
+                        raise FetchRefused(L("The address redirected nowhere"))
+                    url = urljoin(url, location)
+                    continue
+                if response.status_code >= 400:
+                    raise FetchRefused(L("{host} answered {status}", host=host, status=response.status_code))
+                ctype = response.headers.get("content-type", "").split(";")[0].strip().lower()
+                if ctype and not (ctype.startswith("image/") or ctype == "application/octet-stream"):
+                    raise FetchRefused(L("That address isn't a picture ({type})", type=ctype))
+                declared = response.headers.get("content-length")
+                if declared and declared.isdigit() and int(declared) > MAX_BYTES:
+                    raise FetchRefused(L("The picture is bigger than {mb} MB", mb=MAX_BYTES // 1048576))
+                data = bytearray()
+                async for chunk in response.aiter_bytes():
+                    data += chunk
+                    if len(data) > MAX_BYTES:
                         raise FetchRefused(L("The picture is bigger than {mb} MB", mb=MAX_BYTES // 1048576))
-                    data = bytearray()
-                    async for chunk in response.aiter_bytes():
-                        data += chunk
-                        if len(data) > MAX_BYTES:
-                            raise FetchRefused(L("The picture is bigger than {mb} MB", mb=MAX_BYTES // 1048576))
-                    logger.info("Photo from a link: {} ({} KB)", host, len(data) // 1024)
-                    return bytes(data)
-                finally:
-                    await response.aclose()
+                logger.info("Photo from a link: {} ({} KB)", host, len(data) // 1024)
+                return bytes(data)
+            finally:
+                await response.aclose()
         except httpx.TimeoutException:
             raise FetchRefused(L("{host} didn't answer in time", host=host)) from None
         except httpx.HTTPError as exc:
