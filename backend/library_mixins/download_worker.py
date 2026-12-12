@@ -24,7 +24,7 @@ from ._helpers import (
     extract_tags_performers_music_from_meta_dict,
     parse_duration_seconds,
     parse_iso_to_epoch,
-    safe_name, video_base_name)
+    make_phash, safe_name, video_base_name)
 
 
 class DownloadWorkerMixin:
@@ -432,7 +432,7 @@ class DownloadWorkerMixin:
                     # video, or the v1 HTML-fallback path, which has no access to
                     # this field at all) -- compute our own right away so the
                     # item isn't left out of duplicate detection entirely.
-                    local_phash = await workers.call(media_tools.generate_stash_phash, str(video_path))   # 3.17.13: worker process
+                    local_phash = await make_phash(video_path)   # 3.17.15: in the worker process; a failure doesn't fail this
                     if local_phash:
                         item.local_phash = local_phash
                         item.local_phash_generated_at = time.time()

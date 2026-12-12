@@ -83,7 +83,11 @@ def _suppress_native_av_output():
     sink (backend.log) is unaffected, since it writes through its own
     file handle rather than stderr -- nothing is ever lost from the
     actual log file, only briefly from the live console view."""
-    stderr_fd = sys.stderr.fileno()
+    try:
+        stderr_fd = sys.stderr.fileno()
+    except (AttributeError, OSError, ValueError):   # 3.17.15: no stderr (pythonw): nothing to silence
+        yield
+        return
     saved_fd = os.dup(stderr_fd)
     devnull_fd = os.open(os.devnull, os.O_WRONLY)
     try:

@@ -145,11 +145,7 @@ def _check_limit() -> None:
         logger.warning("The app used {:.0f} MB, more than its limit of {} MB (the worker process {:.0f} MB): "
                        "the worker process is stopped, its job is tried again later", total, limit, u["worker"])
         _stopped_worker_at = time.monotonic()
-        try:
-            import psutil
-            psutil.Process(pid).kill()
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("Couldn't stop the worker process: {}", exc)
+        workers.kill_tree(pid)   # 3.17.15: with the FFmpeg it started
 
 
 def _watch() -> None:

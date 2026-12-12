@@ -4,6 +4,25 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.15] - 2026-12-12
+
+### Fixed
+- **Re-encodes reported "failed" after replacing the file** (`'NoneType' object has no attribute 'fileno'`): the
+  worker process starts with `pythonw.exe` on Windows (no window), so it has no console output, and making the new
+  file's perceptual hash needed one. The worker now gets a null device for it, and the hash no longer needs it.
+- A perceptual hash that can't be made no longer fails the download, re-encode or repair it's part of: it's logged and
+  Repair / update makes it later.
+- FFmpeg / FFprobe started by the worker process (fingerprints, the duplicate scan's samples) could flash a black
+  window on Windows: the worker now hides them like the app does.
+- A job whose worker process ended under it (a crash, or stopped for the memory limit) is tried once more in a new
+  worker process; stopping the worker also stops the FFmpeg it started. Learning faces from the sites' photos goes on
+  past a photo that couldn't be read (tried again in a week), and a song scan treats a lost worker like Shazam being
+  unavailable.
+- Face pictures on the Faces pages are made in the app again (with Pillow), so they never wait behind a long job in
+  the worker process.
+- If OpenCV, numpy or shazamio is ever loaded into the app itself, the log says from where (a warning), so it can be
+  fixed.
+
 ## [3.17.14] - 2026-12-12
 
 ### Fixed

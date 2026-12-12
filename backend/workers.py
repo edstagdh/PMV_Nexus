@@ -70,6 +70,17 @@ def _worker_init(log_queue, root: str, level: str) -> None:
     IN_WORKER = True
     import signal
     signal.signal(signal.SIGINT, signal.SIG_IGN)   # Ctrl+C is for the app: it closes this process itself
+    # 3.17.15: started with pythonw.exe on Windows (no window) it has no stdout / stderr: code that
+    # writes there or needs their file numbers (media_tools._suppress_native_av_output) gets a null device
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    # 3.17.15: like the app (run.py): FFmpeg / FFprobe started from here open no window on Windows
+    try:
+        from .winproc import hide_console_windows
+        hide_console_windows()
+    except Exception:  # noqa: BLE001
+        pass
     if root not in sys.path:
         sys.path.insert(0, root)
     try:   # the lowest CPU priority: the app's pages and downloads come first
@@ -213,11 +224,8 @@ def shutdown(why: str = "", kill: bool = False) -> None:
         pool, _pool = _pool, None
     if pool is not None:
         if kill:
-            for proc in list((getattr(pool, "_processes", None) or {}).values()):
-                try:
-                    proc.terminate()
-                except Exception:  # noqa: BLE001
-                    pass
+            for pid in list(getattr(pool, "_processes", None) or {}):
+                kill_tree(pid)
             pool.shutdown(wait=False, cancel_futures=True)
         else:
             pool.shutdown(wait=True, cancel_futures=True)
@@ -291,7 +299,16 @@ def _submit(fn: Callable, args: tuple):
 
 
 async def call(fn: Callable, *args) -> Any:
-    """fn(*args) in the worker process, awaited from the app's loop."""
+    """fn(*args) in the worker process, awaited from the app's loop. 3.17.15: a job whose worker
+    process ended under it (a crash, or stopped for the memory limit) is tried once more in a new one."""
+    try:
+        return await _call_once(fn, args)
+    except WorkerLost:
+        logger.info("Trying {} again in a new worker process", getattr(fn, "__name__", fn))
+        return await _call_once(fn, args)
+
+
+async def _call_once(fn: Callable, args: tuple) -> Any:
     if not _can_spawn():
         return await asyncio.to_thread(_run, fn, args)
     _begin()
@@ -308,7 +325,15 @@ async def call(fn: Callable, *args) -> Any:
 
 
 def call_sync(fn: Callable, *args) -> Any:
-    """fn(*args) in the worker process, from a worker thread (BLOCKING)."""
+    """fn(*args) in the worker process, from a worker thread (BLOCKING); tried once more as call()."""
+    try:
+        return _call_sync_once(fn, args)
+    except WorkerLost:
+        logger.info("Trying {} again in a new worker process", getattr(fn, "__name__", fn))
+        return _call_sync_once(fn, args)
+
+
+def _call_sync_once(fn: Callable, args: tuple) -> Any:
     if not _can_spawn():
         return _run(fn, args)
     _begin()
@@ -322,6 +347,48 @@ def call_sync(fn: Callable, *args) -> Any:
             raise _lost_pool(pool) from None
     finally:
         _end()
+
+
+HEAVY = ("numpy", "cv2", "shazamio")
+_watching = False
+
+
+class _HeavyImportWatch:
+    """3.17.15: a meta path finder that only notices: the first time OpenCV / numpy / shazamio is
+    loaded into the app itself (they belong in the worker process), the log says from where."""
+
+    def find_spec(self, name, path=None, target=None):
+        if name in HEAVY and name not in sys.modules:
+            import traceback
+            where = " <- ".join(f"{f.filename.rsplit('backend', 1)[-1]}:{f.lineno} {f.name}"
+                                for f in reversed(traceback.extract_stack(limit=12)) if "backend" in f.filename)
+            logger.warning("{} was loaded into the app itself instead of the worker process (more memory): {}",
+                           name, where or "?")
+        return None
+
+
+def watch_heavy_imports() -> None:
+    """At the app's start (core._start_work)."""
+    global _watching
+    if not _watching and not IN_WORKER:
+        sys.meta_path.insert(0, _HeavyImportWatch())
+        _watching = True
+
+
+def kill_tree(pid: int) -> None:
+    """3.17.15: stops the worker process and the programs it started (FFmpeg) -- stopping only the
+    worker would leave an FFmpeg running on its own."""
+    try:
+        import psutil
+        proc = psutil.Process(pid)
+        for child in proc.children(recursive=True):
+            try:
+                child.kill()
+            except psutil.Error:
+                pass
+        proc.kill()
+    except Exception:  # noqa: BLE001 -- already gone
+        pass
 
 
 def status() -> dict:

@@ -1137,8 +1137,9 @@ class CoreMixin:
         self._relink_task = asyncio.create_task(self.run_pending_relink())
         self._ensure_disk_guard()
         self._ensure_idle_watch()   # 3.17.13: library out of memory while idle, restart when idle (idle.py)
-        from .. import memory
+        from .. import memory, workers
         memory.start_watch()        # 3.17.13: the memory limit
+        workers.watch_heavy_imports()   # 3.17.15: OpenCV / numpy loaded into the app by mistake -> the log says where
         self.update_notices()   # 3.11.5: drop a "new version" notice the app is now at (after an update)
         self._prune_task = asyncio.create_task(self.prune_installer_backups())   # 3.13.0: the installer's backups after N days
         self._faces_start_task = asyncio.create_task(self.faces_at_start())      # 3.13.0: approvals before it; new matching

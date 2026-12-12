@@ -103,7 +103,10 @@ class ShazamClient:
 
     async def lookup(self, wav: bytes) -> Optional[dict]:
         from . import workers
-        return await workers.call(shazam_lookup, wav)
+        try:
+            return await workers.call(shazam_lookup, wav)
+        except workers.WorkerLost as exc:   # 3.17.15: twice -- as when Shazam can't be used now
+            raise RecognitionError(str(exc)) from exc
 
 
 def shazam_lookup(wav: bytes) -> Optional[dict]:

@@ -84,34 +84,46 @@ def photo_face(path: str, min_px: int, min_quality: float) -> tuple[Optional[byt
 
 
 def face_picture(source: dict, box: list, kind: str, size: int) -> Optional[bytes]:
-    """WORKER. The picture a face was found in with the face marked (kind "frame"), or the face with
-    some room around it, `size` px (kind "face"), as JPEG. source: {"path"} or, for a seekbar
-    picture, {"path" (the sheet), "tile": t, "info"}."""
-    pic = faces.read_image(source["path"])
-    if pic is not None and source.get("info") is not None:
-        pic = _tile(pic, source["info"], int(source["tile"]))
-    if pic is None:
+    """BLOCKING, in the app (3.17.15: with Pillow, not OpenCV -- a page showing faces never waits
+    behind a long job in the worker process). The picture a face was found in with the face marked
+    (kind "frame"), or the face with some room around it, `size` px (kind "face"), as JPEG.
+    source: {"path"} or, for a seekbar picture, {"path" (the sheet), "tile": t, "info"}."""
+    import io
+    from PIL import Image, ImageDraw, ImageOps
+    try:
+        with Image.open(source["path"]) as im:
+            pic = ImageOps.exif_transpose(im).convert("RGB")   # as OpenCV read it for the scan
+    except Exception:  # noqa: BLE001 -- missing / unreadable
         return None
+    info = source.get("info")
+    if info is not None:
+        w, h, cols, rows = int(info["width"]), int(info["height"]), int(info["cols"]), int(info["rows"])
+        r, c = divmod(int(source["tile"]) % (cols * rows), cols)
+        pic = pic.crop((c * w, r * h, min(pic.width, (c + 1) * w), min(pic.height, (r + 1) * h)))
+        if pic.width <= 0 or pic.height <= 0:
+            return None
     x, y, w, h = (int(v) for v in box)
-    H, W = pic.shape[:2]
+    W, H = pic.size
     if kind == "face":
         side = int(max(w, h) * 1.8)
         cx, cy = x + w // 2, y + h // 2
         x0, y0 = max(0, cx - side // 2), max(0, cy - side // 2)
-        part = pic[y0:min(H, y0 + side), x0:min(W, x0 + side)]
-        if not part.size:
+        x1, y1 = min(W, x0 + side), min(H, y0 + side)
+        if x1 <= x0 or y1 <= y0:
             return None
-        scale = size / max(part.shape[:2])
-        part = cv2.resize(part, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC if scale > 1 else cv2.INTER_AREA)
+        part = pic.crop((x0, y0, x1, y1))
+        scale = size / max(part.size)
+        part = part.resize((max(1, round(part.width * scale)), max(1, round(part.height * scale))),
+                           Image.BICUBIC if scale > 1 else Image.LANCZOS)
     else:
-        part = pic.copy()
         scale = max(1.0, min(4.0, size / max(W, H)))
-        if scale > 1:
-            part = cv2.resize(part, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        part = pic.resize((round(W * scale), round(H * scale)), Image.BICUBIC) if scale > 1 else pic.copy()
         t = max(2, int(round(2 * scale)))
-        cv2.rectangle(part, (int(x * scale), int(y * scale)), (int((x + w) * scale), int((y + h) * scale)), (0, 200, 255), t)
-    ok, jpg = cv2.imencode(".jpg", part, [cv2.IMWRITE_JPEG_QUALITY, 88])
-    return jpg.tobytes() if ok else None
+        ImageDraw.Draw(part).rectangle((int(x * scale), int(y * scale), int((x + w) * scale), int((y + h) * scale)),
+                                       outline=(255, 200, 0), width=t)
+    out = io.BytesIO()
+    part.save(out, "JPEG", quality=88)
+    return out.getvalue()
 
 
 # ------------------------------------------------------------ comparing with the performers

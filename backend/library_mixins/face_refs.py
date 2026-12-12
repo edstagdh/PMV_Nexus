@@ -179,9 +179,13 @@ class FaceRefsMixin:
                         self.derived.set_face_site_ref(pid, uid, src, u, faces.MODEL_VERSION, f"failed:{int(time.time())}",
                                                        None, None, None, time.time())
                         continue
-                    async with resources.use({"cpu"}, L("Faces: photos of {name}", name=name), AUTO, None):
-                        verdict, emb, quality, sharp = await workers.call(read_site_face, data, cfg.photo_min_face_px,
-                                                                          cfg.min_quality, cfg.ref_min_sharpness)   # 3.17.13
+                    try:
+                        async with resources.use({"cpu"}, L("Faces: photos of {name}", name=name), AUTO, None):
+                            verdict, emb, quality, sharp = await workers.call(read_site_face, data, cfg.photo_min_face_px,
+                                                                              cfg.min_quality, cfg.ref_min_sharpness)   # 3.17.13
+                    except Exception as exc:  # noqa: BLE001 -- 3.17.15: this photo only (tried again in a week)
+                        logger.warning("Face photo of {} ({}) not read: {}", name, src, exc)
+                        verdict, emb, quality, sharp = f"failed:{int(time.time())}", None, None, None
                     self.derived.set_face_site_ref(pid, uid, src, u, faces.MODEL_VERSION, verdict, emb, quality, sharp, time.time())
                     have[uid] = {"verdict": verdict}
                     st["photos"] += 1

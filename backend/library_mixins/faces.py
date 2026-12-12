@@ -774,7 +774,7 @@ class FacesMixin:
         """BLOCKING. 3.13.0: the picture a face was found in (kind "frame": the seekbar picture,
         frame or thumbnail, with the face marked) or the face itself, bigger (kind "face": the
         face with some room around it, `size` px). Made from the video's own pictures each time
-        (3.17.13: in the worker process, face_jobs.face_picture)."""
+        (face_jobs.face_picture)."""
         d = (self.derived.face_detections_info([detection_id]) or {}).get(detection_id)
         item = self._items.get(d["video_id"]) if d else None
         if not d or not item or not d.get("box"):
@@ -782,7 +782,7 @@ class FacesMixin:
         source = self._face_source(item, d["source"], d.get("at_seconds"))
         if source is None:
             return None
-        return workers.call_sync(face_jobs.face_picture, source, list(d["box"]), kind, size)
+        return face_jobs.face_picture(source, list(d["box"]), kind, size)   # 3.17.15: Pillow, in the app
 
     def _face_source(self, item, source: str, at) -> Optional[dict]:
         """Where the picture a face was found in is (as the scan read it), for face_jobs.face_picture."""

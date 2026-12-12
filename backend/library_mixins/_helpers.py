@@ -20,6 +20,18 @@ from .. import open_files
 from ..pmv_details import extract_tags_from_votes
 
 
+async def make_phash(video_path) -> Optional[str]:
+    """3.17.15: a video's perceptual hash (media_tools.generate_stash_phash, in the worker process),
+    or None when it couldn't be made -- logged, never failing the download / re-encode / repair it's
+    part of (the file is fine; Repair / update makes the hash later)."""
+    from .. import media_tools, workers
+    try:
+        return await workers.call(media_tools.generate_stash_phash, str(video_path))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Couldn't make the perceptual hash of {}: {}", video_path, exc)
+        return None
+
+
 def safe_name(text: str, max_len: int = 120) -> str:
     text = re.sub(r"[^\w\s\-\[\]]", "", text or "").strip()
     text = re.sub(r"\s+", " ", text)

@@ -16,6 +16,7 @@ from ..config import HEVC_PRESETS
 from ..models import LibraryItem
 from ..notifications import notify, resolve, title_of, video_link
 from .. import atomic
+from ._helpers import make_phash
 
 PROGRESS_SAVE_EVERY = 10  # seconds between database writes of a running re-encode's progress
 
@@ -452,7 +453,7 @@ class ReencodeWorkerMixin:
         # Recompute the local phash from the NEW (re-encoded) file -- the
         # pixels changed, so the pre-encode hash no longer describes what's
         # actually on disk.
-        new_phash = await workers.call(media_tools.generate_stash_phash, str(video_path))   # 3.17.13: worker process
+        new_phash = await make_phash(video_path)   # 3.17.15: in the worker process; a failure doesn't fail this
         if new_phash:
             item.local_phash = new_phash
             item.local_phash_generated_at = time.time()
