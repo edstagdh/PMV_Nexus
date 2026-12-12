@@ -122,6 +122,11 @@ class Activity:
         _running.pop(self.id, None)
         _finished.appendleft(self)
         _changed()
+        try:   # 3.17.12: memory given back to the system once nothing has run for a minute
+            from . import memory
+            memory.when_idle(len(_running))
+        except Exception:  # noqa: BLE001
+            logger.debug("memory.when_idle failed", exc_info=True)
         if on_finish:
             try:
                 on_finish(self)

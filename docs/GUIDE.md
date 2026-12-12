@@ -938,7 +938,9 @@ a report points straight at the cause.
 
 **How much memory does the app use?** (3.17.11) Stats → Now shows it ("app itself"), and the log notes it 10 minutes
 after the start and every hour (search Logs for "memory"; above 1 GB it's a warning). Most of it is the library and the
-performer profiles kept in memory for quick pages: a few hundred MB for a few thousand videos and performers.
+performer profiles kept in memory for quick pages: a few hundred MB for a few thousand videos and performers. Big
+jobs (reading faces, checking photos) use more while they run; a minute after the last task ends the app gives the
+memory it no longer needs back to the system, and the face models are unloaded after 2 minutes without use (3.17.12).
 
 **Songs (finding the music in a video).** A video's ⋮ menu → **Find songs** listens to it: every 30 seconds a
 12-second sample of its sound is recognised by **Shazam** (free, no key). Only these short sound samples leave the

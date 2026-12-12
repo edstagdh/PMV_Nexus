@@ -4,6 +4,20 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.12] - 2026-12-12
+
+### Fixed
+- **Memory after reading faces**: face detection read each photo at its full size, and the detector keeps working memory
+  for the biggest photo it has read: one large performer photo (4000×6000) left the app ~1.5–1.8 GB bigger for good.
+  Photos bigger than 1280 px are now shrunk before looking for faces (faces in them are still hundreds of pixels; video
+  frames are smaller and read as before), which keeps it to a few hundred MB while faces are read.
+- The face models and their working memory are unloaded when no face has been read for 2 minutes (loaded again in
+  well under a second when needed).
+
+### Added
+- Memory is given back to the system once no task has run for a minute: Python's garbage is collected and the freed
+  memory the libraries keep for later is returned (Windows and Linux). Nothing still in use is dropped.
+
 ## [3.17.11] - 2026-12-12
 
 ### Fixed

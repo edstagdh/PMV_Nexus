@@ -13,6 +13,7 @@ Scores shown to people are the cosine similarity in percent (0-100): 36 is OpenC
 """
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import threading
 from pathlib import Path
@@ -24,6 +25,10 @@ from .face_models import MODEL_DIR, MODELS   # the files, their checksums and wh
 MODEL_VERSION = 1   # stored with every face: a new model means reading them again
 EMBED_DIM = 128
 SAME_PERSON = 0.363   # OpenCV's cosine line for "the same person" with SFace
+# 3.17.12: bigger pictures are shrunk to this (longest side) before looking for faces. The detector
+# keeps working memory for the biggest picture it has read (a 4000x6000 photo: ~1.8 GB, never given
+# back); at 1280 px it's a few tens of MB, and the faces in a photo are still hundreds of px.
+DETECT_MAX_SIDE = 1280
 
 _checked: dict[str, tuple] = {}
 _local = threading.local()
@@ -106,6 +111,9 @@ def find_faces(img, *, min_size: int = 32, min_quality: float = 0.85, upscale_be
     if upscale_below and img.shape[1] < upscale_below:
         scale = 2.0
         img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+    elif max(img.shape[:2]) > DETECT_MAX_SIDE:   # 3.17.12: boxes are given back in the picture's own size
+        scale = DETECT_MAX_SIDE / max(img.shape[:2])
+        img = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     eng = _engine(min_quality)
     det, rec = eng["det"], eng["rec"]
     det.setInputSize((img.shape[1], img.shape[0]))
@@ -222,17 +230,43 @@ def best_matches(detections: list, references: dict) -> dict:
 
 
 # One thread reads faces: one copy of the models in memory, and OpenCV's objects stay in it.
+# 3.17.12: when nothing has been read for IDLE_CLOSE seconds the thread ends, and with it the models
+# and OpenCV's working memory (~100-300 MB); the next read starts them again (well under a second).
 _POOL = None
+_pending = 0
+_idle_timer = None
+IDLE_CLOSE = 120.0
 
 
-def run(fn, *args):
-    """Awaitable: fn(*args) on the faces thread."""
+def _close_if_idle() -> None:
+    global _POOL, _idle_timer
+    _idle_timer = None
+    if _POOL is not None and not _pending:
+        _POOL.shutdown(wait=False)
+        _POOL = None
+        logger.debug("Faces: nothing read for {:.0f} s, models unloaded", IDLE_CLOSE)
+        from . import memory
+        asyncio.get_running_loop().call_later(2.0, lambda: asyncio.get_running_loop().run_in_executor(None, memory.release))
+
+
+async def run(fn, *args):
+    """fn(*args) on the faces thread."""
     import asyncio
     import concurrent.futures
-    global _POOL
+    global _POOL, _pending, _idle_timer
+    if _idle_timer is not None:
+        _idle_timer.cancel()
+        _idle_timer = None
     if _POOL is None:
         _POOL = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="faces")
-    return asyncio.get_running_loop().run_in_executor(_POOL, lambda: fn(*args))
+    loop = asyncio.get_running_loop()
+    _pending += 1
+    try:
+        return await loop.run_in_executor(_POOL, lambda: fn(*args))
+    finally:
+        _pending -= 1
+        if not _pending and _idle_timer is None:
+            _idle_timer = loop.call_later(IDLE_CLOSE, _close_if_idle)
 
 
 def log_once_unavailable(exc: Exception) -> None:
