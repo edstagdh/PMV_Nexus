@@ -336,7 +336,8 @@ class RepairWorkerMixin:
         # than "PMVHaven genuinely has none" (that distinction doesn't
         # matter for repair purposes: either way, a fresh fetch is worth
         # trying).
-        timeline_missing = not item.timeline_thumbnails
+        timeline = self.db.timeline(item.id)   # 3.17.11: kept in the database, not on the item
+        timeline_missing = not timeline
 
         # One line summarizing exactly what data on this item was found
         # broken/missing before this run -- logged at INFO (not DEBUG)
@@ -364,20 +365,20 @@ class RepairWorkerMixin:
         # in hand. Runs unconditionally, before deciding whether a network
         # re-fetch is needed at all, so it takes effect even on a run
         # where nothing else needs repairing.
-        if item.timeline_thumbnails and item.metadata_path and Path(item.metadata_path).exists():
+        if timeline and item.metadata_path and Path(item.metadata_path).exists():
             meta_file_path = Path(item.metadata_path)
             try:
                 existing_meta_dict = json.loads(meta_file_path.read_text(encoding="utf-8"))
             except Exception:
                 existing_meta_dict = None
             if existing_meta_dict is not None and not existing_meta_dict.get("timeline_thumbnails"):
-                existing_meta_dict["timeline_thumbnails"] = item.timeline_thumbnails
+                existing_meta_dict["timeline_thumbnails"] = timeline
                 try:
                     await asyncio.to_thread(atomic.write_text, meta_file_path, json.dumps(existing_meta_dict, indent=2, ensure_ascii=False))   # 3.17.8: off the app's loop (fsync)
                     logger.info(
                         "Repair / update for {}: synced {} timeline thumbnail(s) from the database into the "
                         "metadata JSON file on disk (no PMVHaven fetch needed)",
-                        item.id, len(item.timeline_thumbnails),
+                        item.id, len(timeline),
                     )
                     fixed.append("timeline thumbnails (metadata file)")
                 except Exception as exc:  # noqa: BLE001
@@ -538,10 +539,7 @@ class RepairWorkerMixin:
                 "Repair / update for {}: backfilling {} timeline thumbnail(s)",
                 item.id, len(meta.timeline_thumbnails),
             )
-            async with self._lock:
-                item.timeline_thumbnails = meta.timeline_thumbnails
-                item.touch()
-                self.db.save_item(item)
+            self.db.set_timeline(item.id, meta.timeline_thumbnails)   # 3.17.11
             fixed.append("timeline thumbnails")
         elif timeline_missing:
             logger.warning("Repair / update for {}: the site's API has no timeline thumbnails for it", item.id)

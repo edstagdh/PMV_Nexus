@@ -13,12 +13,24 @@ from ..security import require_permission, AuthContext
 router = APIRouter()
 
 
+def _counted(fn):
+    """3.17.11: these run on a worker thread while the app keeps changing the library; a list that
+    changed size while being counted ("dictionary changed size during iteration") is counted again
+    instead of failing the whole Stats page."""
+    for attempt in range(3):
+        try:
+            return fn()
+        except RuntimeError as exc:
+            if "changed size during iteration" not in str(exc) or attempt == 2:
+                raise
+
+
 @router.get("/api/stats/live")
 def get_live_stats(user: AuthContext = Depends(require_permission("stats.view"))):
     return {
-        "system": library_manager.compute_system_stats(),
-        "library": library_manager.compute_library_stats(),
-        "details": library_manager.compute_library_details(),   # 3.16.0: performers, faces, songs
+        "system": _counted(library_manager.compute_system_stats),
+        "library": _counted(library_manager.compute_library_stats),
+        "details": _counted(library_manager.compute_library_details),   # 3.16.0: performers, faces, songs
     }
 
 
@@ -26,7 +38,7 @@ def get_live_stats(user: AuthContext = Depends(require_permission("stats.view"))
 def get_stats_history(range: str = Query("30d", pattern="^(7d|30d|90d|1y|all)$"),
                       user: AuthContext = Depends(require_permission("stats.view"))):
     """Library growth, activity per day, watching (top videos / performers / tags, per user) and disk space over a range."""
-    return library_manager.stats_history(range)
+    return _counted(lambda: library_manager.stats_history(range))
 
 
 @router.get("/api/stats/machine")

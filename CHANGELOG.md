@@ -4,6 +4,26 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.11] - 2026-12-12
+
+### Fixed
+- **Memory**: the app kept far more memory than it needed while idle (with ~2,800 videos and ~2,600 performers it went
+  from about 450 MB to about 250 MB in our test; bigger libraries saved more).
+  - The performer photo check (30 s after every start, and daily) read every performer table again after each
+    performer: now every 100 and at the end.
+  - Reading the performer tables again (after links, photo changes, matching…) no longer reads and decodes every
+    ThePornDB profile: unchanged ones are reused.
+  - Only the parts of a ThePornDB profile the app uses are kept in memory (the database still keeps all of it).
+  - The site's timeline frames of each video (for Change thumbnail and Video frames) are no longer kept in memory with
+    the video: they're read when needed. At the first start they move out of the video rows by themselves; an older
+    version started on this data afterwards just asks the site for them again.
+- **Stats → Now**: the library, performers, faces and songs parts could stay empty on the first load until you
+  switched views. They now show that they're loading, are tried again by themselves, and show an error with Try again
+  if it keeps failing; a count that met the library changing at that moment is made again instead of failing.
+
+### Added
+- The log notes the app's memory 10 minutes after the start and then every hour (a warning above 1 GB).
+
 ## [3.17.10] - 2026-12-10
 
 ### Added

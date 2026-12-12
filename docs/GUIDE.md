@@ -936,6 +936,10 @@ work holds it up for a second or more, the log has a warning saying where (searc
 “The app is held up (no answer for 1.0 s) by: …” and, once it's over, how long it lasted. Sending that line along with
 a report points straight at the cause.
 
+**How much memory does the app use?** (3.17.11) Stats → Now shows it ("app itself"), and the log notes it 10 minutes
+after the start and every hour (search Logs for "memory"; above 1 GB it's a warning). Most of it is the library and the
+performer profiles kept in memory for quick pages: a few hundred MB for a few thousand videos and performers.
+
 **Songs (finding the music in a video).** A video's ⋮ menu → **Find songs** listens to it: every 30 seconds a
 12-second sample of its sound is recognised by **Shazam** (free, no key). Only these short sound samples leave the
 server. What's heard is **suggested**, never added by itself:

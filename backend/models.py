@@ -126,14 +126,8 @@ class LibraryItem(BaseModel):
     # If a repair pauses waiting on a decision (e.g. custom thumbnail broken),
     # this holds what's being asked -- cleared once resolved.
     repair_pending_action: Optional[dict] = None
-    # Alternate-thumbnail candidates from the site's "Video Timeline" (its API) -- small frame-grab JPEGs sampled at roughly
-    # even intervals across the video, each {"url": str, "seconds": float},
-    # sorted chronologically. These are just remote URLs (not files on our
-    # own disk) until/unless the person picks one via the thumbnail picker,
-    # at which point it gets cached and applied like any other thumbnail.
-    # Populated at metadata-fetch time for new downloads; backfilled for
-    # older items via repair.
-    timeline_thumbnails: list[dict] = Field(default_factory=list)
+    # (3.17.11: the site's timeline frames -- alternate-thumbnail candidates, [{"url", "seconds"}] --
+    # are no longer kept on the item: db.timeline / set_timeline / has_timeline, table item_timelines.)
     tech_codec: Optional[str] = None
     tech_resolution: Optional[str] = None
     tech_filesize: Optional[str] = None

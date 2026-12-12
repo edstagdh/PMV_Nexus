@@ -222,7 +222,7 @@ class DownloadWorkerMixin:
             meta, raw_json = await self._site_metadata(item)   # 2.27.0: the site's API only
             item.title = meta.title or item.title
             item.creator = meta.creator_name
-            item.timeline_thumbnails = meta.timeline_thumbnails
+            self.db.set_timeline(item.id, meta.timeline_thumbnails)   # 3.17.11: not kept on the item
             item.description = meta.description or item.description
             item.music = [m.get("label") for m in (meta.music or []) if m.get("label")]
             item.upload_date = meta.upload_date or item.upload_date
@@ -399,7 +399,7 @@ class DownloadWorkerMixin:
                 item.music = music
                 item.creators = extract_creators(meta_dict) or list(meta.creators or []) or item.creators  # 3.6.0
                 item.description = meta_dict.get("description") or meta.description or item.description
-                item.timeline_thumbnails = meta.timeline_thumbnails
+                self.db.set_timeline(item.id, meta.timeline_thumbnails)   # 3.17.11
 
             # Perceptual hash for duplicate detection -- reuse PMVHaven's own
             # phash (from the v2 API's "phash"/"phashGeneratedAt" fields) if

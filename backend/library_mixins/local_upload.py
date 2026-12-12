@@ -709,12 +709,13 @@ class LocalUploadMixin:
             title=up["title"], creator=up["creator"], creators=list(up.get("creators") or []),
             description=up["description"], upload_date=up["upload_date"],
             tags=up["tags"], performers=up["performers"], music=up["music"], ratings=up.get("link_rating"),
-            timeline_thumbnails=list(up.get("link_timeline") or []), site_status="available",
+            site_status="available",
             video_path=str(final), download_datetime=when,
             progress_percent=100, progress_label="Uploaded", added_by=up.get("user_id"),
         )
         item.user_edits = {k: list(v) for k, v in (up.get("edits") or {}).items()}
         item.site_values = {k: list(v) for k, v in (up.get("site_values") or {}).items()}
+        self.db.set_timeline(item.id, up.get("link_timeline"))   # 3.17.11: not kept on the item
         return item
 
     def cancel_local_upload(self, upload_id: str, user=None) -> None:

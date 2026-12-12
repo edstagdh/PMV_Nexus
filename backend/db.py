@@ -81,6 +81,12 @@ CREATE TABLE IF NOT EXISTS library_items (
 CREATE INDEX IF NOT EXISTS idx_library_items_status ON library_items(status);
 CREATE INDEX IF NOT EXISTS idx_library_items_created_at ON library_items(created_at);
 CREATE INDEX IF NOT EXISTS idx_library_items_download_datetime ON library_items(download_datetime);
+-- 3.17.11: the site's timeline frames of a video ([{"url", "seconds"}], for the thumbnail picker and
+-- Video frames). Kept here, not in the video's row, so they aren't held in memory for every video.
+CREATE TABLE IF NOT EXISTS item_timelines (
+    item_id TEXT PRIMARY KEY,
+    data    TEXT NOT NULL
+);
 
 -- Issues the person has explicitly told the Settings -> Issues tab to
 -- stop flagging (e.g. "these two videos aren't actually duplicates").
@@ -754,9 +760,14 @@ class LibraryDB:
     # ---------------------------------------------------------------- read
     def load_all(self) -> dict[str, LibraryItem]:
         items: dict[str, LibraryItem] = {}
+        moved: list[tuple[str, Any]] = []
         for row in self._conn.execute("SELECT data FROM library_items"):
             try:
                 data = json.loads(row["data"])
+                # 3.17.11: timeline frames written by older versions move to item_timelines
+                timeline = data.pop("timeline_thumbnails", None)
+                if timeline is not None and data.get("id"):
+                    moved.append((data["id"], timeline))
                 # Defensive normalization for fields whose stored value can
                 # be a legacy/malformed `null` even though the model
                 # requires a real list -- LibraryItem.dup_phash_sequence
@@ -770,7 +781,38 @@ class LibraryDB:
                 items[item.id] = item
             except Exception:
                 logger.exception("Skipping unreadable library row while loading from SQLite")
+        if moved:
+            self._move_timelines(moved, items)
         return items
+
+    def _move_timelines(self, moved: list[tuple[str, Any]], items: dict[str, LibraryItem]) -> None:
+        """3.17.11: the frame lists older versions kept in each video's row go to item_timelines (one
+        that's already there is kept), then the rows are saved without them. An older version reading
+        the data afterwards sees no frames and asks the site for them again, as for an older video."""
+        self._conn.executemany("INSERT OR IGNORE INTO item_timelines (item_id, data) VALUES (?, ?)",
+                               [(i, json.dumps(t, ensure_ascii=False)) for i, t in moved if t])
+        self._conn.executemany(_UPSERT, [_row_params(items[i]) for i, _t in moved if i in items])
+        self._conn.commit()
+        logger.info("Moved the timeline frames of {} videos out of the video rows", sum(1 for _i, t in moved if t))
+
+    # 3.17.11: the site's timeline frames of a video, read when needed
+    def timeline(self, item_id: str) -> list[dict]:
+        row = self._conn.execute("SELECT data FROM item_timelines WHERE item_id = ?", (item_id,)).fetchone()
+        try:
+            return json.loads(row["data"]) if row else []
+        except ValueError:
+            return []
+
+    def has_timeline(self, item_id: str) -> bool:
+        return self._conn.execute("SELECT 1 FROM item_timelines WHERE item_id = ?", (item_id,)).fetchone() is not None
+
+    def set_timeline(self, item_id: str, timeline: Optional[list]) -> None:
+        if timeline:
+            self._conn.execute("INSERT OR REPLACE INTO item_timelines (item_id, data) VALUES (?, ?)",
+                               (item_id, json.dumps(list(timeline), ensure_ascii=False)))
+        else:
+            self._conn.execute("DELETE FROM item_timelines WHERE item_id = ?", (item_id,))
+        self._conn.commit()
 
     def is_empty(self) -> bool:
         return self._conn.execute("SELECT 1 FROM library_items LIMIT 1").fetchone() is None
@@ -908,6 +950,22 @@ class LibraryDB:
     # ------------------------------------------------------------ performers
     def performer_rows(self) -> list[dict]:
         return [dict(r) for r in self._conn.execute("SELECT * FROM performers").fetchall()]
+
+    def performer_rows_without_data(self) -> list[dict]:
+        """3.17.11: the profiles without their ThePornDB answer ("data", tens of KB each), with its
+        length as data_len -- the performer tables are read again often; unchanged answers are reused."""
+        cols = [r[1] for r in self._conn.execute("PRAGMA table_info(performers)") if r[1] != "data"]
+        return [dict(r) for r in self._conn.execute(
+            f"SELECT {', '.join(cols)}, LENGTH(data) AS data_len FROM performers").fetchall()]
+
+    def performer_data(self, ids: list[str]) -> dict[str, str]:
+        """3.17.11: id -> the stored ThePornDB answer (text), for these profiles."""
+        out: dict[str, str] = {}
+        for n in range(0, len(ids), 500):
+            part = ids[n:n + 500]
+            out.update({r[0]: r[1] for r in self._conn.execute(
+                f"SELECT id, data FROM performers WHERE id IN ({', '.join('?' * len(part))})", part)})
+        return out
 
     def performer_name_rows(self) -> list[dict]:
         return [dict(r) for r in self._conn.execute("SELECT * FROM performer_names").fetchall()]
@@ -1203,6 +1261,7 @@ class LibraryDB:
         self._conn.execute("DELETE FROM song_scans WHERE item_id = ?", (item_id,))
         self._conn.execute("DELETE FROM song_suggestions WHERE item_id = ?", (item_id,))
         self._conn.execute("DELETE FROM face_matches WHERE video_id = ?", (item_id,))
+        self._conn.execute("DELETE FROM item_timelines WHERE item_id = ?", (item_id,))   # 3.17.11
         self._conn.commit()
         self._note_change([item_id])
 
@@ -2035,7 +2094,8 @@ def _row_params(item: LibraryItem) -> dict:
         "created_at": item.created_at,
         "updated_at": item.updated_at,
         "download_datetime": item.download_datetime,
-        "data": json.dumps(item.model_dump(context={"raw": True}), ensure_ascii=False),  # as the source wrote them (spellings.py)
+        # as the source wrote them (spellings.py); 3.17.11: never timeline frames (item_timelines)
+        "data": json.dumps(item.model_dump(context={"raw": True}, exclude={"timeline_thumbnails"}), ensure_ascii=False),
     }
 
 

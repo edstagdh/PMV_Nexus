@@ -186,7 +186,7 @@ class MetadataWorkerMixin:
                 item.tags = tags
                 item.performers = performers
                 item.ratings = meta.rating_percent
-                item.timeline_thumbnails = meta.timeline_thumbnails
+                self.db.set_timeline(item.id, meta.timeline_thumbnails)   # 3.17.11: not kept on the item
                 item.description = meta.description or item.description
                 item.music = [m.get("label") for m in (meta.music or []) if m.get("label")]
                 item.upload_date = meta.upload_date or item.upload_date

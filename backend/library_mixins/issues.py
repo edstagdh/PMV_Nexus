@@ -250,7 +250,7 @@ class IssuesMixin:
                 item.repair_progress_label = None
                 item.repair_error = None
                 item.repair_pending_action = None
-                item.timeline_thumbnails = []
+                self.db.set_timeline(item.id, [])   # 3.17.11
                 item.tech_codec = None
                 item.tech_resolution = None
                 item.tech_filesize = None

@@ -291,10 +291,10 @@ class ItemExtrasMixin:
                 raise ValueError(L('Not found'))
             if item.status != "done" or not item.video_path:
                 raise ValueError(L('Only completed downloads have thumbnail options'))
-            timeline = list(item.timeline_thumbnails)
             page_url = item.url
             site = item.site
 
+        timeline = await asyncio.to_thread(self.db.timeline, video_id)   # 3.17.11: kept in the database
         if not timeline and site != "local":  # an uploaded video has no site page
             try:
                 v2 = await self._fetch_metadata_v2_or_none(video_id, page_url, site)  # from the source (2.30.0)
@@ -307,9 +307,7 @@ class ItemExtrasMixin:
                 async with self._lock:
                     item = self._items.get(video_id)
                     if item:
-                        item.timeline_thumbnails = timeline
-                        item.touch()
-                        self.db.save_item(item)
+                        self.db.set_timeline(video_id, timeline)
 
         async with self._lock:
             item = self._items.get(video_id)

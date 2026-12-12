@@ -193,6 +193,22 @@ def _editable(details: dict) -> dict:
 SITE_ADDED = ("FansDB", "StashDB", "Babepedia")   # created_by of photos a FansDB / StashDB link added to a name without a profile
 
 
+# 3.17.11: the parts of a ThePornDB profile ("data", its whole answer, kept as it is in the database)
+# the app uses; only these are kept in memory, for thousands of profiles the rest was ~10-30 KB each
+PROFILE_KEYS = ("id", "name", "slug", "disambiguation", "bio", "rating", "aliases", "extras", "links",
+                "image", "thumbnail", "face", "posters")
+
+
+def kept_profile_data(data) -> dict:
+    """What of a ThePornDB profile is kept in memory (PROFILE_KEYS; posters: their url and order)."""
+    if not isinstance(data, dict):
+        return {}
+    out = {k: data[k] for k in PROFILE_KEYS if k in data}
+    if isinstance(out.get("posters"), list):
+        out["posters"] = [{"url": x.get("url"), "order": x.get("order")} for x in out["posters"] if isinstance(x, dict)]
+    return out
+
+
 def _safe_photo_name(name) -> bool:
     """A photo name a FansDB / StashDB link saved (3.12.0): never a path, never anything else."""
     return isinstance(name, str) and (
@@ -322,9 +338,21 @@ class PerformersMixin:
     def _perf_read(self) -> dict:
         """Everything _perf_apply keeps, read from the database -- reads only (3.17.8: may run in a thread)."""
         by_id = {}
-        for row in self.db.performer_rows():
-            row["data"] = json.loads(row["data"] or "{}")
-            row["similar"] = json.loads(row["similar"] or "[]")
+        # 3.17.11: a profile's ThePornDB answer is read and decoded only when it changed since the last
+        # read (fetched again); otherwise the kept part is reused -- reading thousands of them on every
+        # reload kept hundreds of MB of the app's memory from going back to the system
+        prev = self._perf_by_id if self._perf_loaded else {}
+        rows = self.db.performer_rows_without_data()
+        same = {r["id"]: prev[r["id"]] for r in rows if r["id"] in prev
+                and (prev[r["id"]].get("fetched_at"), prev[r["id"]].get("data_len")) == (r.get("fetched_at"), r.get("data_len"))}
+        texts = self.db.performer_data([r["id"] for r in rows if r["id"] not in same])
+        for row in rows:
+            old = same.get(row["id"])
+            if old is not None:
+                row["data"], row["similar"] = old["data"], old["similar"]
+            else:
+                row["data"] = kept_profile_data(json.loads(texts.get(row["id"]) or "{}"))   # only what's used
+                row["similar"] = json.loads(row["similar"] or "[]")
             row["photos"] = json.loads(row.get("photos") or "[]")
             try:
                 row["photo_info"] = json.loads(row.get("photo_info") or "{}")   # 3.14.0 (performer_photos.py)
@@ -576,7 +604,7 @@ class PerformersMixin:
                "photo_path": photos[0] if photos else None, "photos": json.dumps(photos),
                "fetched_at": time.time(), "created_at": (existing or {}).get("created_at") or time.time()}
         self.db.upsert_performer(row)
-        row = {**row, "data": data, "similar": sim, "photos": photos, "photo_info": (existing or {}).get("photo_info") or {}}
+        row = {**row, "data": kept_profile_data(data), "similar": sim, "photos": photos, "photo_info": (existing or {}).get("photo_info") or {}}
         self._perf_by_id[pid] = row
         self._perf_by_tpdb[tpdb_id] = row
         spellings.invalidate()

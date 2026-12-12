@@ -115,8 +115,9 @@ class FramesMixin:
 
     async def _site_timeline(self, item) -> list[dict]:
         """The site's frames for `item`: the saved list, else asked for once from the site."""
-        if item.timeline_thumbnails:
-            return list(item.timeline_thumbnails)
+        saved = await asyncio.to_thread(self.db.timeline, item.id)   # 3.17.11: kept in the database, not on the item
+        if saved:
+            return saved
         if item.site == "local" or item.site_status == "removed" or not item.url:
             return []
         try:
@@ -128,8 +129,7 @@ class FramesMixin:
         if timeline:
             async with self._lock:
                 if item.id in self._items:
-                    item.timeline_thumbnails = timeline
-                    self.db.save_item(item)
+                    self.db.set_timeline(item.id, timeline)
         return timeline
 
     async def _frames_from_site(self, item, timeline: list[dict]) -> Optional[dict]:

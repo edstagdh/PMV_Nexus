@@ -48,6 +48,7 @@ from ..i18n import L
 from .. import activity, stashbox, tpdb
 from .performers import MAX_PHOTOS, _hamming, _safe_photo_name
 
+RELOAD_EVERY = 100   # 3.17.11: fill_all_performer_photos reads the performer tables again this often
 RULE = 4            # photo_info["rule"]: 2 = the 3.14.0 rules (faces counted); 3 = 3.14.1, crops of a photo too;
                     # 4 = 3.17.1, square photos too (the "wide" ones of before are tried again: RECHECK_WIDE)
 PORTRAIT = 1.1      # height / width at least this: a portrait photo
@@ -568,8 +569,11 @@ class PerformerPhotosMixin:
             self._links_cache = by_pid
         return list(self._links_cache.get(profile_id, []))
 
-    async def fill_profile_photos(self, profile_id: str) -> dict:
-        """ThePornDB's photos, then each FansDB / StashDB link's while there's room."""
+    async def fill_profile_photos(self, profile_id: str, reload: bool = True) -> dict:
+        """ThePornDB's photos, then each FansDB / StashDB link's while there's room. reload=False
+        (3.17.11): the caller reads the performer tables again itself, once for many (the rows used
+        here are updated in memory as they're saved; reading every table again after each
+        performer kept hundreds of MB of the app's memory from going back to the system)."""
         async with self._photo_lock():
             self._perf_load()
             p = self._perf_by_id.get(profile_id)
@@ -577,7 +581,7 @@ class PerformerPhotosMixin:
                 return {"kept": 0, "removed": 0, "added": 0}
             if profile_id in self._perf_picks:   # 3.15.0: you chose its photos -- left alone (photo_picks.py)
                 made = await self.renew_picks(profile_id)
-                if made:
+                if made and reload:
                     await self._perf_reload()
                 return {"kept": len(self._picked_paths(profile_id)), "removed": 0, "added": made}
             seen = await asyncio.to_thread(self._own_pics, profile_id, True)
@@ -600,12 +604,14 @@ class PerformerPhotosMixin:
                 one = await self._fill_bp_photos(bp[0], max(0, room), seen)
                 st["removed"] += one["removed"]
                 st["added"] += one["added"]
-            await self._perf_reload()
+            if reload:
+                await self._perf_reload()
             return st
 
-    async def fill_local_photos(self, key: str) -> dict:
+    async def fill_local_photos(self, key: str, reload: bool = True) -> dict:
         """A performer not on ThePornDB: the photos its FansDB / StashDB links added (as theirs),
-        by the same rules, up to MAX_PHOTOS from the sites; photos added by hand are untouched."""
+        by the same rules, up to MAX_PHOTOS from the sites; photos added by hand are untouched.
+        reload=False: as fill_profile_photos (3.17.11)."""
         from .. import safe_fetch
         st = {"kept": 0, "removed": 0, "added": 0}
         async with self._photo_lock():
@@ -613,7 +619,7 @@ class PerformerPhotosMixin:
             owner = self._local_id(key)
             if owner in self._perf_picks:   # 3.15.0: you chose its photos -- left alone (photo_picks.py)
                 made = await self.renew_picks(owner)
-                if made:
+                if made and reload:
                     await self._perf_reload()
                 return {**st, "kept": len(self._picked_paths(owner)), "added": made}
             seen = await asyncio.to_thread(self._own_pics, owner)
@@ -681,7 +687,8 @@ class PerformerPhotosMixin:
                         self.db.set_performer_stashbox(key, box, row["sb_id"], row["name"], new, row.get("linked_by"))
                     row["data"] = new
             st["kept"] = kept
-            await self._perf_reload()
+            if reload:
+                await self._perf_reload()
             return st
 
     # ---------------------------------------------------------------- what needs doing
@@ -764,20 +771,31 @@ class PerformerPhotosMixin:
         st = {"done": 0, "changed": 0, "removed": 0, "added": 0, "name": ""}
 
         async def run() -> None:
-            for kind, ident, name, _why in todo:
-                if self._shutting_down:
-                    break
-                st["name"] = name
-                self._perf_step = {"stage": L("Checking photos"), "detail": name}
-                try:
-                    one = await (self.fill_profile_photos(ident) if kind == "p" else self.fill_local_photos(ident))
-                except Exception as exc:  # noqa: BLE001 -- one performer never stops the rest
-                    logger.warning("Photos of {} not checked: {}", name, exc)
-                    one = {"removed": 0, "added": 0}
-                st["done"] += 1
-                st["removed"] += one["removed"]
-                st["added"] += one["added"]
-                st["changed"] += bool(one["removed"] or one["added"])
+            # 3.17.11: the performer tables are read again every RELOAD_EVERY performers and at the end,
+            # not after each one (with thousands of profiles that kept ~150 MB+ from the system)
+            try:
+                for n, (kind, ident, name, _why) in enumerate(todo, 1):
+                    if self._shutting_down:
+                        break
+                    st["name"] = name
+                    self._perf_step = {"stage": L("Checking photos"), "detail": name}
+                    await one_performer(kind, ident, name)
+                    if n % RELOAD_EVERY == 0:
+                        await self._perf_reload()
+            finally:
+                await self._perf_reload()
+
+        async def one_performer(kind: str, ident: str, name: str) -> None:
+            try:
+                one = await (self.fill_profile_photos(ident, reload=False) if kind == "p"
+                             else self.fill_local_photos(ident, reload=False))
+            except Exception as exc:  # noqa: BLE001 -- one performer never stops the rest
+                logger.warning("Photos of {} not checked: {}", name, exc)
+                one = {"removed": 0, "added": 0}
+            st["done"] += 1
+            st["removed"] += one["removed"]
+            st["added"] += one["added"]
+            st["changed"] += bool(one["removed"] or one["added"])
 
         async with activity.track("performer_photos_check", title, stop=True, source="auto",
                                   progress=lambda: {"stage": L("Checking photos"), "done": st["done"], "total": len(todo),

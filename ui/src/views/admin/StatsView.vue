@@ -41,11 +41,20 @@ async function loadHistory() {
   try { hist.value = await api(`/api/stats/history?range=${range.value}`); error.value = ""; }
   catch (err) { error.value = err.message || t("Could not load the stats"); }
 }
+// 3.17.11: the library part shows that it's loading, and a failed or unanswered load is tried
+// again with the live figures (it used to stay empty until you switched views)
+const libError = ref("");
+let libLoading = false;
 async function loadLibrary() {
-  try { const r = await api("/api/stats/live"); lib.value = r.library; details.value = r.details || null; } catch { /* shown as missing */ }
+  if (libLoading) return;
+  libLoading = true;
+  try { const r = await api("/api/stats/live"); lib.value = r.library; details.value = r.details || null; libError.value = ""; }
+  catch (err) { libError.value = err.message || t("Could not load the stats"); }
+  finally { libLoading = false; }
 }
 async function loadLive() {
   if (document.hidden || view.value !== "now") return;
+  if (!lib.value) loadLibrary();
   try { live.value = await api("/api/stats/machine"); } catch { /* next tick */ }
 }
 watch(range, (r) => { try { localStorage.setItem(RANGE_KEY, r); } catch { /* private mode */ } loadHistory(); });
@@ -267,6 +276,11 @@ const saved = (b) => (b > 0 ? t("{size} saved", { size: formatBytes(b) }) : b < 
     </template>
 
     <!-- The library now -->
+    <section v-if="!lib && view === 'now'" class="card panel">
+      <h2>{{ $t("The library now") }}</h2>
+      <p v-if="libError" class="error-text">{{ libError }} <button class="btn btn-sm" @click="loadLibrary">{{ $t("Try again") }}</button></p>
+      <div v-else class="skeleton" style="height: 10rem; border-radius: var(--radius-lg)" />
+    </section>
     <section v-if="lib && view === 'now'" class="card panel">
       <h2>{{ $t("The library now") }}</h2>
       <div class="tiles">

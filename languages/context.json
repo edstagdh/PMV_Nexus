@@ -9831,7 +9831,8 @@
  "Try again": [
   "ui/src/components/PanicKeysSetting.vue",
   "ui/src/views/LibraryView.vue",
-  "ui/src/views/TasksView.vue"
+  "ui/src/views/TasksView.vue",
+  "ui/src/views/admin/StatsView.vue"
  ],
  "Trying again… (Is it running? Is the network up?)": [
   "ui/src/App.vue"

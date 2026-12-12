@@ -6,6 +6,9 @@ small task on the loop notes the time every BEAT seconds; a separate thread look
 and when the loop hasn't come back for STALL seconds it logs where the loop is (the stack of the
 code running there), once per stall, and how long the stall lasted once it ends. Nothing else
 changes; the cost is one wake-up of each four times a second.
+
+3.17.11: the same thread logs the app's memory 10 minutes after the start and then every hour
+(a warning above MEMORY_WARN), so a version that keeps more than it should shows in the log.
 """
 from __future__ import annotations
 
@@ -21,6 +24,9 @@ from loguru import logger
 BEAT = 0.25          # how often the loop notes it's alive
 STALL = 1.0          # held up this long -> logged
 SAME_PLACE_QUIET = 300.0   # the same place logged again only after this long (seconds)
+MEMORY_FIRST = 600.0       # 3.17.11: memory logged this long after the start...
+MEMORY_EVERY = 3600.0      # ...then this often
+MEMORY_WARN = 1024         # MB: above this it's a warning
 
 _last = time.monotonic()
 _task: Optional[asyncio.Task] = None
@@ -48,12 +54,34 @@ def _where(thread_id: int) -> tuple[str, str]:
     return short(ours[-1]), text
 
 
+def _memory_mb() -> Optional[float]:
+    try:
+        import psutil
+        return psutil.Process().memory_info().rss / 2**20
+    except Exception:  # noqa: BLE001 -- psutil missing: nothing logged
+        return None
+
+
+def _log_memory() -> None:
+    mb = _memory_mb()
+    if mb is None:
+        return
+    if mb > MEMORY_WARN:
+        logger.warning("The app is using {:.0f} MB of memory (more than {} MB)", mb, MEMORY_WARN)
+    else:
+        logger.info("The app is using {:.0f} MB of memory", mb)
+
+
 def _watch(thread_id: int) -> None:
     logged_at: dict[str, float] = {}
     stall_start: Optional[float] = None
     place = ""
+    memory_at = time.monotonic() + MEMORY_FIRST
     while not _stop.wait(BEAT):
         now = time.monotonic()
+        if now >= memory_at:
+            memory_at = now + MEMORY_EVERY
+            _log_memory()
         held = now - _last
         if held >= STALL:
             if stall_start is None:

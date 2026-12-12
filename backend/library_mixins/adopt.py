@@ -281,7 +281,8 @@ class AdoptMixin:
                           creator=meta.creator_name or named["creator"], creators=list(meta.creators or []),
                           tags=tags, performers=performers, music=music, ratings=meta.rating_percent,
                           description=meta.description, upload_date=meta.upload_date or named["upload_date"],
-                          timeline_thumbnails=meta.timeline_thumbnails or [], site_status="available")
+                          site_status="available")
+            self.db.set_timeline(vid, meta.timeline_thumbnails)   # 3.17.11: not kept on the item
         else:
             site = self.settings.sites.get(first_site)
             base = site.base_url.rstrip("/") if site else "https://pmvhaven.com"
