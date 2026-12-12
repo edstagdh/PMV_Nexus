@@ -1,0 +1,26 @@
+# Pushed commits posted to Discord by the bot (3.17.12), in place of GitHub's own Discord webhook.
+# Needs the repository secret DISCORD_BOT_TOKEN and the repository variable DISCORD_COMMITS_CHANNEL_ID
+# (the bot needs View Channel, Send Messages and Embed Links there); skipped when they're not set.
+# Releases are posted by the Release workflow (.github/scripts/discord_feed.py).
+name: Discord feed
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Post the commits on Discord
+        continue-on-error: true
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_COMMITS_CHANNEL_ID: ${{ vars.DISCORD_COMMITS_CHANNEL_ID }}
+        run: python .github/scripts/discord_feed.py commits
