@@ -2202,6 +2202,9 @@
  "Couldn't replace the file: {error}": [
   "backend/library_mixins/audio_fix.py"
  ],
+ "couldn't start": [
+  "ui/src/views/admin/MonitoringView.vue"
+ ],
  "Couldn't start it": [
   "ui/src/components/admin/FileCheckPanel.vue",
   "ui/src/components/admin/FramesPanel.vue",
@@ -9517,6 +9520,9 @@
  ],
  "The Wall shows {n} of their {total} videos (My Settings → The Wall).": [
   "ui/src/views/WallView.vue"
+ ],
+ "The worker process couldn't be started ({error}): heavy jobs run inside the app for now, using more of its memory. It's tried again every 10 minutes.": [
+  "ui/src/views/admin/MonitoringView.vue"
  ],
  "The {site} address isn't a web address (Server Settings → Credentials)": [
   "backend/stashbox.py"

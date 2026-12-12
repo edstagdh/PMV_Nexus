@@ -20,6 +20,13 @@ job checks with `cached(name)` and sends it again (WorkerLost / a missing entry)
 
 If the process ends unexpectedly (a crash in a library), the call raises WorkerLost and the next
 call starts a new process.
+
+3.17.14: on Windows the app runs inside .venv/Scripts/PMVNexus.exe (installer/windows/launcher), and
+Python's multiprocessing would start "<Python folder>/PMVNexus.exe" for the worker -- a file that
+doesn't exist. The worker is started with the Python the environment was made from (pythonw.exe: no
+window) told to use the app's environment (_python_for_worker). If a worker process can't be started
+at all, the job runs inside the app as before 3.17.13 (more memory, but nothing fails) and starting
+one is tried again after SPAWN_RETRY seconds.
 """
 from __future__ import annotations
 
@@ -35,6 +42,7 @@ from typing import Any, Callable, Optional
 from loguru import logger
 
 IDLE_CLOSE = 60.0      # seconds without a job before the process closes
+SPAWN_RETRY = 600.0    # 3.17.14: a worker that couldn't be started is tried again after this long
 _lock = threading.RLock()
 _pool: Optional[ProcessPoolExecutor] = None
 _pending = 0
@@ -44,6 +52,8 @@ _log_queue = None
 _log_thread: Optional[threading.Thread] = None
 _started = 0           # processes started (Monitoring)
 _lost = 0              # processes that ended unexpectedly
+_spawn_failed_at: Optional[float] = None   # 3.17.14: the last time a worker couldn't be started
+_spawn_error = ""
 
 # In the worker process: data kept between calls ({name: value}); IN_WORKER tells code where it runs.
 cache: dict[str, Any] = {}
@@ -143,12 +153,30 @@ def _log_level() -> str:
         return "INFO"
 
 
+def _python_for_worker() -> Optional[str]:
+    """3.17.14: on Windows, inside a virtual environment, the interpreter to start the worker with:
+    the environment's base pythonw.exe (python.exe if there's none), pointed at the environment by
+    __PYVENV_LAUNCHER__ -- what the environment's own python.exe does, without depending on the name
+    of the program the app runs in (PMVNexus.exe). None: multiprocessing's own choice is right."""
+    if sys.platform != "win32" or sys.prefix == sys.base_prefix:
+        return None
+    from pathlib import Path
+    venv_python = Path(sys.prefix) / "Scripts" / "python.exe"
+    for name in ("pythonw.exe", "python.exe"):
+        exe = Path(sys.base_prefix) / name
+        if exe.is_file():
+            os.environ["__PYVENV_LAUNCHER__"] = str(venv_python)   # inherited by the worker: the app's packages
+            return str(exe)
+    return None
+
+
 def _get_pool() -> ProcessPoolExecutor:
     global _pool, _log_queue, _log_thread, _reaper, _started
     with _lock:
         if _pool is None:
             import multiprocessing
             ctx = multiprocessing.get_context("spawn")   # a clean process (the same on Windows and Linux)
+            ctx.set_executable(_python_for_worker() or sys.executable)
             if _log_queue is None:
                 _log_queue = ctx.Queue()
                 _log_thread = threading.Thread(target=_relay_logs, args=(_log_queue,), name="worker-logs", daemon=True)
@@ -202,12 +230,11 @@ def shutdown(why: str = "", kill: bool = False) -> None:
                 pass
 
 
-def _begin() -> ProcessPoolExecutor:
+def _begin() -> None:
     global _pending, _last_used
     with _lock:
         _pending += 1
         _last_used = time.monotonic()
-        return _get_pool()
 
 
 def _end() -> None:
@@ -227,24 +254,72 @@ def _lost_pool(pool: ProcessPoolExecutor) -> WorkerLost:
     return WorkerLost("The worker process ended unexpectedly")
 
 
-async def call(fn: Callable, *args) -> Any:
-    """fn(*args) in the worker process, awaited from the app's loop."""
-    pool = _begin()
+def _can_spawn() -> bool:
+    return _spawn_failed_at is None or time.monotonic() - _spawn_failed_at >= SPAWN_RETRY
+
+
+def _spawn_failed(exc: BaseException) -> None:
+    """3.17.14: the worker process couldn't be started: jobs run inside the app for a while."""
+    global _pool, _spawn_failed_at, _spawn_error
+    with _lock:
+        pool, _pool = _pool, None
+        first = _spawn_failed_at is None
+        _spawn_failed_at = time.monotonic()
+        _spawn_error = f"{exc.__class__.__name__}: {exc}"
+    if pool is not None:
+        try:
+            pool.shutdown(wait=False, cancel_futures=True)
+        except Exception:  # noqa: BLE001
+            pass
+    (logger.warning if first else logger.debug)(
+        "The worker process for heavy jobs couldn't be started ({}): they run inside the app for now "
+        "(more memory); it's tried again in {:.0f} minutes", _spawn_error, SPAWN_RETRY / 60)
+
+
+def _submit(fn: Callable, args: tuple):
+    """(pool, future), or (None, None) when the process couldn't be started (_spawn_failed): its
+    program not found, a pipe to it broken... A pool that broke later raises BrokenProcessPool."""
+    pool = None
     try:
-        return await asyncio.get_running_loop().run_in_executor(pool, _run, fn, args)
+        pool = _get_pool()
+        return pool, pool.submit(_run, fn, args)
     except BrokenProcessPool:
         raise _lost_pool(pool) from None
+    except (OSError, RuntimeError) as exc:
+        _spawn_failed(exc)
+        return None, None
+
+
+async def call(fn: Callable, *args) -> Any:
+    """fn(*args) in the worker process, awaited from the app's loop."""
+    if not _can_spawn():
+        return await asyncio.to_thread(_run, fn, args)
+    _begin()
+    try:
+        pool, fut = _submit(fn, args)
+        if fut is None:
+            return await asyncio.to_thread(_run, fn, args)
+        try:
+            return await asyncio.wrap_future(fut)
+        except BrokenProcessPool:
+            raise _lost_pool(pool) from None
     finally:
         _end()
 
 
 def call_sync(fn: Callable, *args) -> Any:
     """fn(*args) in the worker process, from a worker thread (BLOCKING)."""
-    pool = _begin()
+    if not _can_spawn():
+        return _run(fn, args)
+    _begin()
     try:
-        return pool.submit(_run, fn, args).result()
-    except BrokenProcessPool:
-        raise _lost_pool(pool) from None
+        pool, fut = _submit(fn, args)
+        if fut is None:
+            return _run(fn, args)
+        try:
+            return fut.result()
+        except BrokenProcessPool:
+            raise _lost_pool(pool) from None
     finally:
         _end()
 
@@ -258,6 +333,7 @@ def status() -> dict:
             procs = getattr(_pool, "_processes", None) or {}
             pid = next(iter(procs), None)
         return {"running": running, "pid": pid, "jobs": _pending, "started": _started, "lost": _lost,
+                "inside_app": not _can_spawn(), "error": _spawn_error if not _can_spawn() else "",
                 "idle_seconds": round(time.monotonic() - _last_used) if running and not _pending else 0,
                 "closes_after": IDLE_CLOSE}
 

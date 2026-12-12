@@ -4,7 +4,7 @@
   "name": "English",
   "native": "English",
   "direction": "ltr",
-  "version": "3.17.13"
+  "version": "3.17.14"
  },
  "messages": {
   " (thorough)": " (thorough)",
@@ -719,6 +719,7 @@
   "Couldn't reach GitHub ({error})": "Couldn't reach GitHub ({error})",
   "Couldn't read the video's length": "Couldn't read the video's length",
   "Couldn't replace the file: {error}": "Couldn't replace the file: {error}",
+  "couldn't start": "couldn't start",
   "Couldn't start it": "Couldn't start it",
   "Cover saved": "Cover saved",
   "Cover…": "Cover…",
@@ -3030,6 +3031,7 @@
   "The Wall": "The Wall",
   "The Wall shows {n} of the tag's {total} videos (My Settings → The Wall).": "The Wall shows {n} of the tag's {total} videos (My Settings → The Wall).",
   "The Wall shows {n} of their {total} videos (My Settings → The Wall).": "The Wall shows {n} of their {total} videos (My Settings → The Wall).",
+  "The worker process couldn't be started ({error}): heavy jobs run inside the app for now, using more of its memory. It's tried again every 10 minutes.": "The worker process couldn't be started ({error}): heavy jobs run inside the app for now, using more of its memory. It's tried again every 10 minutes.",
   "The {site} address isn't a web address (Server Settings → Credentials)": "The {site} address isn't a web address (Server Settings → Credentials)",
   "Their face may be in {n} more videos, waiting for you:": {
    "one": "Their face may be in {n} more video, waiting for you:",

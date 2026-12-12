@@ -115,7 +115,7 @@ function ago(ts) {
           <span class="v small-v">{{ idle.library_in_memory ? $t("in memory") : $t("not in memory") }}</span>
           <span class="s">{{ idle.library_in_memory ? (mem?.unload_idle_minutes ? $t("leaves memory after {n} min without use", { n: mem.unload_idle_minutes }) : $t("always kept in memory")) : $t("left {when}; read again when needed", { when: ago(idle.unloaded_at) }) }}</span></div>
         <div class="gauge"><span class="k">{{ $t("Worker process") }}</span>
-          <span class="v small-v">{{ wk.running ? (wk.jobs ? $t("working") : $t("waiting")) : $t("closed") }}</span>
+          <span class="v small-v">{{ wk.inside_app ? $t("couldn't start") : wk.running ? (wk.jobs ? $t("working") : $t("waiting")) : $t("closed") }}</span>
           <span class="s">{{ wk.running ? $t("closes after {n} s without work", { n: Math.round(wk.closes_after || 60) }) : $t("started when a heavy job needs it") }}<template v-if="wk.lost"> · {{ $t("{n} ended unexpectedly", { n: wk.lost }) }}</template></span></div>
         <div class="gauge"><span class="k">{{ $t("Restart when idle") }}</span>
           <span class="v small-v">{{ mem?.restart_idle_above_mb ? $t("above {n}", { n: mb(mem.restart_idle_above_mb) }) : $t("off") }}</span>
@@ -128,6 +128,7 @@ function ago(ts) {
       <div class="legend">
         <span v-for="p in parts" :key="p.k"><i :style="{ background: p.color }" aria-hidden="true" />{{ p.k }} <strong>{{ mb(p.v) }}</strong></span>
       </div>
+      <p v-if="wk.inside_app" class="warn-text" :title="wk.error">{{ $t("The worker process couldn't be started ({error}): heavy jobs run inside the app for now, using more of its memory. It's tried again every 10 minutes.", { error: wk.error }) }}</p>
       <p v-if="mem?.waiting" class="warn-text">{{ $t("Memory is near its limit: new heavy work waits until it's lower.") }}</p>
       <p v-if="idle.busy" class="muted small note">{{ $t("Not idle: {why}.", { why: idle.busy }) }}</p>
     </section>

@@ -141,11 +141,20 @@ class FaceRefsMixin:
             return 0
         from .. import safe_fetch
         people = self._face_people()
-        todo = []
-        for pid, person in people.items():
-            urls = self._site_refs_todo(pid)
-            if urls:
-                todo.append((pid, person["name"], urls))
+
+        def plan() -> list:
+            # 3.17.14: in a worker thread, the site faces read once for everyone (it was one database read
+            # per performer on the app's loop: thousands, holding the app up for a second or more)
+            by_pid: dict = {}
+            for r in self.derived.face_site_ref_rows():
+                by_pid.setdefault(r["performer_id"], {})[r["url_id"]] = r
+            out = []
+            for pid, person in people.items():
+                urls = self._site_refs_todo(pid, by_pid.get(pid, {}))
+                if urls:
+                    out.append((pid, person["name"], urls))
+            return out
+        todo = await asyncio.to_thread(plan)
         if not todo:
             return 0
         st = {"done": 0, "photos": 0, "learnt": 0, "name": "", "stop": False}
@@ -155,7 +164,7 @@ class FaceRefsMixin:
                 if st["stop"] or self._shutting_down or not self.faces_ready():
                     break
                 st["name"] = name
-                have = {r["url_id"]: r for r in self.derived.face_site_ref_rows(pid)}
+                have = {r["url_id"]: r for r in await asyncio.to_thread(self.derived.face_site_ref_rows, pid)}   # 3.17.14
                 for src, u in urls:
                     if st["stop"] or self._shutting_down:
                         break

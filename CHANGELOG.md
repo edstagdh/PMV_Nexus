@@ -4,6 +4,19 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [3.17.14] - 2026-12-12
+
+### Fixed
+- **The worker process couldn't start on Windows installs** ("[WinError 2] The system cannot find the file specified"):
+  learning faces from the sites' photos, checking performer photos, reading faces and the other heavy jobs failed.
+  The app runs in `.venv\Scripts\PMVNexus.exe` (so Task Manager shows "PMV Nexus"), and Python looked for a
+  `PMVNexus.exe` in the Python folder to start the worker. It's now started with that Python's own `pythonw.exe`
+  (no window), using the app's environment.
+- If the worker process can't be started at all, a job now runs inside the app as before 3.17.13 (more memory, but it
+  doesn't fail); starting the worker is tried again after 10 minutes. Monitoring says so.
+- Learning faces from the sites' photos held the app up for a second or more at the start: it read each performer's
+  site faces from the database one by one on the app's main loop. They're now read once, off the loop.
+
 ## [3.17.13] - 2026-12-12
 
 ### Changed
