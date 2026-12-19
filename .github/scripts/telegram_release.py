@@ -141,6 +141,10 @@ def send(token: str, chat: str, text: str) -> None:
 
 
 def main(argv=None) -> int:
+    # Windows runners print in cp1252, which has no emoji or ♥: print UTF-8 everywhere
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--notes", required=True)
     ap.add_argument("--version", required=True)

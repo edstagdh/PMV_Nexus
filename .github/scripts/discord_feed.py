@@ -69,6 +69,10 @@ def release_embed(repo: str, version: str, url: str, actor: str = "") -> dict:
 
 
 def main(argv=None) -> int:
+    # Windows runners print in cp1252, which has no emoji or ♥: print UTF-8 everywhere
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("kind", choices=["commits", "release"])
     ap.add_argument("--version", default="")

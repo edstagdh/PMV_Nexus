@@ -137,6 +137,10 @@ def is_announcement(api: str, channel: str, headers: dict) -> bool:
 
 
 def main(argv=None) -> int:
+    # Windows runners print in cp1252, which has no emoji or ♥: print UTF-8 everywhere
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--notes", required=True, help="the release notes (markdown)")
     ap.add_argument("--version", required=True)

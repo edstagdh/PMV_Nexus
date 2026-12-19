@@ -65,8 +65,9 @@ def post(version: str, notes: str, repo: str, telegram: str = "", subreddit: str
     where = [f"[GitHub]({base})"]
     if telegram:
         where.append(f"[Telegram]({telegram})")
-    if subreddit:
-        where.append(subreddit)
+    if subreddit:   # "r/Name", or the subreddit's link (shown as r/Name)
+        m = re.search(r"reddit\.com/(r/[A-Za-z0-9_]+)", subreddit)
+        where.append(f"[{m.group(1)}]({subreddit})" if m else subreddit)
     body = "\n\n".join([
         "**PMV Nexus** is a free, self-hosted app that keeps your PMV collection organised: "
         "downloads, details, performers, songs, playlists and a player — all on your own computer.",
@@ -85,6 +86,10 @@ def post(version: str, notes: str, repo: str, telegram: str = "", subreddit: str
 
 
 def main(argv=None) -> int:
+    # Windows runners print in cp1252, which has no emoji or ♥: print UTF-8 everywhere
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--version", required=True)
     ap.add_argument("--notes", default="")
