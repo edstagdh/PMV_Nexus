@@ -66,6 +66,14 @@ async function save() {
       </select>
     </div>
     <div class="form-row">
+      <label class="label" for="radar-via">{{ $t("Play videos") }}<small>{{ $t("PMVHaven's storage may not let a browser on this app's address in; through this server always works, but the video passes through it.") }}</small></label>
+      <select id="radar-via" v-model="cfg.play_via" class="input">
+        <option value="auto">{{ $t("From PMVHaven, through this server when needed") }}</option>
+        <option value="direct">{{ $t("Only straight from PMVHaven") }}</option>
+        <option value="app">{{ $t("Always through this server") }}</option>
+      </select>
+    </div>
+    <div class="form-row">
       <span class="label">{{ $t("Thumbnails and previews") }}</span>
       <label class="switch"><input v-model="cfg.save_media" type="checkbox">{{ $t("Keep them here, so the page doesn't load them from PMVHaven every time (deleted once a video is downloaded or forgotten)") }}</label>
     </div>

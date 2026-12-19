@@ -210,7 +210,7 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
       <div v-if="open" class="radar-theme rsheet-wrap" :data-theme="session.prefs.radarTheme" @mousedown.self="open = null">
         <div class="rsheet" role="dialog" aria-modal="true" :aria-label="open.title">
           <button class="rclose" :aria-label="$t('Close')" @click="open = null"><Icon name="x" /></button>
-          <RadarPlayer :video="open" :autoplay="session.prefs.radarAutoplay" :start-quality="quality" />
+          <RadarPlayer :video="open" :autoplay="session.prefs.radarAutoplay" :start-quality="quality" :play-via="data?.settings?.play_via || 'auto'" />
           <div class="rdetails">
             <div class="rhead">
               <div>

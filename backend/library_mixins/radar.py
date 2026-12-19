@@ -91,7 +91,9 @@ def _slim(d: dict, base: str) -> dict:
         "seconds": float(secs) if isinstance(secs, (int, float)) else None,
         "width": d.get("width"), "height": d.get("height"),
         "thumbnail": meta.thumbnail_url, "preview": d.get("previewUrl"),
-        "hls": d.get("hlsMasterPlaylistUrl"), "original": meta.video_url,
+        "hls": d.get("hlsMasterPlaylistUrl"),
+        # 4.0.2: the file on PMVHaven's storage (videoUrl) when given -- the /download link can need the API key
+        "original": d.get("videoUrl") if str(d.get("videoUrl") or "").startswith(("https://", "http://")) else meta.video_url,
         "uploader": meta.creator_name, "creators": list(meta.creators or []),
         "stars": [m["name"] for m in meta.models], "tags": list(meta.tags or [])[:40],
         "music": [m["label"] for m in meta.music][:20],
@@ -446,7 +448,7 @@ class RadarMixin:
                              key=lambda p: (-p["count"], p["name"].casefold())),
             "favourites": len(keys), "hidden": len(hidden & {r for r in self.derived.radar_ids()}),
             "settings": {"enabled": cfg.enabled, "days": cfg.days, "in_library": cfg.in_library,
-                         "start_quality": cfg.start_quality},
+                         "start_quality": cfg.start_quality, "play_via": cfg.play_via},
             "last": self.db.get_app_state("radar_last"),   # 4.0.1: what the last look read and found
             "job": {"enabled": bool(job and job.get("enabled")), "last_run_at": job and job.get("last_run_at"),
                     "last_run_status": job and job.get("last_run_status"), "next_run_at": job and job.get("next_run_at"),

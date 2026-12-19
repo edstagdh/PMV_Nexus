@@ -207,6 +207,9 @@ class RadarConfig(BaseModel):
     # thumbnails and hover previews kept here (generated files, .radar) so the page doesn't load
     # them from PMVHaven every time; deleted when the video is downloaded or forgotten
     save_media: bool = True
+    # 4.0.2: how a video plays: "direct" from PMVHaven's storage, "app" relayed by this server, or
+    # "auto" (PMVHaven first, then the app when the browser isn't let in; remembered per browser)
+    play_via: str = Field("auto", pattern="^(auto|direct|app)$")
 
 
 class FeaturesConfig(BaseModel):

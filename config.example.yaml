@@ -170,6 +170,7 @@ radar:
   in_library: mark       # mark | hide: videos already in the library
   notify: true           # tell each user about new videos of their favourites
   start_quality: auto    # auto | highest | lowest
+  play_via: auto         # auto | direct | app: straight from PMVHaven, or relayed by this server (auto: when needed)
   save_media: true       # keep thumbnails and hover previews here (deleted once downloaded or forgotten)
 
 reencode:

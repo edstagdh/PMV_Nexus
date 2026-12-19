@@ -1,20 +1,43 @@
 <script setup>
-// The Radar page's player (4.0.0): plays a PMVHaven video straight from PMVHaven -- its HLS
-// streams through hls.js (Safari: built in), with the qualities PMVHaven made, or the original
-// file. Deliberately not the library's player: its own look, so it's never mistaken for yours.
+// The Radar page's player (4.0.0): plays a PMVHaven video from PMVHaven -- its HLS streams
+// through hls.js (Safari: built in), with the qualities PMVHaven made, or the original file.
+// Deliberately not the library's player: its own look, so it's never mistaken for yours.
+// 4.0.2: a browser on the app's address may not be let into PMVHaven's storage (its CORS is for
+// pmvhaven.com; the app's Content-Security-Policy allows a newly found host only after a reload).
+// Then the same files play relayed by the app (routers/radar.py /via/...): "auto" tries
+// PMVHaven first and switches once (remembered in this browser), "direct" / "app" always use one.
 import { t } from "../../lib/i18n.js";
-import { ref, onMounted, onBeforeUnmount, watch } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 
 const props = defineProps({
   video: { type: Object, required: true },
   autoplay: { type: Boolean, default: true },
   startQuality: { type: String, default: "auto" },   // auto | highest | lowest
+  playVia: { type: String, default: "auto" },        // auto | direct | app (Server Settings -> Radar)
 });
 const el = ref(null);
 const levels = ref([]);          // [{index, height}]
 const quality = ref("auto");     // "auto" | level index (string) | "original"
 const problem = ref("");
 let hls = null;
+let started = false;             // something played: a later error isn't about being let in
+
+const VIA_KEY = "pmv-radar-via";
+const remembered = () => { try { return localStorage.getItem(VIA_KEY) === "app"; } catch { return false; } };
+const via = ref(props.playVia === "app" || (props.playVia === "auto" && remembered()) ? "app" : "direct");
+const base = () => `/api/radar/${encodeURIComponent(props.video.id)}/via`;
+const hlsUrl = () => via.value === "app"
+  ? `${base()}/hls/${encodeURIComponent(props.video.hls.split("?")[0].split("/").pop())}` : props.video.hls;
+const fileUrl = () => (via.value === "app" ? `${base()}/file` : props.video.original);
+const relayed = computed(() => via.value === "app");
+
+// not let in directly: once, the same thing through the app
+function switchToApp() {
+  if (props.playVia !== "auto" || via.value === "app" || started) return false;
+  via.value = "app";
+  try { localStorage.setItem(VIA_KEY, "app"); } catch { /* private mode */ }
+  return true;
+}
 
 const native = () => !!el.value?.canPlayType("application/vnd.apple.mpegurl");
 
@@ -26,6 +49,7 @@ function stop() {
 async function playHls() {
   stop();
   problem.value = "";
+  started = false;
   const v = el.value;
   if (!props.video.hls) { playOriginal(); return; }
   // hls.js first wherever it works (its quality list); the browser's own HLS only without it
@@ -33,7 +57,7 @@ async function playHls() {
   const { default: Hls } = await import("hls.js/light");
   if (!Hls.isSupported()) {
     if (native()) {
-      v.src = props.video.hls;
+      v.src = hlsUrl();
       if (props.autoplay) v.play().catch(() => {});
     } else playOriginal();
     return;
@@ -49,23 +73,28 @@ async function playHls() {
     }
     if (props.autoplay) v.play().catch(() => {});
   });
+  hls.on(Hls.Events.FRAG_BUFFERED, () => { started = true; });
   hls.on(Hls.Events.ERROR, (_e, data) => {
     if (!data.fatal) return;
     if (data.type === Hls.ErrorTypes.MEDIA_ERROR) { hls.recoverMediaError(); return; }
     stop();
-    problem.value = t("PMVHaven's streams couldn't be played here (the site may not allow it, or the connection failed).");
+    if (switchToApp()) { playHls(); return; }
+    problem.value = relayed.value
+      ? t("PMVHaven's streams couldn't be played, also not through this server (PMVHaven didn't answer, or the connection failed).")
+      : t("PMVHaven's streams couldn't be played here (the site may not allow it, or the connection failed).");
   });
-  hls.loadSource(props.video.hls);
+  hls.loadSource(hlsUrl());
   hls.attachMedia(v);
 }
 
 function playOriginal() {
   stop();
   problem.value = "";
+  started = false;
   quality.value = "original";
   const v = el.value;
   if (!props.video.original) { problem.value = t("PMVHaven doesn't offer this video's file."); return; }
-  v.src = props.video.original;
+  v.src = fileUrl();
   if (props.autoplay) v.play().catch(() => {});
 }
 
@@ -84,13 +113,18 @@ function setQuality(value) {
   quality.value = value;
 }
 
-// the original file (or the browser's own HLS) failing: say so, with the other ways to watch it
+// the original file (or the browser's own HLS) failing: through the app once, else say so
 function onError() {
   if (hls || !el.value?.error) return;   // hls.js reports its own errors (above)
+  if (switchToApp()) {
+    if (quality.value === "original") playOriginal(); else playHls();
+    return;
+  }
   problem.value = quality.value === "original"
     ? t("PMVHaven's file couldn't be played here (the site may not allow it, or the connection failed).")
     : t("PMVHaven's streams couldn't be played here (the site may not allow it, or the connection failed).");
 }
+function onPlaying() { started = true; }
 
 onMounted(playHls);
 watch(() => props.video.id, () => { levels.value = []; quality.value = "auto"; playHls(); });
@@ -99,9 +133,9 @@ onBeforeUnmount(() => { stop(); if (el.value) { el.value.removeAttribute("src");
 
 <template>
   <div class="rplayer">
-    <video ref="el" class="rvideo" controls playsinline :poster="video.thumbnail || undefined" preload="metadata" @error="onError" />
+    <video ref="el" class="rvideo" controls playsinline :poster="video.thumbnail || undefined" preload="metadata" @error="onError" @playing="onPlaying" />
     <div class="rbar">
-      <span class="src"><span class="dot" />{{ $t("Streaming from PMVHaven") }}</span>
+      <span class="src"><span class="dot" />{{ relayed ? $t("Streaming from PMVHaven, through this server") : $t("Streaming from PMVHaven") }}</span>
       <span style="flex: 1" />
       <label class="q">
         <span>{{ $t("Quality") }}</span>

@@ -880,8 +880,15 @@ video in your library (or Server Settings → Radar can leave downloaded videos 
 Click a video for its details: it **plays straight from PMVHaven** in your browser, in the qualities PMVHaven has
 (Automatic picks by your connection; **Original file** plays the file itself), with its length, quality, views, likes,
 rating, performers, tags, music and description. **Add to library** downloads it like any added video; **Open on
-PMVHaven** opens its page; **Hide** takes it off your Radar (**Show hidden** brings hidden ones back). If PMVHaven's
-streams can't be played here, the player says so and offers the original file or the site.
+PMVHaven** opens its page; **Hide** takes it off your Radar (**Show hidden** brings hidden ones back).
+
+**Played from PMVHaven, or through your server (4.0.2):** PMVHaven's storage lets only pmvhaven.com's own pages
+load its streams, so a browser on the app's address is often turned away (VLC isn't a web page — it plays them
+fine). The player tries PMVHaven first; when that's refused it plays the same streams — every quality, seeking
+included — **through your PMV Nexus server**, which fetches them from PMVHaven (through the proxy when downloads use
+it), and remembers that for this browser; the bar under the video says which. Only that video's own files are
+fetched this way. **Server Settings → Radar → Play videos** can make it always one or the other. If nothing works,
+the player says so and offers the original file or the site.
 
 **How it finds them:** once a day the Scheduler job **Radar: new videos with favourite performers** (07:19, change it
 under Management → Scheduler) reads PMVHaven's newest uploads through its public API — with your PMVHaven key and
@@ -905,7 +912,8 @@ Settings → Notifications → Radar). Admins can **Look now** on the page.
 (1–90 days); **pages per look** (1–500, 100 uploads each; a look stops there even if it hasn't reached the start of
 the window — the page and the log say so; PMVHaven allows 100 requests a minute); **other names** (the aliases of
 the performer profile a favourite is linked to); the shortest video; videos already in the library marked or hidden; the starting
-quality (automatic, highest, lowest); notifications; keeping the thumbnails and previews (on by default). The Radar needs the permission **Radar** (Watching), which every
+quality (automatic, highest, lowest); how videos play (from PMVHaven, through this server when needed — or always
+one of the two); notifications; keeping the thumbnails and previews (on by default). The Radar needs the permission **Radar** (Watching), which every
 user has by default.
 
 ### Discover

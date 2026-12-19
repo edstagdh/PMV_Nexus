@@ -4,6 +4,18 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.0.2] - 2026-12-19
+<!-- summary: Radar videos now play, through your server when PMVHaven turns the browser away -->
+
+### Fixed
+- **Radar videos didn't play** ("PMVHaven's streams couldn't be played here"). PMVHaven's storage lets only
+  pmvhaven.com's own pages load its streams (VLC isn't a web page, so it plays them), and the app's security policy
+  only allowed a newly found storage server after a reload. The player now tries PMVHaven first and, when the
+  browser isn't let in, plays the same streams and file **through your PMV Nexus server** — every quality, seeking
+  included — and remembers that for this browser. **Server Settings → Radar → Play videos**: automatic (default),
+  only straight from PMVHaven, or always through this server. "Original file" now plays PMVHaven's file itself
+  (`videoUrl`) rather than its download link, which can need the API key.
+
 ## [4.0.1] - 2026-12-19
 <!-- summary: The Radar now finds your favourites' new videos, Connections and Mosaic view, and the 720p fix -->
 

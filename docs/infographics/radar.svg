@@ -59,8 +59,8 @@
     <rect class="card" width="255" height="152" rx="14" stroke="#2dd4bf"/>
     <text class="k" x="20" y="34">YOUR CALL</text>
     <text class="h" x="20" y="60">Watch or keep</text>
-    <text class="p" x="20" y="92">Plays straight from PMVHaven</text>
-    <text class="p" x="20" y="112">in its own qualities; Add to</text>
+    <text class="p" x="20" y="92">Plays from PMVHaven (through</text>
+    <text class="p" x="20" y="112">your server if needed); Add to</text>
     <text class="p" x="20" y="132">library downloads it.</text>
   </g>
 </svg>

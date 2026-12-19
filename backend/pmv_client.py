@@ -105,6 +105,13 @@ class PMVClient:
                 self._client = self._new_client()
             return self._client
 
+    async def open_stream(self, url: str, headers: Optional[dict] = None) -> httpx.Response:
+        """4.0.2 (the Radar played through the app): an open, streaming response for a file on the
+        site's storage, through the proxy when downloads use it. The caller closes it (aclose)."""
+        client = await self._get_client(self._download_via_proxy())
+        request = client.build_request("GET", url, headers={**(headers or {}), **self._api_headers(url)})
+        return await client.send(request, stream=True)
+
     def _download_via_proxy(self) -> bool:
         mode = proxy.for_sites()
         return mode == "all" or (mode == "split" and proxy.via_proxy.get())

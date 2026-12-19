@@ -146,8 +146,9 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   public API and picks out those with any user's favourite performers (♥) — matched like your library matches names,
   so spelling, accents and a favourite's other names don't get in the way. It lists the videos uploaded in the last
   7 days — per performer, newest first, or by views, likes, rating or length — and says what each look read.
-- **Watch before you download:** hovering a video plays its preview; clicking it plays it **straight from PMVHaven**
-  in its own qualities (or the original file), with all its details. **Add** on a card (or **Add to library** in its
+- **Watch before you download:** hovering a video plays its preview; clicking it plays it from PMVHaven in its own
+  qualities (or the original file), with all its details — through your server when PMVHaven doesn't let the browser
+  in directly. **Add** on a card (or **Add to library** in its
   details) downloads it — nothing is downloaded before that. Hide what doesn't interest you.
 - **Kept here, not fetched every time:** what the Radar finds — details, thumbnails and the small hover previews — is
   stored by the app, so the page doesn't ask PMVHaven again; once a video is downloaded its saved copies go.
@@ -455,7 +456,7 @@ Non-secret settings live in **`config.yaml`** (created from `config.example.yaml
 | `auth` | `session_ttl_hours` | `720` (30 days) | How long the web UI's login cookie stays valid. |
 | `logging` | `log_dir`, `rotation`, `retention`, `level` | `./data/logs`, `1 month`, `12 months`, `INFO` | loguru configuration. `rotation`/`retention` must be strings loguru understands (e.g. `"1 month"`, `"500 MB"`) — a plain word like `"monthly"` won't parse. |
 | `embed` | `new_videos`, `fields` | `true`, all | Details written into the video files (Server Settings → Download). `fields`: any of `title`, `performers`, `creators`, `date`, `tags`, `music`, `description`, `link`. |
-| `radar` | `enabled`, `days`, `keep_days`, `max_pages`, `other_names`, `min_minutes`, `in_library`, `notify`, `start_quality`, `save_media` | `true`, `7`, `30`, `100`, `true`, `0`, `mark`, `true`, `auto`, `true` | The Radar (Server Settings → Radar): days 1–30, kept 1–90 days, 1–500 pages of 100 uploads per look, `other_names`: also a favourite's profile aliases, `in_library` `mark` / `hide`, `start_quality` `auto` / `highest` / `lowest`; `save_media`: keep thumbnails and hover previews in the generated files folder (`.radar`). When it runs: Management → Scheduler. |
+| `radar` | `enabled`, `days`, `keep_days`, `max_pages`, `other_names`, `min_minutes`, `in_library`, `notify`, `start_quality`, `play_via`, `save_media` | `true`, `7`, `30`, `100`, `true`, `0`, `mark`, `true`, `auto`, `auto`, `true` | The Radar (Server Settings → Radar): days 1–30, kept 1–90 days, 1–500 pages of 100 uploads per look, `other_names`: also a favourite's profile aliases, `in_library` `mark` / `hide`, `start_quality` `auto` / `highest` / `lowest`; `play_via` `auto` / `direct` / `app` (videos straight from PMVHaven or relayed by the app; `auto` switches when needed); `save_media`: keep thumbnails and hover previews in the generated files folder (`.radar`). When it runs: Management → Scheduler. |
 | `tasks` | `unload_idle_minutes`, `restart_idle_above_mb` | `10`, `400` | Idle this long: the library leaves memory. Idle and above this many MB: the app restarts itself (`0` = never; only when started by `run.py` or the tray). |
 | `reencode` | `codec` (`hevc` / `av1` / `h264`), `target_crf`, `preset`, `av1_crf`, `av1_preset`, `h264_crf`, `h264_preset`, `copy_audio`, `downscale`, `cpu_limit_mode`, `cpu_limit_cores`, `cpu_limit_percent`, `remove_chapters`, `keep_original_file` | `hevc`, `24`, `medium`, `32`, `8`, `20`, `medium`, `true`, `true`, `percent`, `4`, `70`, `false`, `false` | Editable under Server Settings → Re-encode (the old `limit_cpu_usage` is read as 70% / off). |
 

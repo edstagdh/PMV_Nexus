@@ -747,6 +747,9 @@
  "always kept in memory": [
   "ui/src/views/admin/MonitoringView.vue"
  ],
+ "Always through this server": [
+  "ui/src/components/admin/RadarSettings.vue"
+ ],
  "An encode uses {used} of {total} cores — the rest stay free for playback and other work.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -3752,6 +3755,9 @@
  "from GitHub": [
   "ui/src/components/LanguageSettings.vue"
  ],
+ "From PMVHaven, through this server when needed": [
+  "ui/src/components/admin/RadarSettings.vue"
+ ],
  "From the button to the video page.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -6438,6 +6444,9 @@
  "Only problems and things that need attention.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Only straight from PMVHaven": [
+  "ui/src/components/admin/RadarSettings.vue"
+ ],
  "Only the creator's name": [
   "ui/src/components/SearchHelp.vue"
  ],
@@ -7035,7 +7044,8 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Play videos": [
-  "backend/permissions.py"
+  "backend/permissions.py",
+  "ui/src/components/admin/RadarSettings.vue"
  ],
  "Play when opened": [
   "ui/src/views/SettingsView.vue"
@@ -7164,7 +7174,19 @@
  "PMVHaven's short preview, when the mouse is on a video.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "PMVHaven's storage answered {status}": [
+  "backend/routers/radar.py"
+ ],
+ "PMVHaven's storage didn't answer: {error}": [
+  "backend/routers/radar.py"
+ ],
+ "PMVHaven's storage may not let a browser on this app's address in; through this server always works, but the video passes through it.": [
+  "ui/src/components/admin/RadarSettings.vue"
+ ],
  "PMVHaven's streams couldn't be played here (the site may not allow it, or the connection failed).": [
+  "ui/src/components/radar/RadarPlayer.vue"
+ ],
+ "PMVHaven's streams couldn't be played, also not through this server (PMVHaven didn't answer, or the connection failed).": [
   "ui/src/components/radar/RadarPlayer.vue"
  ],
  "PMVStash": [
@@ -9213,6 +9235,9 @@
  "Streaming from PMVHaven": [
   "ui/src/components/radar/RadarPlayer.vue"
  ],
+ "Streaming from PMVHaven, through this server": [
+  "ui/src/components/radar/RadarPlayer.vue"
+ ],
  "Subscribe": [
   "ui/src/views/BlankView.vue"
  ],
@@ -10259,6 +10284,12 @@
  ],
  "this version": [
   "backend/activity.py"
+ ],
+ "This video has no file to play": [
+  "backend/routers/radar.py"
+ ],
+ "This video has no streams": [
+  "backend/routers/radar.py"
  ],
  "This video is already in the library: “{title}”": [
   "backend/library_mixins/upload_link.py"

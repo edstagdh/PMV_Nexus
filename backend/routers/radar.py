@@ -4,6 +4,8 @@ library_mixins/embed_meta.py).
 
   GET  /api/radar?hidden=1                the user's new videos with their favourite performers (radar.view)
   GET  /api/radar/{video_id}/thumb|preview  its saved thumbnail / hover preview (radar.view)
+  GET  /api/radar/{video_id}/via/hls/<file>  its PMVHaven streams relayed by the app (radar.view, 4.0.2)
+  GET  /api/radar/{video_id}/via/file       its original file relayed by the app, with Range (radar.view, 4.0.2)
   POST /api/radar/{video_id}/hide         {"on": bool} (radar.view)
   POST /api/radar/{video_id}/add          into the library (videos.add)
   POST /api/radar/run                     the Radar job now (settings.manage)
@@ -16,8 +18,10 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
+from urllib.parse import quote
 from pydantic import BaseModel
 
 from ..config import EmbedConfig, RadarConfig, save_overrides
@@ -54,6 +58,82 @@ def radar_media(video_id: str, kind: str, user: AuthContext = Depends(require_pe
     if path is None:
         raise HTTPException(404, L("Not saved (any more)"))
     return FileResponse(path, headers={"Cache-Control": "private, max-age=86400"})
+
+
+# ---- 4.0.2: playing a Radar video through the app. A browser on the app's address may not load
+# PMVHaven's storage directly (its CORS allows pmvhaven.com's pages; the app's Content-Security-Policy
+# needs a reload to allow a newly found host). The player tries PMVHaven first and falls back to
+# these. Only that video's own files: its HLS folder (from the stored hlsMasterPlaylistUrl) and its
+# original file -- never an address the browser chooses.
+_PASS = ("content-type", "content-length", "content-range", "accept-ranges", "content-encoding",
+         "last-modified", "etag")
+
+
+def _radar_data(video_id: str) -> dict:
+    data = library_manager.radar_video(_video_id(video_id))
+    if not data:
+        raise HTTPException(404, L("That video isn't on the Radar any more"))
+    return data
+
+
+def _playlist(text: str, base: str) -> str:
+    """Addresses in a playlist that point into the same folder become relative, so the browser
+    asks the app for them too (PMVHaven's are relative already)."""
+    def local(ref: str) -> str:
+        return ref[len(base):] if ref.startswith(base) else ref
+    out = []
+    for line in text.splitlines():
+        if line.startswith("#"):
+            line = re.sub(r'URI="([^"]+)"', lambda m: f'URI="{local(m.group(1))}"', line)
+        elif line.strip():
+            line = local(line.strip())
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
+async def _relay(url: str, request: Request, playlist: bool = False, base: str = "") -> Response:
+    from ..pmv_client import get_client
+    headers = {}
+    if request.headers.get("range") and not playlist:
+        headers["Range"] = request.headers["range"]
+    try:
+        upstream = await get_client("pmvhaven").open_stream(url, headers)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, L("PMVHaven's storage didn't answer: {error}", error=str(exc)[:200])) from exc
+    if upstream.status_code >= 400:
+        await upstream.aclose()
+        raise HTTPException(502, L("PMVHaven's storage answered {status}", status=upstream.status_code))
+    if playlist:
+        try:
+            body = await upstream.aread()
+        finally:
+            await upstream.aclose()
+        return Response(_playlist(body.decode("utf-8", "replace"), base), media_type="application/vnd.apple.mpegurl",
+                        headers={"Cache-Control": "no-store"})
+    keep = {k: v for k, v in upstream.headers.items() if k.lower() in _PASS}
+    return StreamingResponse(upstream.aiter_raw(), status_code=upstream.status_code, headers=keep,
+                             background=BackgroundTask(upstream.aclose))
+
+
+@router.get("/api/radar/{video_id}/via/hls/{path:path}")
+async def radar_via_hls(video_id: str, path: str, request: Request,
+                        user: AuthContext = Depends(require_permission("radar.view"))):
+    hls = _radar_data(video_id).get("hls") or ""
+    if "/" not in hls or not hls.startswith(("https://", "http://")):
+        raise HTTPException(404, L("This video has no streams"))
+    base = hls.rsplit("/", 1)[0] + "/"
+    if (not path or len(path) > 300 or path.startswith("/") or "\\" in path or "://" in path
+            or ".." in path.split("/")):
+        raise HTTPException(404)
+    return await _relay(base + quote(path, safe="/~._-"), request, playlist=path.lower().endswith(".m3u8"), base=base)
+
+
+@router.get("/api/radar/{video_id}/via/file")
+async def radar_via_file(video_id: str, request: Request, user: AuthContext = Depends(require_permission("radar.view"))):
+    original = _radar_data(video_id).get("original") or ""
+    if not original.startswith(("https://", "http://")):
+        raise HTTPException(404, L("This video has no file to play"))
+    return await _relay(original, request)
 
 
 @router.post("/api/radar/{video_id}/hide")
