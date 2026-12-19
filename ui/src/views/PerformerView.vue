@@ -99,6 +99,20 @@ const otherNames = computed(() => (prof.value?.names || []).filter((n) => !n.mai
 // 3.5.0: favourite performer -- all their names in the library count.
 const allNames = computed(() => [...new Set([props.name, prof.value?.name, ...(prof.value?.names || []).map((n) => n.name)].filter(Boolean))]);
 const favorite = computed(() => allNames.value.some((n) => isFavorite(n)));
+
+// 4.1.0: look for them on PMVHaven now (the Radar's days) -- the found videos go onto the Radar
+const canRadar = hasPermission("radar.view");
+const radarBusy = ref(false);
+async function lookOnRadar() {
+  radarBusy.value = true;
+  const name = allNames.value.find((n) => isFavorite(n)) || prof.value.name;
+  try {
+    const r = await api("/api/radar/performer", { method: "POST", body: { name } });
+    toast(r.videos ? t("{n} of their videos on the Radar ({new} new)", { n: r.videos, new: r.new }) : t("Nothing of theirs on PMVHaven in the Radar's days"),
+      { type: r.videos ? "success" : "info", link: r.videos ? "/radar" : null });
+  } catch (err) { toast(err.message || t("That didn't work"), { type: "error" }); }
+  finally { radarBusy.value = false; }
+}
 const longBio = computed(() => shownBio.value.length > 420);
 
 function inLibrary() { router.push({ name: "library", query: { performer: prof.value.names.map((n) => n.name) } }); }
@@ -135,6 +149,8 @@ async function split(n) {
             <button class="btn btn-sm fav-btn" :class="{ on: favorite }" :aria-pressed="favorite"
                     :title="favorite ? $t('Remove from your favourite performers') : $t('Add to your favourite performers (♥ on their badges; Library → sort Favourite performers)')"
                     @click="setFavorite(allNames, !favorite, prof.name)"><Icon name="heart" :size="14" />{{ favorite ? $t("Favourite") : $t("Add to favourites") }}</button>
+            <button v-if="favorite && canRadar" class="btn btn-sm" :disabled="radarBusy" :title="$t('PMVHaven\'s videos of them from the Radar\'s days, onto your Radar')"
+                    @click="lookOnRadar"><Icon name="radar" :size="14" />{{ radarBusy ? $t("Looking…") : $t("Look on the Radar") }}</button>
             <RouterLink :to="{ name: 'wall', query: { p: prof.name } }" class="btn btn-sm" :title="$t('Them and their videos, as a graph')"><Icon name="share" :size="14" />{{ $t("In Connections") }}</RouterLink>
             <a v-for="l in linkedSites.filter((x) => x.profile?.url)" :key="l.site" :href="l.profile.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><Icon name="external" :size="14" />{{ l.label }}</a>
             <a v-for="(url, site) in p?.links || {}" :key="site" :href="url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">{{ site }}</a>

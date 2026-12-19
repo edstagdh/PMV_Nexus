@@ -84,6 +84,20 @@ function pick(v) {
   if (v.in_library && v.library_state === "done") router.push({ name: "video", params: { id: v.library_id || v.id } });
   else open.value = v;
 }
+// PMVHaven's names differ in case ("Ellie nova"): a favourite either way
+const isFav = (v, s) => v.people.some((p) => p.localeCompare(s, undefined, { sensitivity: "accent" }) === 0);
+
+async function lookFor(name) {
+  busy.value = "person";
+  try {
+    const r = await api("/api/radar/performer", { method: "POST", body: { name } });
+    toast(r.new ? t("Found {n} new videos of {name}", { n: r.new, name }) : t("Nothing new of {name} in the last {days} days", { name, days: data.value.settings.days }),
+      { type: r.new ? "success" : "info" });
+    await load();
+  } catch (err) { toast(err.message || t("That didn't work"), { type: "error" }); }
+  finally { busy.value = ""; }
+}
+
 async function lookNow() {
   busy.value = "run";
   try {
@@ -155,6 +169,9 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
           <button class="pchip" :class="{ on: !person }" @click="person = ''">{{ $t("Everyone") }} <span>{{ formatNumber(data.videos.length) }}</span></button>
           <button v-for="p in data.people" :key="p.name" class="pchip" :class="{ on: person === p.name }" @click="person = person === p.name ? '' : p.name">
             {{ p.name }} <span>{{ formatNumber(p.count) }}</span></button>
+          <!-- 4.1.0: PMVHaven's videos of this performer now, through its performer filter -->
+          <button v-if="person" class="pchip look" :disabled="busy === 'person'" @click="lookFor(person)">
+            <Icon name="radar" :size="14" />{{ busy === "person" ? $t("Looking…") : $t("Look for {name} now", { name: person }) }}</button>
         </div>
         <div class="right">
           <select class="rselect" :value="session.prefs.radarSort" :aria-label="$t('Sorted by')" @change="savePref('radarSort', $event.target.value)">
@@ -194,7 +211,8 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
           </div>
           <div class="meta">
             <h3 :title="v.title" dir="auto">{{ v.title }}</h3>
-            <div class="stars"><span v-for="p in v.people" :key="p" class="star">♥ {{ p }}</span></div>
+            <div class="stars"><span v-for="p in v.people" :key="p" class="star" :class="{ named: v.named?.includes(p) }"
+              :title="v.named?.includes(p) ? $t('Named in the title or description, not in its performer list') : undefined">♥ {{ p }}<template v-if="v.named?.includes(p)"> · {{ $t("in the title") }}</template></span></div>
             <div class="sub">
               <span dir="auto">{{ v.uploader }}</span>
               <span>· {{ ago(v.uploaded_ts) }}</span>
@@ -210,7 +228,7 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
       <div v-if="open" class="radar-theme rsheet-wrap" :data-theme="session.prefs.radarTheme" @mousedown.self="open = null">
         <div class="rsheet" role="dialog" aria-modal="true" :aria-label="open.title">
           <button class="rclose" :aria-label="$t('Close')" @click="open = null"><Icon name="x" /></button>
-          <RadarPlayer :video="open" :autoplay="session.prefs.radarAutoplay" :start-quality="quality" :play-via="data?.settings?.play_via || 'auto'" />
+          <RadarPlayer :video="open" :autoplay="session.prefs.radarPlayOnOpen" :start-quality="quality" :play-via="data?.settings?.play_via || 'auto'" />
           <div class="rdetails">
             <div class="rhead">
               <div>
@@ -241,7 +259,10 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
               <div v-if="open.seizure"><dt>{{ $t("Warning") }}</dt><dd>{{ $t("Flashing lights") }}</dd></div>
             </dl>
             <section v-if="open.stars?.length"><h4>{{ $t("Performers") }}</h4>
-              <div class="chips"><span v-for="s in open.stars" :key="s" class="rchip" :class="{ fav: open.people.includes(s) }" dir="auto">{{ open.people.includes(s) ? "♥ " : "" }}{{ s }}</span></div></section>
+              <div class="chips"><span v-for="s in open.stars" :key="s" class="rchip" :class="{ fav: isFav(open, s) }" dir="auto">{{ isFav(open, s) ? "♥ " : "" }}{{ s }}</span></div></section>
+            <section v-if="open.named?.length"><h4>{{ $t("Named in the title or description") }}</h4>
+              <div class="chips"><span v-for="s in open.named" :key="s" class="rchip fav" dir="auto">♥ {{ s }}</span></div>
+              <p class="note">{{ $t("PMVHaven doesn't list them as performers of this video.") }}</p></section>
             <section v-if="open.tags?.length"><h4>{{ $t("Tags") }}</h4>
               <div class="chips"><span v-for="g in open.tags" :key="g" class="rchip" dir="auto">{{ g }}</span></div></section>
             <section v-if="open.music?.length"><h4>{{ $t("Music") }}</h4>
@@ -328,6 +349,9 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
 .meta { padding: 0.65rem 0.8rem 0.8rem; }
 .meta h3 { margin: 0 0 0.35rem; font-size: 0.9375rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stars { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.35rem; }
+.star.named { border-style: dashed; }
+.pchip.look { display: inline-flex; align-items: center; gap: 0.35rem; border-style: dashed; color: var(--r-accent); }
+.note { margin: 0.35rem 0 0; font-size: 0.75rem; color: var(--r-text-dim); }
 .star { font-size: 0.75rem; color: var(--r-accent); border: 1px solid var(--r-line); border-radius: 999px; padding: 0.05rem 0.5rem; }
 .sub { color: var(--r-text-dim); font-size: 0.8125rem; display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .rempty { text-align: center; padding: 3rem 1rem; color: var(--r-text-dim); border: 1px dashed var(--r-line); border-radius: 1rem; display: grid; gap: 1rem; justify-items: center; }

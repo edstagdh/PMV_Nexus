@@ -211,6 +211,7 @@ _LABELS = {
     "radar_hide": "Radar: hide / show a video",
     "radar_add": "Radar: add a video to the library",
     "radar_run": "Radar: look for new videos now",
+    "radar_performer": "Radar: look for one performer now",
     "embed_start": "Write details into the video files",
     "set_upload_settings": "Server Settings: Uploads",
     "test_upload_scanner": "Test the virus scanner",

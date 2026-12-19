@@ -4,6 +4,42 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.1.0] - 2026-12-19
+<!-- summary: The Radar looks for one performer, reads titles too and plays in the library's player; a smoother Mosaic view -->
+
+### Added
+- **Look for one performer:** **Look for {name} now** on the Radar (with a performer picked at the top) and **Look on
+  the Radar** on a favourite's performer page ask PMVHaven for that performer's videos in the Radar's days straight
+  away (`/api/videos?stars=…`, newest first; up to 3 of the spellings favourited). It doesn't notify and
+  doesn't change what the daily look has read. Only for your favourites; one look per performer at a time.
+- **Names in the title or description count:** a video whose title or description has a favourite's whole name —
+  exactly, "Angela White", never "Angel White", "Angela" or "White"; case and accents don't matter — is found even
+  when PMVHaven doesn't list that performer. Other names count the same way (one-word ones of 6 letters or more). The
+  card shows such names dashed ("in the title"), and the details list them under **Named in the title or
+  description**.
+
+### Changed
+- **Radar videos play in the library's player** — the same controls and the same starting volume (the one you last
+  used, or My Settings → Video page; 10 % by default) instead of the browser's own player at full volume. No 720p,
+  download, search-this-frame, picture-in-picture or speed there; quality is chosen under the player, and switching
+  it carries on from the same moment.
+- **Radar videos no longer start by themselves.** My Settings → Radar → **Play when opened** is now off for everyone
+  (a new setting; the old one, on by default, is ignored).
+- **The Radar's notification** says how many new videos and for whom: "3 new videos with your favourite performers
+  on the Radar" — "Aurora Vale 2 · Mira Stone 1". Switch it off for everyone (Server Settings → Radar →
+  Notifications) or for yourself (My Settings → Notifications → Radar).
+- **Mosaic view:** it glides freely when you fling or scroll it and stops where it stops (no more snapping to a
+  poster); the preview plays only on the poster under the mouse (with the arrow keys or a TV remote: the one in the
+  middle); **a click opens** the video (its page, or full screen — My Settings → Mosaic view → A click or Enter);
+  Enter still opens the picked one. On a touch screen a tap picks a poster and a second tap opens it.
+- **Mosaic view → "Plays it full screen" uses the library's player** (its starting volume instead of the browser's
+  full volume, its controls, 720p and keyboard shortcuts; the time watched counts like on the video's page).
+
+### Fixed
+- **Mosaic view was heavy on the CPU and GPU.** It re-drew every poster on every frame, each with its own filter and
+  shadow. Now only one layer moves and posters are added or removed only as rows and columns come into view, with
+  no per-poster filters — about half the work in testing.
+
 ## [4.0.2] - 2026-12-19
 <!-- summary: Radar videos now play, through your server when PMVHaven turns the browser away -->
 

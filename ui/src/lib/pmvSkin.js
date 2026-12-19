@@ -109,6 +109,11 @@ const EXTRA_CSS = `
 :host([compact]) .media-volume-popover .media-volume-slider { height: 6rem; }
 :host([compact]) .pmv-download, :host([compact]) .pmv-search, :host([compact]) .pmv-loop, :host([compact]) .pmv-ab, :host([compact]) .pmv-next,
 :host([compact]) .pmv-center-side { display: none; }
+/* 4.1.0: a video from outside the library (the Radar): no 720p, download, search-this-frame,
+   picture-in-picture or speed -- which leaves the ⚙ menu empty, so it goes too (the Radar
+   chooses the quality under the player). */
+:host([outside]) :is(.pmv-quality, .pmv-download, .pmv-search, media-pip-button, .media-settings-menu-trigger),
+:host([outside]) media-menu-item:has(> media-icon[name="speed"]) { display: none !important; }
 :host([compact]) .pmv-center-play { width: calc(var(--media-spacing, 0.25rem) * 10); height: calc(var(--media-spacing, 0.25rem) * 10); }
 `;
 

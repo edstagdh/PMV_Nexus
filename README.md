@@ -125,8 +125,9 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Discover** (a random video you haven't seen lately), **Currently Playing** (what's being watched right now) and
   **related videos** next to the player.
 - **Mosaic view** (4.0; called Poster wall in 4.0.0): the library — with the search, filters and sort you have — as an endless wall of wide
-  posters that goes on in every direction. Drag, fling, scroll or use the arrow keys; hovering shows the preview; Enter opens
-  the video or plays it full screen. Tile size and shape, titles, order, speed and more are yours to set (My Settings
+  posters that goes on in every direction. Drag, fling or scroll and it glides until it stops; the poster under the mouse
+  plays its preview and a click opens the video (or plays it full screen); the arrow keys and Enter work too (keyboards,
+  TV remotes). Tile size and shape, titles, order, speed and more are yours to set (My Settings
   → Mosaic view).
 
 ### Watching
@@ -144,11 +145,12 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 ### Radar (4.0)
 - **New videos with your favourite performers:** once a day the Radar reads PMVHaven's newest uploads through its
   public API and picks out those with any user's favourite performers (♥) — matched like your library matches names,
-  so spelling, accents and a favourite's other names don't get in the way. It lists the videos uploaded in the last
-  7 days — per performer, newest first, or by views, likes, rating or length — and says what each look read.
-- **Watch before you download:** hovering a video plays its preview; clicking it plays it from PMVHaven in its own
-  qualities (or the original file), with all its details — through your server when PMVHaven doesn't let the browser
-  in directly. **Add** on a card (or **Add to library** in its
+  so spelling, accents and a favourite's other names don't get in the way, and a favourite's whole name in the title or
+  description counts too. It lists the videos uploaded in the last 7 days — per performer, newest first, or by views,
+  likes, rating or length — and says what each look read. **Look for one performer** checks just them, right away.
+- **Watch before you download:** hovering a video plays its preview; clicking it opens it in the library's player
+  (your volume, and it waits for you to press play), streamed from PMVHaven in its own qualities (or the original
+  file), with all its details — through your server when PMVHaven doesn't let the browser in directly. **Add** on a card (or **Add to library** in its
   details) downloads it — nothing is downloaded before that. Hide what doesn't interest you.
 - **Kept here, not fetched every time:** what the Radar finds — details, thumbnails and the small hover previews — is
   stored by the app, so the page doesn't ask PMVHaven again; once a video is downloaded its saved copies go.
@@ -525,7 +527,8 @@ is needed to run it. To change the interface itself, see `ui/README.md` (require
 - **Views** — admins can switch between Grid, List and Table from the toolbar; other users see the grid. The last
   button there opens the **mosaic view** with the same search, filters and sort.
 - **Radar** (sidebar) — new PMVHaven videos with your favourite performers (♥ on a performer's page); hover one for
-  its preview, **Add** puts it in the library, click it to watch it from PMVHaven or hide it.
+  its preview, **Add** puts it in the library, click it to watch it from PMVHaven or hide it. With a performer picked at
+  the top, **Look for … now** checks just them.
 - **Filters & search** — the Filters panel has tags, performers, creators, codec, quality, orientation, a duration slider, rating, removed-from-site, only without music / performers, performer details and an Exclude box; the search box takes `title:`, `creator:`, `tag:`, `performer:`, `description:`, `music:` prefixes and `*` wildcards. Views can be kept as **saved searches** (🔖); ✕ next to the search box clears the search and the filters.
 - **Per-item actions** — from the ⋮ menu or the video page: Edit details, Rename, Change thumbnail, Find songs, Repair / update, Re-encode… (HEVC, AV1 or AVC, with this time's settings), Add to playlist, Remove (plus any extensions' actions).
 - **Playlists** — manual (ordered by hand) or smart (filled by a saved library filter), private or public to the app's other users; play in order or shuffled with next / previous, repeat and autoplay.

@@ -9,6 +9,7 @@ library_mixins/embed_meta.py).
   POST /api/radar/{video_id}/hide         {"on": bool} (radar.view)
   POST /api/radar/{video_id}/add          into the library (videos.add)
   POST /api/radar/run                     the Radar job now (settings.manage)
+  POST /api/radar/performer               {"name"}: look for one of your favourites now (radar.view, 4.1.0)
   POST /api/settings/radar                Server Settings -> Radar (settings.manage)
   POST /api/settings/embed                Server Settings -> Downloads: details in the files (settings.manage)
   GET  /api/maintenance/embed             how many files carry their details (maintenance.run)
@@ -22,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 from urllib.parse import quote
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..config import EmbedConfig, RadarConfig, save_overrides
 from ..i18n import L
@@ -165,6 +166,31 @@ async def radar_run(user: AuthContext = Depends(require_permission("settings.man
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     return {"ok": True}
+
+
+class PerformerBody(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+
+
+_looking: set[str] = set()   # one look per performer at a time
+
+
+@router.post("/api/radar/performer")
+async def radar_performer(body: PerformerBody, user: AuthContext = Depends(require_permission("radar.view"))):
+    """4.1.0: PMVHaven's videos of one of your favourites, over the Radar's days, now."""
+    name = body.name.strip()
+    if name.casefold() in _looking:
+        raise HTTPException(409, L("Already looking for {name}", name=name))
+    _looking.add(name.casefold())
+    try:
+        result = await library_manager.run_radar_performer(user.id, name)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        _looking.discard(name.casefold())
+    if result.get("skipped"):
+        raise HTTPException(409, result["skipped"])
+    return result
 
 
 @router.post("/api/settings/radar")

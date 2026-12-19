@@ -155,6 +155,9 @@
  "A backup is already being made -- see Tasks": [
   "backend/library_mixins/system_worker.py"
  ],
+ "A click or Enter": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "A click shows the video in the side panel. A double-click on a video (or a performer: their profile) can also open it.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -420,6 +423,9 @@
  ],
  "Add the Filester API key under Server Settings → Credentials → Filester first.": [
   "backend/backup_jobs.py"
+ ],
+ "Add them to your favourite performers first": [
+  "backend/library_mixins/radar.py"
  ],
  "Add to Favorites": [
   "ui/src/components/FavoriteButton.vue"
@@ -689,6 +695,9 @@
  "Already last in the queue": [
   "backend/library_mixins/core.py"
  ],
+ "Already looking for {name}": [
+  "backend/routers/radar.py"
+ ],
  "Already next in line": [
   "backend/library_mixins/core.py"
  ],
@@ -919,9 +928,6 @@
  ],
  "Arrow keys turn it (3D); Shift + arrow keys slide it.": [
   "ui/src/views/WallView.vue"
- ],
- "Arrows move · Enter opens · F filters · Esc closes": [
-  "ui/src/views/PosterWallView.vue"
  ],
  "As big as the picture": [
   "ui/src/views/SettingsView.vue"
@@ -1694,6 +1700,9 @@
  ],
  "Click or drop to pick another file": [
   "ui/src/views/UploadView.vue"
+ ],
+ "Click or Enter opens · Arrows move · F filters · Esc closes": [
+  "ui/src/views/PosterWallView.vue"
  ],
  "Clicking a video": [
   "ui/src/views/SettingsView.vue"
@@ -3090,9 +3099,6 @@
  "Enlarge small pictures before reading (finds smaller faces, slower)": [
   "ui/src/views/admin/FacesView.vue"
  ],
- "Enter / double-click": [
-  "ui/src/views/SettingsView.vue"
- ],
  "entries": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -3705,6 +3711,9 @@
  "Found on the server: {scanner}.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Found {n} new videos of {name}": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Frame at {time}": [
   "ui/src/components/dialogs/ThumbnailDialog.vue",
   "ui/src/components/upload/ThumbnailStep.vue"
@@ -4138,6 +4147,9 @@
  ],
  "in the library, its file is missing, and the site doesn't have it any more — look for it in Maintenance → Check video files": [
   "ui/src/components/AddVideoDialog.vue"
+ ],
+ "in the title": [
+  "ui/src/views/RadarView.vue"
  ],
  "In the video": [
   "ui/src/views/admin/FacesView.vue"
@@ -4818,8 +4830,14 @@
  "Look for the faces of": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Look for {name} now": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Look now": [
   "ui/src/views/RadarView.vue"
+ ],
+ "Look on the Radar": [
+  "ui/src/views/PerformerView.vue"
  ],
  "Look up": [
   "ui/src/views/UploadView.vue"
@@ -4861,7 +4879,9 @@
   "ui/src/views/UploadView.vue"
  ],
  "Looking…": [
-  "ui/src/components/scenes/ScenePanel.vue"
+  "ui/src/components/scenes/ScenePanel.vue",
+  "ui/src/views/PerformerView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Looks": [
   "ui/src/views/SettingsView.vue"
@@ -5474,6 +5494,12 @@
  "Named by the AI only — check it": [
   "ui/src/components/songs/SongSuggestion.vue"
  ],
+ "Named in the title or description": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Named in the title or description, not in its performer list": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Names": [
   "backend/permissions.py",
   "ui/src/lib/portalTabs.js",
@@ -5564,6 +5590,9 @@
  ],
  "New on PMVHaven with your favourite performers — the last {n} days. These aren't in your library: they play straight from PMVHaven.": [
   "ui/src/views/RadarView.vue"
+ ],
+ "New on the Radar: {title}": [
+  "backend/library_mixins/radar.py"
  ],
  "New or existing smart playlist": [
   "ui/src/components/dialogs/PlaylistDialog.vue"
@@ -6230,6 +6259,12 @@
  ],
  "Nothing new in the last {n} days. The Radar looks again once a day.": [
   "ui/src/views/RadarView.vue"
+ ],
+ "Nothing new of {name} in the last {days} days": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Nothing of theirs on PMVHaven in the Radar's days": [
+  "ui/src/views/PerformerView.vue"
  ],
  "Nothing removed.": [
   "ui/src/views/admin/NamesView.vue"
@@ -7037,7 +7072,7 @@
  "Play the next video when one ends": [
   "ui/src/components/PlayQueue.vue"
  ],
- "Play the picked poster's preview": [
+ "Play the preview of the poster under the mouse": [
   "ui/src/views/SettingsView.vue"
  ],
  "Play the preview on hover": [
@@ -7144,6 +7179,9 @@
  "PMVHaven didn't answer every request — see the log": [
   "ui/src/views/RadarView.vue"
  ],
+ "PMVHaven doesn't list them as performers of this video.": [
+  "ui/src/views/RadarView.vue"
+ ],
  "PMVHaven doesn't offer this video's file.": [
   "ui/src/components/radar/RadarPlayer.vue"
  ],
@@ -7188,6 +7226,9 @@
  ],
  "PMVHaven's streams couldn't be played, also not through this server (PMVHaven didn't answer, or the connection failed).": [
   "ui/src/components/radar/RadarPlayer.vue"
+ ],
+ "PMVHaven's videos of them from the Radar's days, onto your Radar": [
+  "ui/src/views/PerformerView.vue"
  ],
  "PMVStash": [
   "backend/secrets_store.py"
@@ -7422,14 +7463,11 @@
  "Radar: looking for new videos": [
   "backend/library_mixins/radar.py"
  ],
+ "Radar: looking for {name}": [
+  "backend/library_mixins/radar.py"
+ ],
  "Radar: new videos with favourite performers": [
   "backend/library_mixins/system_worker.py"
- ],
- "Radar: {n} new videos with your favourite performers": [
-  "backend/library_mixins/radar.py"
- ],
- "Radar: {title}": [
-  "backend/library_mixins/radar.py"
  ],
  "Ran once (switch it on to run it again)": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -7661,6 +7699,9 @@
  ],
  "Reading who made each video from the saved details": [
   "backend/library_mixins/item_extras.py"
+ ],
+ "Reading {name}'s videos on PMVHaven": [
+  "backend/library_mixins/radar.py"
  ],
  "Reading…": [
   "ui/src/components/BabepediaPanel.vue"
@@ -11375,6 +11416,9 @@
  "with changes": [
   "backend/activity.py"
  ],
+ "With the arrow keys: of the one in the middle.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "With the server's settings:": [
   "ui/src/components/dialogs/BulkActionDialog.vue"
  ],
@@ -11948,11 +11992,17 @@
  "{n} new": [
   "ui/src/views/admin/DuplicatesView.vue"
  ],
+ "{n} new videos with your favourite performers on the Radar": [
+  "backend/library_mixins/radar.py"
+ ],
  "{n} not found": [
   "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "{n} not looked up yet": [
   "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "{n} of their videos on the Radar ({new} new)": [
+  "ui/src/views/PerformerView.vue"
  ],
  "{n} of them are your own pictures, which can't be downloaded again.": [
   "ui/src/views/admin/MaintenanceView.vue"

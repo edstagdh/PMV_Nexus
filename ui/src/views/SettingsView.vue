@@ -138,7 +138,7 @@ const RADAR_GROUPS = [
     { key: "radarSort", kind: "select", label: t("Sorted by"), options: [["newest", t("Newest first")], ["views", t("Most viewed")],
       ["likes", t("Most liked")], ["rating", t("Best rated")], ["longest", t("Longest first")]] },
     { key: "radarHover", kind: "switch", label: t("Play a clip on hover"), help: t("PMVHaven's short preview, when the mouse is on a video.") },
-    { key: "radarAutoplay", kind: "switch", label: t("Play when opened"), help: t("A video starts playing when you open its details.") },
+    { key: "radarPlayOnOpen", kind: "switch", label: t("Play when opened"), help: t("A video starts playing when you open its details.") },
   ] },
 ];
 const POSTER_GROUPS = [
@@ -151,9 +151,9 @@ const POSTER_GROUPS = [
   ] },
   { title: t("Moving and playing"), items: [
     { key: "postersSpeed", kind: "range", min: 1, max: 10, step: 1, label: t("Speed"), help: t("How fast the arrow keys and the wheel move it.") },
-    { key: "postersPreview", kind: "switch", label: t("Play the picked poster's preview") },
+    { key: "postersPreview", kind: "switch", label: t("Play the preview of the poster under the mouse"), help: t("With the arrow keys: of the one in the middle.") },
     { key: "postersPreviewDelay", kind: "range", min: 0, max: 3000, step: 100, show: (v) => `${(v / 1000).toFixed(1)} s`, label: t("After"), off: () => !session.prefs.postersPreview },
-    { key: "postersEnter", kind: "select", label: t("Enter / double-click"), options: [["page", t("Opens the video's page")], ["play", t("Plays it full screen")]] },
+    { key: "postersEnter", kind: "select", label: t("A click or Enter"), options: [["page", t("Opens the video's page")], ["play", t("Plays it full screen")]] },
     { key: "postersHideUi", kind: "range", min: 0, max: 30, step: 1, show: (v) => (v ? `${v} s` : t("Never")), label: t("Hide the bar after"), help: t("Seconds without moving; any move brings it back.") },
   ] },
 ];

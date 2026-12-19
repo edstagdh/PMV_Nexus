@@ -1,21 +1,25 @@
 <script setup>
 // The Radar page's player (4.0.0): plays a PMVHaven video from PMVHaven -- its HLS streams
 // through hls.js (Safari: built in), with the qualities PMVHaven made, or the original file.
-// Deliberately not the library's player: its own look, so it's never mistaken for yours.
+// 4.1.0: inside the library's player (VideoPlayer "outside": its controls, its starting volume,
+// no 720p / download / search-this-frame / picture-in-picture / speed); the bar under it says
+// where the video comes from and chooses the quality. Doesn't start by itself unless My Settings
+// -> Radar -> Play when opened is on.
 // 4.0.2: a browser on the app's address may not be let into PMVHaven's storage (its CORS is for
 // pmvhaven.com; the app's Content-Security-Policy allows a newly found host only after a reload).
 // Then the same files play relayed by the app (routers/radar.py /via/...): "auto" tries
 // PMVHaven first and switches once (remembered in this browser), "direct" / "app" always use one.
 import { t } from "../../lib/i18n.js";
-import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
+import { ref, computed, onBeforeUnmount, watch } from "vue";
+import VideoPlayer from "../VideoPlayer.vue";
 
 const props = defineProps({
   video: { type: Object, required: true },
-  autoplay: { type: Boolean, default: true },
+  autoplay: { type: Boolean, default: false },
   startQuality: { type: String, default: "auto" },   // auto | highest | lowest
   playVia: { type: String, default: "auto" },        // auto | direct | app (Server Settings -> Radar)
 });
-const el = ref(null);
+const el = ref(null);             // the <video> inside the library player (its "ready")
 const levels = ref([]);          // [{index, height}]
 const quality = ref("auto");     // "auto" | level index (string) | "original"
 const problem = ref("");
@@ -98,14 +102,27 @@ function playOriginal() {
   if (props.autoplay) v.play().catch(() => {});
 }
 
+// another source (streams <-> original file) goes on from the same place, playing if it was
+function carryOn(at, playing) {
+  const v = el.value;
+  if (!v || (!at && !playing)) return;
+  v.addEventListener("loadedmetadata", () => {
+    if (at) v.currentTime = at;
+    if (playing) v.play().catch(() => {});
+  }, { once: true });
+}
+
 function setQuality(value) {
-  const at = el.value?.currentTime || 0;
+  const v = el.value;
+  const at = v?.currentTime || 0;
+  const playing = !!v && !v.paused;
   if (value === "original") {
     playOriginal();
+    carryOn(at, playing);
   } else {
     if (quality.value === "original" || !hls) {
       quality.value = value;
-      playHls().then(() => { if (el.value) el.value.currentTime = at; });
+      playHls().then(() => carryOn(at, playing));
       return;
     }
     hls.currentLevel = value === "auto" ? -1 : Number(value);
@@ -126,14 +143,26 @@ function onError() {
 }
 function onPlaying() { started = true; }
 
-onMounted(playHls);
-watch(() => props.video.id, () => { levels.value = []; quality.value = "auto"; playHls(); });
+function onReady(v) {
+  el.value = v;
+  v.preload = "metadata";
+  v.poster = props.video.thumbnail || "";
+  v.addEventListener("error", onError);
+  v.addEventListener("playing", onPlaying);
+  playHls();
+}
+watch(() => props.video.id, () => {
+  levels.value = []; quality.value = "auto";
+  if (!el.value) return;
+  el.value.poster = props.video.thumbnail || "";
+  playHls();
+});
 onBeforeUnmount(() => { stop(); if (el.value) { el.value.removeAttribute("src"); el.value.load(); } });
 </script>
 
 <template>
   <div class="rplayer">
-    <video ref="el" class="rvideo" controls playsinline :poster="video.thumbnail || undefined" preload="metadata" @error="onError" @playing="onPlaying" />
+    <VideoPlayer class="rvideo" outside :title="video.title" @ready="onReady" />
     <div class="rbar">
       <span class="src"><span class="dot" />{{ relayed ? $t("Streaming from PMVHaven, through this server") : $t("Streaming from PMVHaven") }}</span>
       <span style="flex: 1" />
@@ -158,7 +187,8 @@ onBeforeUnmount(() => { stop(); if (el.value) { el.value.removeAttribute("src");
 
 <style scoped>
 .rplayer { position: relative; border-radius: 1rem; overflow: hidden; background: #000; box-shadow: 0 0 0 1px var(--r-line), 0 1rem 3rem -1rem var(--r-glow); }
-.rvideo { display: block; width: 100%; max-height: 70vh; aspect-ratio: 16 / 9; background: #000; }
+.rvideo { border-radius: 0; }
+.rvideo :deep(.skin) { --media-border-radius: 0; --media-accent-color: var(--r-accent); }
 .rbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; background: var(--r-panel); border-top: 1px solid var(--r-line); font-size: 0.8125rem; color: var(--r-text-dim); }
 .src { display: inline-flex; align-items: center; gap: 0.4rem; }
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--r-accent); box-shadow: 0 0 0.5rem var(--r-accent); animation: pulse 2s ease-in-out infinite; }

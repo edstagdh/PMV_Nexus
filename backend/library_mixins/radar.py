@@ -56,6 +56,7 @@ BULK = 100                 # the API's most ids per bulk request
 MARGIN = 2 * 86400         # read this much past the window: a video can be released days after it was created
 OVERLAP = 86400            # a daily look reads back this far past the newest upload it saw last time
 MIN_ALIAS = 6              # shorter one-word aliases ("Mia") aren't matched: too many strangers share them
+NAMES_PER_LOOK = 3         # a one-performer look asks PMVHaven for at most this many of their names
 MEDIA_FOLDER = ".radar"    # saved thumbnails and previews, in the generated files folder
 MEDIA_MAX = 40 * 2**20     # a bigger "preview" isn't kept
 MEDIA_KINDS = {"thumb": "thumbnail", "preview": "preview"}   # file name part -> the data field it replaces
@@ -148,25 +149,53 @@ class RadarMixin:
 
     @staticmethod
     def _radar_matcher(people: dict[str, dict]):
+        """-> match(stars, *texts) -> (keys by the performer list, keys only by a name in the text).
+        4.1.0: a favourite's whole name or alias written in the title / description counts too --
+        exactly that name (any case, any spaces between its words), never part of a word or of
+        the name ("Angela White", not "Angela" or "Angel White"); one-word names shorter than
+        MIN_ALIAS letters only count in the performer list."""
         index: dict[str, set[str]] = {}
         for key, p in people.items():
             for f in p["folds"]:
                 index.setdefault(f, set()).add(key)
+        texty = sorted((f for f in index if " " in f or len(f) >= MIN_ALIAS), key=len, reverse=True)
+        pattern = (re.compile(r"(?<!\w)(" + "|".join(r"\s+".join(map(re.escape, f.split())) for f in texty) + r")(?!\w)")
+                   if texty else None)
 
-        def match(stars) -> set[str]:
-            out: set[str] = set()
+        def match(stars, *texts) -> tuple[set[str], set[str]]:
+            listed: set[str] = set()
             for s in stars or ():
                 if not isinstance(s, str) or not s.strip():
                     continue
                 k = spellings.key("performers", s)
                 if k in people:
-                    out.add(k)
-                out |= index.get(fold(s), set())
-            return out
+                    listed.add(k)
+                listed |= index.get(fold(s), set())
+            written: set[str] = set()
+            if pattern is not None:
+                for text in texts:
+                    if isinstance(text, str) and text:
+                        for m in pattern.finditer(fold(text)):
+                            written |= index.get(fold(m.group(1)), set())
+            return listed, written - listed
         return match
 
     # ------------------------------------------------------------------ the job
     async def run_radar(self, source: str = "schedule") -> dict:
+        """The daily look (and Look now): PMVHaven's newest uploads, every user's favourites."""
+        return await self._radar_run(source)
+
+    async def run_radar_performer(self, user_id: str, name: str) -> dict:
+        """4.1.0: a look for one of a user's favourites, through PMVHaven's performer filter
+        (GET /api/videos?stars=<name>&sort=-releaseDate -- /api/videos/search ignores stars), over
+        the Radar's days. Their other names too (with Other names). Doesn't move the daily look's
+        place in the uploads, and doesn't notify: the page says what it found."""
+        key = spellings.key("performers", name)
+        if key not in self._radar_user_keys(user_id):
+            raise ValueError(L("Add them to your favourite performers first"))
+        return await self._radar_run("performer", only=key)
+
+    async def _radar_run(self, source: str, only: Optional[str] = None) -> dict:
         cfg = self.settings.radar
         if not cfg.enabled:
             return {"skipped": L("Radar is switched off (Server Settings → Radar)")}
@@ -177,6 +206,8 @@ class RadarMixin:
         except KeyError:
             return {"skipped": L("PMVHaven isn't set up as a site")}
         people = self._radar_people()
+        if only is not None:
+            people = {k: v for k, v in people.items() if k == only}
         if not people:
             return {"skipped": L("Nobody has favourite performers yet")}
         match = self._radar_matcher(people)
@@ -185,13 +216,16 @@ class RadarMixin:
         window = now - cfg.days * 86400
         # a daily look reads only what's new since the last one, unless what to look for changed
         mark = {"days": cfg.days, "other_names": cfg.other_names, "people": sorted(people)}
-        scan = self.db.get_app_state("radar_scan") or {}
+        scan = (self.db.get_app_state("radar_scan") or {}) if only is None else {}
         incremental = bool(scan.get("newest") and all(scan.get(k) == v for k, v in mark.items())
                            and scan.get("at", 0) > window)
         stop_at = window - MARGIN
         if incremental:
             stop_at = max(stop_at, float(scan["newest"]) - OVERLAP)
-        state = {"stage": L("Reading PMVHaven's newest uploads"), "page": 0, "read": 0, "found": 0, "back_to": None}
+        who = people[only]["name"] if only else ""
+        state = {"stage": (L("Reading {name}'s videos on PMVHaven", name=who) if only
+                           else L("Reading PMVHaven's newest uploads")),
+                 "page": 0, "read": 0, "found": 0, "back_to": None}
         stop = {"now": False}
 
         def progress() -> dict:
@@ -203,50 +237,84 @@ class RadarMixin:
         def stop_now() -> None:
             stop["now"] = True
 
-        errors, limited, reached = 0, False, False
+        errors, limited = 0, False
         seen: set[str] = set()
         candidates: dict[str, set[str]] = {}
         newest = oldest = None
         rows, new, per_person = [], 0, {}
-        async with activity.track("radar", L("Radar: looking for new videos"), progress=progress, stop=stop_now):
-            for page in range(1, cfg.max_pages + 1):
-                if stop["now"] or self._shutting_down:
-                    break
-                try:
-                    answer = await client.fetch_json(f"{base}/api/videos?sort=-createdAt&limit={PAGE}&page={page}")
-                except Exception as exc:  # noqa: BLE001 -- what was read so far still counts
-                    errors += 1
-                    logger.warning("Radar: reading page {} of PMVHaven's uploads failed: {}", page, exc)
-                    break
-                items = (answer.get("data") or answer.get("videos") or []) if isinstance(answer, dict) else []
-                state["page"] = page
-                for it in items:
-                    vid = it.get("_id") if isinstance(it, dict) else None
-                    if not vid or vid in seen:
-                        continue          # uploads arriving while we read shift the pages: seen twice
-                    seen.add(vid)
-                    state["read"] += 1
-                    when = _ts(it.get("createdAt") or it.get("uploadDate") or it.get("releaseDate"))
-                    if when is not None:
-                        newest = max(newest or when, when)
-                        oldest = min(oldest or when, when)
-                        state["back_to"] = oldest
-                        if when < stop_at:
-                            reached = True
-                            continue
-                    stars = it.get("starsTags", it.get("stars"))
-                    keys = match(stars) if stars is not None else {"?"}   # no performers listed here: check its details
-                    if keys:
-                        candidates[vid] = keys
-                        state["found"] = len(candidates)
-                more = (answer.get("pagination") or {}).get("hasNext") if isinstance(answer, dict) else None
-                if reached or not items or more is False or len(items) < PAGE:
-                    break
+
+        def take(items, date_keys) -> bool:
+            """One page: note what lists (or names) a favourite. -> True when past the window."""
+            nonlocal newest, oldest
+            reached = False
+            for it in items:
+                vid = it.get("_id") if isinstance(it, dict) else None
+                if not vid or vid in seen:
+                    continue          # uploads arriving while we read shift the pages: seen twice
+                seen.add(vid)
+                state["read"] += 1
+                when = next((t for t in (_ts(it.get(k)) for k in date_keys) if t is not None), None)
+                if when is not None:
+                    newest = max(newest or when, when)
+                    oldest = min(oldest or when, when)
+                    state["back_to"] = oldest
+                    if when < stop_at:
+                        reached = True
+                        continue
+                stars = it.get("starsTags", it.get("stars"))
+                if stars is None:
+                    keys = {"?"}      # no performers listed here: check its details
+                else:
+                    listed, written = match(stars, it.get("title"), it.get("description"))
+                    keys = listed | written
+                if keys:
+                    candidates[vid] = keys
+                    state["found"] = len(candidates)
+            return reached
+
+        def more_pages(answer, items) -> bool:
+            more = (answer.get("pagination") or {}).get("hasNext") if isinstance(answer, dict) else None
+            return bool(items) and more is not False and len(items) >= PAGE
+
+        title = L("Radar: looking for {name}", name=who) if only else L("Radar: looking for new videos")
+        async with activity.track("radar", title, progress=progress, stop=stop_now):
+            if only is None:
+                for page in range(1, cfg.max_pages + 1):
+                    if stop["now"] or self._shutting_down:
+                        break
+                    try:
+                        answer = await client.fetch_json(f"{base}/api/videos?sort=-createdAt&limit={PAGE}&page={page}")
+                    except Exception as exc:  # noqa: BLE001 -- what was read so far still counts
+                        errors += 1
+                        logger.warning("Radar: reading page {} of PMVHaven's uploads failed: {}", page, exc)
+                        break
+                    items = (answer.get("data") or answer.get("videos") or []) if isinstance(answer, dict) else []
+                    state["page"] = page
+                    if take(items, ("createdAt", "uploadDate", "releaseDate")) or not more_pages(answer, items):
+                        break
+                else:
+                    limited = True
             else:
-                limited = True
+                names = people[only]["names"][:NAMES_PER_LOOK]
+                for name in names:
+                    for page in range(1, cfg.max_pages + 1):
+                        if stop["now"] or self._shutting_down:
+                            break
+                        url = f"{base}/api/videos?stars={quote(name)}&sort=-releaseDate&limit={PAGE}&page={page}"
+                        try:
+                            answer = await client.fetch_json(url)
+                        except Exception as exc:  # noqa: BLE001
+                            errors += 1
+                            logger.warning("Radar: reading {}'s videos failed: {}", name, exc)
+                            break
+                        items = (answer.get("data") or answer.get("videos") or []) if isinstance(answer, dict) else []
+                        state["page"] += 1
+                        if take(items, ("releaseDate", "uploadDate", "createdAt")) or not more_pages(answer, items):
+                            break
             ids = list(candidates)
             state.update(stage=L("Reading the videos' details"), done=0, total=max(1, -(-len(ids) // BULK)))
             known = await asyncio.to_thread(self.derived.radar_ids)
+            before = ({r["id"]: r for r in await asyncio.to_thread(self.derived.radar_rows, 0)} if only is not None else {})
             for k in range(0, len(ids), BULK):
                 if stop["now"] or self._shutting_down:
                     break
@@ -266,13 +334,18 @@ class RadarMixin:
                         continue
                     if cfg.min_minutes and (slim["seconds"] or 0) < cfg.min_minutes * 60:
                         continue
-                    matched = sorted(match(slim["stars"]))
-                    if not matched:      # its details don't list a favourite after all
+                    listed, written = match(slim["stars"], slim["title"], slim["description"])
+                    matched = sorted(listed | written)
+                    if not matched:      # its details don't list or name a favourite after all
                         continue
+                    if written:          # found by a name in the title / description only
+                        slim["named"] = sorted(written)
                     for key in matched:
                         per_person[people[key]["name"]] = per_person.get(people[key]["name"], 0) + 1
                     if self._radar_downloaded(slim["id"]):
                         slim = {k: slim.get(k) for k in KEPT} | {"kept": True}
+                    if only is not None:   # the daily look may know this video for more people: keep them
+                        slim, matched = self._radar_merge_people(slim, matched, before.get(slim["id"]))
                     rows.append((slim["id"], slim, matched, uploaded))
                     new += slim["id"] not in known
                 state["done"] += 1
@@ -284,20 +357,25 @@ class RadarMixin:
                 await self._radar_save_media([r[1] for r in rows if not r[1].get("kept")], client, state, stop)
             await asyncio.to_thread(self._radar_tidy_media)
             self.radar_hosts_changed()
-            if not errors and not stop["now"] and newest:
-                self.db.set_app_state("radar_scan", mark | {"newest": max(newest, float(scan.get("newest") or 0)), "at": now})
-            last = {"at": now, "read": state["read"], "pages": state["page"], "back_to": oldest, "found": len(rows),
-                    "new": new, "limited": limited, "incremental": incremental, "errors": errors,
-                    "stopped": stop["now"], "favourites": len(people), "per_performer": per_person}
-            self.db.set_app_state("radar_last", last)
+            if only is None:
+                if not errors and not stop["now"] and newest:
+                    self.db.set_app_state("radar_scan", mark | {"newest": max(newest, float(scan.get("newest") or 0)), "at": now})
+                last = {"at": now, "read": state["read"], "pages": state["page"], "back_to": oldest, "found": len(rows),
+                        "new": new, "limited": limited, "incremental": incremental, "errors": errors,
+                        "stopped": stop["now"], "favourites": len(people), "per_performer": per_person}
+                self.db.set_app_state("radar_last", last)
             self.db._note_change(["radar"])
-        if cfg.notify and rows:
+        if cfg.notify and rows and only is None:
             self._radar_notify([r for r in rows if r[0] not in known])
         back = datetime.fromtimestamp(oldest).strftime("%Y-%m-%d %H:%M") if oldest else "-"
         found = ", ".join(f"{n} {c}" for n, c in sorted(per_person.items(), key=lambda x: (-x[1], x[0].casefold())))
-        logger.info("Radar: read {} uploads on {} page(s) back to {} ({}) for {} favourite(s) -- {} found{}",
-                    state["read"], state["page"], back, "since the last look" if incremental else "the whole window",
-                    len(people), len(rows), f": {found}" if found else "")
+        if only is None:
+            logger.info("Radar: read {} uploads on {} page(s) back to {} ({}) for {} favourite(s) -- {} found{}",
+                        state["read"], state["page"], back, "since the last look" if incremental else "the whole window",
+                        len(people), len(rows), f": {found}" if found else "")
+        else:
+            logger.info("Radar: looked for {} ({} uploads on {} page(s), back to {}) -- {} found, {} new",
+                        who, state["read"], state["page"], back, len(rows), new)
         if limited:
             logger.warning("Radar: stopped at the page limit ({} pages) before reaching {} days back -- raise "
                            "'Pages per look' (Server Settings -> Radar) to read further", cfg.max_pages, cfg.days)
@@ -312,19 +390,40 @@ class RadarMixin:
             result["stopped"] = True
         return result
 
+    @staticmethod
+    def _radar_merge_people(slim: dict, matched: list[str], old: Optional[dict]) -> tuple[dict, list[str]]:
+        """A one-performer look must not drop the other favourites the daily look found this video
+        for. "named" stays the people found only by a name in the title / description."""
+        if not old:
+            return slim, matched
+        new_named, old_named = set(slim.get("named") or []), set(old["data"].get("named") or [])
+        listed = (set(matched) - new_named) | (set(old["people"]) - old_named)
+        people = sorted(set(matched) | set(old["people"]))
+        named = (new_named | old_named) - listed
+        slim = {k: v for k, v in slim.items() if k != "named"} | ({"named": sorted(named)} if named else {})
+        return slim, people
+
     def _radar_notify(self, new_rows: list[tuple]) -> None:
-        """One notification per user with new videos of their favourites."""
+        """After a look: one notification per user with new videos of their favourites -- how many,
+        and for whom (4.1.0). Server Settings -> Radar -> Notifications; each user's toasts in
+        My Settings -> Notifications -> Radar."""
         if not new_rows:
             return
+        names = {k: p["name"] for k, p in self._radar_people().items()}
         users = {uid for uid, _k, _n in self.db.all_favorite_performers()}
         for uid in users:
             keys = self._radar_user_keys(uid)
             mine = [r for r in new_rows if keys & set(r[2]) and r[0] not in self._items]
             if not mine:
                 continue
-            title = (L("Radar: {title}", title=mine[0][1]["title"]) if len(mine) == 1
-                     else L("Radar: {n} new videos with your favourite performers", n=len(mine)))
-            notify("radar", "info", title, link="/radar", user_id=uid)
+            per: dict[str, int] = {}
+            for r in mine:
+                for k in sorted(keys & set(r[2])):
+                    per[names.get(k, k)] = per.get(names.get(k, k), 0) + 1
+            who = " · ".join(f"{n} {c}" for n, c in sorted(per.items(), key=lambda x: (-x[1], x[0].casefold())))
+            title = (L("New on the Radar: {title}", title=mine[0][1]["title"]) if len(mine) == 1
+                     else L("{n} new videos with your favourite performers on the Radar", n=len(mine)))
+            notify("radar", "info", title, body=who, link="/radar", user_id=uid)
 
     def request_radar_now(self) -> None:
         """Run now (Radar page, admins): the system job, so it shows on the Scheduler and Tasks."""
@@ -433,7 +532,9 @@ class RadarMixin:
             for k in mine:
                 counts[k] = counts.get(k, 0) + 1
             v = {**row["data"], "found_at": row["found_at"], "uploaded_ts": row["uploaded"],
-                 "people": [names.get(k, k) for k in mine], "in_library": in_library, "hidden": is_hidden}
+                 "people": [names.get(k, k) for k in mine], "in_library": in_library, "hidden": is_hidden,
+                 # 4.1.0: whose name is only in the title / description (not in its performer list)
+                 "named": [names.get(k, k) for k in mine if k in set(row["data"].get("named") or ())]}
             if in_library:
                 v.update(self._radar_from_library(item))
             if v.get("library_state") != "done":

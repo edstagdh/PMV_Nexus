@@ -852,14 +852,17 @@ existing install the admin ticks it in **Users → Roles → user** (or for a gr
 **Mosaic** in the sidebar (or the last button of the library's layout switch) shows the library as an endless
 wall of posters that goes on in every direction, the same videos repeating. From the library it takes the search,
 filters and sort you have; on the wall itself **Filters** (or **F**) and the search box change them, and **🔀**
-shuffles. **Drag** (or swipe) to move it and let go to fling it, scroll with the wheel or move one poster at a time
-with the **arrow keys**; the poster in the middle is picked — its title is at the bottom, and after a moment its hover
-preview plays. **Enter** or a double-click opens its page (or plays it full screen — your choice), **Esc** goes back to
-the library. **−** and **+** make the posters smaller or larger. The bar hides itself while you browse.
+shuffles. **Drag** (or swipe) to move it and let go to fling it, or scroll with the wheel: it glides on and slows down
+until it stops, wherever that is (4.1.0). The poster **under the mouse** is picked — its title is at the bottom, and
+after a moment its preview plays (only that one, and not while the wall is still moving) — and **a click** opens its
+page (or plays it full screen — your choice). On a touch screen a tap picks a poster and a second tap opens it. For a
+keyboard or a TV remote, the **arrow keys** move one poster at a time and pick the one in the middle, and **Enter**
+opens it. **Esc** goes back to the library. Played full screen, a video uses the library's player (its volume,
+controls and shortcuts); **Esc** or ✕ closes it and you're back on the wall. **−** and **+** make the posters smaller or larger. The bar hides itself while you browse.
 
 **My Settings → Mosaic view:** poster size and shape (wide 16 : 9 — the default, as most videos are —, tall or
 square), titles under the posters, the
-preview and how soon it starts, what Enter does, the order (the library's or shuffled), how many videos at most
+preview and how soon it starts, what a click or Enter does, the order (the library's or shuffled), how many videos at most
 (up to 5,000) and how fast the wall moves.
 
 ### Radar (4.0.0)
@@ -877,8 +880,10 @@ each has; click one to see only theirs. Sort by newest, most viewed, most liked,
 it. Once it's downloaded the card stays, greyed out, with the library's title and pictures — clicking it opens the
 video in your library (or Server Settings → Radar can leave downloaded videos out).
 
-Click a video for its details: it **plays straight from PMVHaven** in your browser, in the qualities PMVHaven has
-(Automatic picks by your connection; **Original file** plays the file itself), with its length, quality, views, likes,
+Click a video for its details: it **plays straight from PMVHaven** in the library's player (4.1.0: the same controls
+and starting volume; it waits for you to press play unless My Settings → Radar → Play when opened is on; no 720p,
+download, search-this-frame, picture-in-picture or speed), in the qualities PMVHaven has — chosen under the player
+(Automatic picks by your connection; **Original file** plays the file itself) — with its length, quality, views, likes,
 rating, performers, tags, music and description. **Add to library** downloads it like any added video; **Open on
 PMVHaven** opens its page; **Hide** takes it off your Radar (**Show hidden** brings hidden ones back).
 
@@ -900,13 +905,26 @@ details in batches and keeps the ones uploaded in the window that are long enoug
 window; after that a look reads only what's new since the last one (a day back past it, to be safe) — the whole
 window again when the favourites, the days or Other names change. At 30–150 uploads a day that's a few pages. The
 page says what the last look read ("Read 1,240 uploads back to … · 3 with favourites"), and the log has a line per
-look with what was found for whom. (4.0.0 searched PMVHaven per performer; its performer filter answers nothing, so
-4.0.0's Radar stayed empty.) What it finds is kept by the app (the page never asks PMVHaven for the
+look with what was found for whom. (4.0.0 searched PMVHaven per performer through its search, which ignores the
+performer filter, so 4.0.0's Radar stayed empty.)
+
+**Names in the title or description (4.1.0):** a video also counts when its title or description has a favourite's
+**whole name** — "Angela White" finds "ANGELA WHITE & AFROJACK", but "Angel White", "Angela" or "White" alone never
+match (case and accents don't matter; with Other names, aliases count the same way, one-word ones from 6 letters).
+Such a performer shows dashed on the card ("in the title"), and the details list them under **Named in the title or
+description**, as PMVHaven doesn't list them as performers of that video.
+
+**Look for one performer (4.1.0):** pick a favourite at the top of the Radar and press **Look for … now** (or **Look
+on the Radar** on their performer page) to ask PMVHaven for just their videos in the Radar's days, right away —
+PMVHaven's performer filter (up to 3 of the spellings favourited), newest first, until the window's start. It adds to what the Radar shows, doesn't notify and doesn't change what the daily look has read.
+Only for your own favourites. What it finds is kept by the app (the page never asks PMVHaven for the
 list), with each video's thumbnail and hover preview saved in the generated files folder (`.radar`) — a few hundred
 KB a video — so the page doesn't load them from PMVHaven every time. They're deleted when the video is downloaded
 (the library has its own) or forgotten. Every user's favourites are looked up together, each person once however many
-spellings were favourited. Each user gets one notification when new videos of their favourites are found (My
-Settings → Notifications → Radar). Admins can **Look now** on the page.
+spellings were favourited. Each user gets one notification when new videos of their favourites are found —
+"3 new videos with your favourite performers on the Radar", with how many for whom ("Aurora Vale 2 · Mira Stone 1") —
+switched off for everyone under Server Settings → Radar → Notifications, or for yourself under My Settings →
+Notifications → Radar. Admins can **Look now** on the page.
 
 **Server Settings → Radar** (admins): on/off; how many days count as new (1–30); how long found videos are kept
 (1–90 days); **pages per look** (1–500, 100 uploads each; a look stops there even if it hasn't reached the start of

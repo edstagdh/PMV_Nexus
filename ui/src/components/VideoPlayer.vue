@@ -35,6 +35,10 @@ const props = defineProps({
   shape: String,         // "1920x1080" (from the library): turns the phone before the video has loaded
   hasNext: Boolean,      // a playlist has a next video (the Next button)
   duration: Number,      // seconds, from the library (saving my place works while converting too)
+  // 4.1.0: a video from outside the library (the Radar): the caller plays it into the <video>
+  // itself (hls.js, see radar/RadarPlayer.vue); same look and volume, but no 720p, download,
+  // search-this-frame, picture-in-picture, speed, stuck-playback reloads or watch tracking.
+  outside: Boolean,
 });
 let stopWatch = null;
 let stopReport = null;
@@ -299,6 +303,17 @@ function setStoryboard(v) {
   if (track.track) track.track.mode = "hidden"; // load the cues without showing anything
 }
 
+// Starting volume (3.2.0, My Settings -> Video page): the one this browser last used, or
+// always the set one; a browser that never changed it starts at the set one (default 10 %).
+// Phones play at full volume and use their own volume buttons.
+function startVolume(v) {
+  const mobile = window.matchMedia("(max-width: 64rem)").matches;
+  const saved = parseFloat(localStorage.getItem(VOLUME_KEY));
+  const start = Number.isFinite(session.prefs.startVolume) ? session.prefs.startVolume / 100 : DEFAULT_VOLUME;
+  v.volume = mobile ? 1 : session.prefs.rememberVolume !== false && Number.isFinite(saved) ? saved : start;
+  showVolume();
+}
+
 function load(src) {
   const v = videoEl.value;
   if (!v || !src) return;
@@ -319,16 +334,9 @@ function load(src) {
   reassertOrientation();
   setStoryboard(v);
   downloadSrc = src;
-  const mobile = window.matchMedia("(max-width: 64rem)").matches;
-  const saved = parseFloat(localStorage.getItem(VOLUME_KEY));
   v.addEventListener("loadedmetadata", () => {
     if (seq !== loadSeq) return;   // an older load's handler (that source was replaced before it loaded)
-    // Starting volume (3.2.0, My Settings -> Video page): the one this browser last used, or
-    // always the set one; a browser that never changed it starts at the set one (default 10 %).
-    // Phones play at full volume and use their own volume buttons.
-    const start = Number.isFinite(session.prefs.startVolume) ? session.prefs.startVolume / 100 : DEFAULT_VOLUME;
-    v.volume = mobile ? 1 : session.prefs.rememberVolume !== false && Number.isFinite(saved) ? saved : start;
-    showVolume();
+    startVolume(v);
     if (v.videoWidth && v.videoHeight) aspect.value = `${v.videoWidth} / ${v.videoHeight}`;
     // Sound but no picture: the browser can't decode the video track.
     else if (!live && props.itemId && !fellBack) { fellBack = true; goLive(0, t("This browser can't show this video's picture — converting it to 720p while you watch")); }
@@ -526,6 +534,17 @@ onMounted(async () => {
   v.addEventListener("ended", () => { if (abB !== null) { v.currentTime = abA; v.play().catch(() => {}); } });
   v.addEventListener("seeked", () => emit("timeupdate"));
   v.addEventListener("volumechange", onVolume);
+  if (props.outside) {
+    v.disablePictureInPicture = true;   // also its "i" hotkey
+    // each source the caller loads (a quality or the original file) starts at the library's volume
+    v.addEventListener("loadedmetadata", () => {
+      startVolume(v);
+      if (v.videoWidth && v.videoHeight) aspect.value = `${v.videoWidth} / ${v.videoHeight}`;
+    });
+    v.addEventListener("ratechange", () => { if (v.playbackRate !== 1) v.playbackRate = 1; }); // no speed here
+    emit("ready", v);
+    return;
+  }
   v.addEventListener("error", onMediaError);
   stopWatch = trackWatching(v, () => props.itemId);  // watched time for the Stats page
   stopReport = reportPlaying(v, () => props.itemId); // Currently Playing (just the video, never who)
@@ -534,7 +553,7 @@ onMounted(async () => {
   stallTimer = setInterval(checkStall, STALL_EVERY);
   emit("ready", v);
 });
-watch(() => props.src, (src) => load(src));
+watch(() => props.src, (src) => { if (!props.outside) load(src); });
 watch(() => props.queueActive, () => { applyLoop(); renderNext(); });
 watch(() => props.hasNext, renderNext);
 watch(() => session.prefs.touchSides, applyGestures);
@@ -559,7 +578,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="player" :style="{ '--ar': aspect }">
     <video-player dir="ltr">
-      <pmv-video-skin ref="skinEl" class="skin" :compact.attr="compact || null">
+      <pmv-video-skin ref="skinEl" class="skin" :compact.attr="compact || null" :outside.attr="outside || null">
         <video ref="videoEl" :data-item-id="itemId" playsinline preload="metadata" />
       </pmv-video-skin>
     </video-player>
