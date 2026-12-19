@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-labelledby="t d">
   <title id="t">What's new in PMV Nexus 4.0</title>
-  <desc id="d">Radar, the poster wall, details written into the video files, going back to an earlier version, a lighter app at rest, and release posts on Telegram.</desc>
+  <desc id="d">Radar, the mosaic view, details written into the video files, going back to an earlier version, a lighter app at rest, and release posts on Telegram.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d0d12"/><stop offset="1" stop-color="#1a1210"/></linearGradient>
     <linearGradient id="badge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#f43f5e"/></linearGradient>
@@ -29,7 +29,7 @@
   <g transform="translate(420 80)">
     <rect class="card" width="360" height="140" rx="14"/>
     <g transform="translate(22 22)" class="ico" stroke="#f97316"><rect x="1" y="1" width="9" height="13" rx="2"/><rect x="12" y="1" width="9" height="13" rx="2"/><rect x="23" y="1" width="9" height="13" rx="2"/><rect x="1" y="18" width="9" height="13" rx="2"/><rect x="12" y="18" width="9" height="13" rx="2"/><rect x="23" y="18" width="9" height="13" rx="2"/></g>
-    <text class="h" x="68" y="44">Poster wall</text>
+    <text class="h" x="68" y="44">Mosaic view</text>
     <text class="p" x="22" y="82">Your library as an endless wall of posters:</text>
     <text class="p" x="22" y="102">drag, fling and filter it, preview on hover,</text>
     <text class="p" x="22" y="122">open or play with one key.</text>

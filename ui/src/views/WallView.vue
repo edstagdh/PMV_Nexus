@@ -887,7 +887,7 @@ async function load() {
     if (p) { focus.value = p.id; panelOpen.value = true; }
     await nextTick();
     build();
-  } catch (err) { if (of.value === want) error.value = err.message || t("Could not load The Wall"); }
+  } catch (err) { if (of.value === want) error.value = err.message || t("Could not load Connections"); }
 }
 watch(of, load);
 let ro = null;
@@ -960,8 +960,8 @@ onBeforeUnmount(() => {
       <button v-if="focus" class="btn btn-sm btn-primary" :disabled="picking || !myVideos.length" @click="pickForMe"><Icon name="dice" :size="14" />{{ $t("Random") }}</button>
       <button v-if="focus" class="btn btn-sm" :disabled="picking" @click="setFocus(null)"><Icon name="back" :size="14" />{{ tagsMode ? $t("All tags") : $t("Everyone") }}</button>
       <span class="bar-end">
-        <button class="btn btn-ghost btn-icon btn-sm" :class="{ active: helpOpen }" :aria-expanded="helpOpen" :aria-label="$t('How The Wall works')"
-                :title="$t('How The Wall works')" @click="toggleHelp()"><Icon name="help" :size="16" /></button>
+        <button class="btn btn-ghost btn-icon btn-sm" :class="{ active: helpOpen }" :aria-expanded="helpOpen" :aria-label="$t('How Connections works')"
+                :title="$t('How Connections works')" @click="toggleHelp()"><Icon name="help" :size="16" /></button>
         <button class="btn btn-ghost btn-sm" :aria-expanded="panelOpen" @click="panelOpen = !panelOpen">{{ panelOpen ? $t("Hide panel") : $t("Show panel") }}</button>
       </span>
     </div>
@@ -969,8 +969,8 @@ onBeforeUnmount(() => {
     <div class="stage-wrap">
       <div ref="wrap" class="stage-box" @pointermove="onMove" @pointerdown.capture="onDown" @pointerleave="hover = null">
         <p v-if="error" class="empty">{{ error }}</p>
-        <p v-else-if="data && !data.dots.length && tagsMode" class="empty">{{ $t("No tags to show: no finished video has tags, or every tag is left out by My Settings → The Wall → Tags.") }}</p>
-        <p v-else-if="data && !data.dots.length" class="empty">{{ $t("Nobody on The Wall yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.") }}</p>
+        <p v-else-if="data && !data.dots.length && tagsMode" class="empty">{{ $t("No tags to show: no finished video has tags, or every tag is left out by My Settings → Connections → Tags.") }}</p>
+        <p v-else-if="data && !data.dots.length" class="empty">{{ $t("Nobody in Connections yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.") }}</p>
         <div v-else-if="!data" class="skeleton fill" />
         <div ref="stage" class="stage" />
 
@@ -982,9 +982,9 @@ onBeforeUnmount(() => {
           <div class="hc-text"><strong>{{ hover.v.title }}</strong><span class="muted">{{ [hover.v.creator, hover.v.length].filter(Boolean).join(" · ") }}</span></div>
         </div>
 
-        <div v-if="helpOpen" class="help card" role="dialog" :aria-label="$t('How The Wall works')">
+        <div v-if="helpOpen" class="help card" role="dialog" :aria-label="$t('How Connections works')">
           <button class="btn btn-ghost btn-icon btn-sm close" :aria-label="$t('Close')" @click="toggleHelp(false)"><Icon name="x" :size="14" /></button>
-          <h2>{{ $t("How The Wall works") }}</h2>
+          <h2>{{ $t("How Connections works") }}</h2>
           <ul>
             <li v-if="is3d()">{{ $t("Drag to turn it — any direction, all the way round. Right-drag (two fingers on a phone) moves it.") }}</li>
             <li v-else>{{ $t("Drag to move it.") }}</li>
@@ -999,8 +999,8 @@ onBeforeUnmount(() => {
             <li v-if="tagsMode">{{ $t("Click a tag to put it in the middle with all its videos. “Also their other tags” adds the other tags of those videos; “All tags” goes back.") }}</li>
             <li v-else>{{ $t("Click a performer to put them in the middle with all their videos. “Also who they’re with” adds the other performers in those videos; “Everyone” goes back.") }}</li>
             <li>{{ $t("With a mouse, point at a video to play its preview. Click (tap) it to see it in the panel and open it.") }}</li>
-            <li>{{ tagsMode ? $t("Random opens one of the tag's videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.") : $t("Random opens one of their videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.") }}</li>
-            <li><Tx msg="Almost everything here can be changed — speeds, zoom, sizes, lines, previews, what Random picks — in {settings}."><template #settings><RouterLink :to="{ name: 'settings', query: { tab: 'wall' } }">{{ $t("My Settings → The Wall") }}</RouterLink></template></Tx></li>
+            <li>{{ tagsMode ? $t("Random opens one of the tag's videos: it lights up, the view flies to it and zooms in. Click, Esc or Skip opens it at once.") : $t("Random opens one of their videos: it lights up, the view flies to it and zooms in. Click, Esc or Skip opens it at once.") }}</li>
+            <li><Tx msg="Almost everything here can be changed — speeds, zoom, sizes, lines, previews, what Random picks — in {settings}."><template #settings><RouterLink :to="{ name: 'settings', query: { tab: 'wall' } }">{{ $t("My Settings → Connections") }}</RouterLink></template></Tx></li>
           </ul>
         </div>
 
@@ -1044,7 +1044,7 @@ onBeforeUnmount(() => {
           <ul class="list">
             <li v-for="c in picked.cast" :key="c"><button @click="setFocus(c)"><span>{{ byId[c]?.name }}</span><span class="n">{{ $tn("{n} video", "{n} videos", byId[c]?.videos || 0) }}</span></button></li>
           </ul>
-          <p v-if="tagsMode && detail && detail.tags?.length > picked.cast.length" class="muted small">{{ $tn("{n} more tag isn't on The Wall (My Settings → The Wall → Tags).", "{n} more tags aren't on The Wall (My Settings → The Wall → Tags).", detail.tags.length - picked.cast.length) }}</p>
+          <p v-if="tagsMode && detail && detail.tags?.length > picked.cast.length" class="muted small">{{ $tn("{n} more tag isn't shown in Connections (My Settings → Connections → Tags).", "{n} more tags aren't shown in Connections (My Settings → Connections → Tags).", detail.tags.length - picked.cast.length) }}</p>
         </template>
         <template v-else-if="me">
           <button class="btn btn-ghost btn-icon btn-sm close" :aria-label="tagsMode ? $t('All tags') : $t('Everyone')" @click="setFocus(null)"><Icon name="x" :size="14" /></button>
@@ -1058,7 +1058,7 @@ onBeforeUnmount(() => {
             <RouterLink :to="dotPage(me.id)" class="btn btn-sm">{{ tagsMode ? $t("In the library") : $t("Profile") }}</RouterLink>
           </div>
           <p class="muted small">{{ $t("Picks: {how}", { how: $t(PICK_MODES[session.prefs.wallPick]) }) }} · <RouterLink :to="{ name: 'settings', query: { tab: 'wall' } }">{{ $t("change") }}</RouterLink></p>
-          <p v-if="myVideos.length > MAX_FOCUS_VIDEOS" class="muted small">{{ tagsMode ? $t("The Wall shows {n} of the tag's {total} videos (My Settings → The Wall).", { n: MAX_FOCUS_VIDEOS, total: myVideos.length }) : $t("The Wall shows {n} of their {total} videos (My Settings → The Wall).", { n: MAX_FOCUS_VIDEOS, total: myVideos.length }) }}</p>
+          <p v-if="myVideos.length > MAX_FOCUS_VIDEOS" class="muted small">{{ tagsMode ? $t("Connections shows {n} of the tag's {total} videos (My Settings → Connections).", { n: MAX_FOCUS_VIDEOS, total: myVideos.length }) : $t("Connections shows {n} of their {total} videos (My Settings → Connections).", { n: MAX_FOCUS_VIDEOS, total: myVideos.length }) }}</p>
           <template v-if="coStars.length">
             <h3>{{ tagsMode ? $t("Most often together with") : $t("Most often with") }}</h3>
             <ul class="list">

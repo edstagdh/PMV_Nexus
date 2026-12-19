@@ -25,7 +25,7 @@ async function save() {
 <template>
   <section v-if="cfg" class="card panel">
     <h2>{{ $t("Radar") }}</h2>
-    <p class="help-text">{{ $t("The Radar page lists new PMVHaven videos with each user's favourite performers (♥ on a performer's page). A Scheduler job looks them up on PMVHaven's public API once a day (when: Management → Scheduler → \"Radar: new videos with favourite performers\"); your PMVHaven API key and the proxy are used when they're set. Videos play straight from PMVHaven — nothing is downloaded until someone adds one to the library.") }}</p>
+    <p class="help-text">{{ $t("The Radar page lists new PMVHaven videos with each user's favourite performers (♥ on a performer's page). A Scheduler job reads PMVHaven's newest uploads through its public API once a day and picks out those with favourites (when: Management → Scheduler → \"Radar: new videos with favourite performers\"); your PMVHaven API key and the proxy are used when they're set. Videos play straight from PMVHaven — nothing is downloaded until someone adds one to the library.") }}</p>
     <div class="form-row">
       <span class="label">{{ $t("Radar") }}</span>
       <label class="switch"><input v-model="cfg.enabled" type="checkbox">{{ $t("Look for new videos") }}</label>
@@ -39,16 +39,12 @@ async function save() {
       <div class="inline-input"><input id="radar-keep" v-model.number="cfg.keep_days" type="number" min="1" max="90" class="input input-num"><span>{{ $t("days") }}</span></div>
     </div>
     <div class="form-row">
-      <label class="label" for="radar-pages">{{ $t("Search pages per performer") }}<small>{{ $t("1–5, up to 100 videos each; more only while they're still new") }}</small></label>
-      <input id="radar-pages" v-model.number="cfg.pages_per_performer" type="number" min="1" max="5" class="input input-num">
-    </div>
-    <div class="form-row">
-      <label class="label" for="radar-max">{{ $t("Performers per run") }}<small>{{ $t("All users' favourites together, at most (1–2000). Each one is one or more requests to PMVHaven.") }}</small></label>
-      <input id="radar-max" v-model.number="cfg.max_performers" type="number" min="1" max="2000" class="input input-num">
+      <label class="label" for="radar-pages">{{ $t("Pages per look") }}<small>{{ $t("1–500, 100 uploads each. A look reads PMVHaven's newest uploads until they're older than the days above (the first look the whole window, then only what's new since the last one); this stops it earlier.") }}</small></label>
+      <input id="radar-pages" v-model.number="cfg.max_pages" type="number" min="1" max="500" class="input input-num">
     </div>
     <div class="form-row">
       <span class="label">{{ $t("Other names") }}</span>
-      <label class="switch"><input v-model="cfg.other_names" type="checkbox">{{ $t("Also look up the other names a favourite was saved under (up to 3)") }}</label>
+      <label class="switch"><input v-model="cfg.other_names" type="checkbox">{{ $t("Also match a favourite's other names: the aliases of the performer profile they're linked to") }}</label>
     </div>
     <div class="form-row">
       <label class="label" for="radar-min">{{ $t("Shortest video") }}<small>{{ $t("0 = any length") }}</small></label>

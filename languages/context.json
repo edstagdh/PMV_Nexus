@@ -107,7 +107,7 @@
  "1–30 days": [
   "ui/src/components/admin/RadarSettings.vue"
  ],
- "1–5, up to 100 videos each; more only while they're still new": [
+ "1–500, 100 uploads each. A look reads PMVHaven's newest uploads until they're older than the days above (the first look the whole window, then only what's new since the last one); this stops it earlier.": [
   "ui/src/components/admin/RadarSettings.vue"
  ],
  "1–63. Lower = better and bigger. 28–35 is typical; default 32.": [
@@ -668,9 +668,6 @@
  "All up to date": [
   "ui/src/components/admin/EmbedPanel.vue"
  ],
- "All users' favourites together, at most (1–2000). Each one is one or more requests to PMVHaven.": [
-  "ui/src/components/admin/RadarSettings.vue"
- ],
  "All {n} in the library": [
   "ui/src/views/PerformerView.vue"
  ],
@@ -713,7 +710,7 @@
  "Also learn their face from the sites' other photos (only photos with one sharp face; the photos aren't kept)": [
   "ui/src/views/admin/FacesView.vue"
  ],
- "Also look up the other names a favourite was saved under (up to 3)": [
+ "Also match a favourite's other names: the aliases of the performer profile they're linked to": [
   "ui/src/components/admin/RadarSettings.vue"
  ],
  "Also the app's other folders: performer photos (from the sites and your own), playlist covers, and the Generated files folder when it has its own — files there that no performer, playlist or video uses.": [
@@ -1833,6 +1830,18 @@
  "Connected.": [
   "ui/src/views/admin/BackupsView.vue"
  ],
+ "Connections": [
+  "ui/src/components/AppSidebar.vue",
+  "ui/src/router.js",
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/SettingsView.vue"
+ ],
+ "Connections shows {n} of the tag's {total} videos (My Settings → Connections).": [
+  "ui/src/views/WallView.vue"
+ ],
+ "Connections shows {n} of their {total} videos (My Settings → Connections).": [
+  "ui/src/views/WallView.vue"
+ ],
  "Console (the server window)": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -2034,6 +2043,9 @@
  "Could not load": [
   "ui/src/components/dialogs/SongsDialog.vue"
  ],
+ "Could not load Connections": [
+  "ui/src/views/WallView.vue"
+ ],
  "Could not load credentials": [
   "ui/src/components/admin/CredentialsPanel.vue"
  ],
@@ -2101,9 +2113,6 @@
  ],
  "Could not load the videos": [
   "ui/src/views/PosterWallView.vue"
- ],
- "Could not load The Wall": [
-  "ui/src/views/WallView.vue"
  ],
  "Could not load this page": [
   "ui/src/views/HelpView.vue"
@@ -4037,6 +4046,9 @@
  "How close it starts. 100 % shows everything; more starts closer.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "How Connections works": [
+  "ui/src/views/WallView.vue"
+ ],
  "How far a drag turns it.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -4076,9 +4088,6 @@
  "How the duplicate scan on the {link1} page compares videos. Changing the method or thresholds makes the next scan compare everything again; changing the sample count or audio check also re-reads every file.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
- "How The Wall works": [
-  "ui/src/views/WallView.vue"
- ],
  "How to start it": [
   "ui/src/components/admin/RollbackPanel.vue"
  ],
@@ -4099,6 +4108,9 @@
  ],
  "in": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "In Connections": [
+  "ui/src/views/PerformerView.vue"
  ],
  "In Filters, show each codec once — AV1, AVC, HEVC… — instead of every version (“AV1 (Main@L4.0)”, “AV1 (Main@L5.1)”…). Picking one finds all its versions.": [
   "ui/src/views/SettingsView.vue"
@@ -4836,9 +4848,6 @@
  "Looking up perceptual hashes": [
   "backend/library_mixins/scene_matching.py"
  ],
- "Looking up performers": [
-  "backend/library_mixins/radar.py"
- ],
  "Looking up PMVHaven links": [
   "backend/library_mixins/scene_matching.py"
  ],
@@ -5269,6 +5278,19 @@
  "More than {max} keys were pressed — only the first {max} were kept.": [
   "ui/src/components/PanicKeysSetting.vue"
  ],
+ "Mosaic": [
+  "ui/src/components/AppSidebar.vue"
+ ],
+ "Mosaic view": [
+  "ui/src/components/AppSidebar.vue",
+  "ui/src/router.js",
+  "ui/src/views/LibraryView.vue",
+  "ui/src/views/PosterWallView.vue",
+  "ui/src/views/SettingsView.vue"
+ ],
+ "Mosaic view: these videos as an endless mosaic of posters": [
+  "ui/src/views/LibraryView.vue"
+ ],
  "Most liked": [
   "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue"
@@ -5421,7 +5443,7 @@
   "ui/src/views/SettingsView.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
- "My Settings → The Wall": [
+ "My Settings → Connections": [
   "ui/src/views/WallView.vue"
  ],
  "Name": [
@@ -5807,7 +5829,7 @@
  "No such segment": [
   "backend/transcode.py"
  ],
- "No tags to show: no finished video has tags, or every tag is left out by My Settings → The Wall → Tags.": [
+ "No tags to show: no finished video has tags, or every tag is left out by My Settings → Connections → Tags.": [
   "ui/src/views/WallView.vue"
  ],
  "No ThePornDB API key (Server Settings → Credentials → ThePornDB)": [
@@ -5869,12 +5891,12 @@
  "Nobody has favourite performers yet": [
   "backend/library_mixins/radar.py"
  ],
+ "Nobody in Connections yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.": [
+  "ui/src/views/WallView.vue"
+ ],
  "Nobody matches.": [
   "ui/src/components/PerformerMerge.vue",
   "ui/src/views/PerformersView.vue"
- ],
- "Nobody on The Wall yet: it shows performers linked to ThePornDB, FansDB or StashDB, or with details, photos or a gender set on their page.": [
-  "ui/src/views/WallView.vue"
  ],
  "Nobody to suggest: no face looks enough like a performer who isn't on the video already.": [
   "ui/src/components/faces/FacesOnVideo.vue"
@@ -6248,7 +6270,7 @@
  "Ocean": [
   "ui/src/views/SettingsView.vue"
  ],
- "Of the videos. A tag on most videos (like PMV) would join almost everything; The Wall lists the ones left out. 100 % keeps them all.": [
+ "Of the videos. A tag on most videos (like PMV) would join almost everything; Connections lists the ones left out. 100 % keeps them all.": [
   "ui/src/views/SettingsView.vue"
  ],
  "Off": [
@@ -6307,9 +6329,6 @@
  ],
  "On the video": [
   "ui/src/views/SettingsView.vue"
- ],
- "On The Wall": [
-  "ui/src/views/PerformerView.vue"
  ],
  "On this site the browser doesn't act on these keys (outside text fields).": [
   "ui/src/components/PanicKeysSetting.vue"
@@ -6657,9 +6676,15 @@
   "ui/src/components/faces/FacesOnVideo.vue",
   "ui/src/views/admin/FacesView.vue"
  ],
+ "page {page} · {read} uploads, back to {back} · {found} with favourites": [
+  "backend/library_mixins/radar.py"
+ ],
  "Pages": [
   "ui/src/components/PageNav.vue",
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Pages per look": [
+  "ui/src/components/admin/RadarSettings.vue"
  ],
  "Panels": [
   "ui/src/views/SettingsView.vue"
@@ -6832,9 +6857,6 @@
  ],
  "Performers or Tags at the top: what the dots are.": [
   "ui/src/views/WallView.vue"
- ],
- "Performers per run": [
-  "ui/src/components/admin/RadarSettings.vue"
  ],
  "Performers recognised in videos by their face: the faces in each video's seekbar previews, thumbnail and frames are compared with the photos of the performers in your library. Everything happens on this computer; nothing is sent anywhere. Approving a match adds the performer to the video's performers; Undo or Not them takes them off again.": [
   "ui/src/views/admin/FacesView.vue"
@@ -7109,6 +7131,9 @@
  "PMVHaven couldn't be reached -- try again later": [
   "backend/library_mixins/upload_link.py"
  ],
+ "PMVHaven didn't answer every request — see the log": [
+  "ui/src/views/RadarView.vue"
+ ],
  "PMVHaven doesn't offer this video's file.": [
   "ui/src/components/radar/RadarPlayer.vue"
  ],
@@ -7188,16 +7213,6 @@
  ],
  "Poster size": [
   "ui/src/views/SettingsView.vue"
- ],
- "Poster wall": [
-  "ui/src/components/AppSidebar.vue",
-  "ui/src/router.js",
-  "ui/src/views/LibraryView.vue",
-  "ui/src/views/PosterWallView.vue",
-  "ui/src/views/SettingsView.vue"
- ],
- "Poster wall: these videos as an endless wall of posters": [
-  "ui/src/views/LibraryView.vue"
  ],
  "Posters": [
   "ui/src/views/SettingsView.vue"
@@ -7409,10 +7424,10 @@
  "Random from all related": [
   "ui/src/views/SettingsView.vue"
  ],
- "Random opens one of the tag's videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.": [
+ "Random opens one of the tag's videos: it lights up, the view flies to it and zooms in. Click, Esc or Skip opens it at once.": [
   "ui/src/views/WallView.vue"
  ],
- "Random opens one of their videos: it lights up, The Wall flies to it and zooms in. Click, Esc or Skip opens it at once.": [
+ "Random opens one of their videos: it lights up, the view flies to it and zooms in. Click, Esc or Skip opens it at once.": [
   "ui/src/views/WallView.vue"
  ],
  "random order": [
@@ -7564,6 +7579,9 @@
  "Read the thumbnail": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Read {read} uploads back to {date} · {found} with favourites": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Read {when}: {n} faces found.": [
   "ui/src/components/faces/FacesOnVideo.vue"
  ],
@@ -7593,6 +7611,9 @@
  ],
  "Reading photos": [
   "backend/library_mixins/face_refs.py"
+ ],
+ "Reading PMVHaven's newest uploads": [
+  "backend/library_mixins/radar.py"
  ],
  "Reading the Babepedia page of {name}": [
   "backend/library_mixins/babepedia_links.py"
@@ -8367,9 +8388,6 @@
  "Search frame": [
   "ui/src/lib/pmvSkin.js"
  ],
- "Search pages per performer": [
-  "ui/src/components/admin/RadarSettings.vue"
- ],
  "Search performers": [
   "ui/src/components/PerformerMerge.vue"
  ],
@@ -8779,7 +8797,7 @@
  "Shown first": [
   "ui/src/components/PerformerPhotos.vue"
  ],
- "Shows the 3D / 2D switch on The Wall. Off: it's always 3D (flat only on a browser that can't draw 3D).": [
+ "Shows the 3D / 2D switch in Connections. Off: it's always 3D (flat only on a browser that can't draw 3D).": [
   "ui/src/views/SettingsView.vue"
  ],
  "Shuffle": [
@@ -9145,6 +9163,9 @@
  ],
  "Stopped after {done} videos: {error}": [
   "backend/library_mixins/songs.py"
+ ],
+ "stopped at the page limit (Server Settings → Radar)": [
+  "ui/src/views/RadarView.vue"
  ],
  "stopped before the end": [
   "ui/src/components/admin/FileCheckPanel.vue"
@@ -9756,6 +9777,9 @@
  "The lowest quality (saves data)": [
   "ui/src/components/admin/RadarSettings.vue"
  ],
+ "The mosaic repeats endlessly in every direction; more videos means fewer repeats but takes longer to open.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "The new folder can't be inside the old one, or the other way round": [
   "backend/library_mixins/app_folders.py"
  ],
@@ -9798,7 +9822,7 @@
  "The performer job is missing from the Scheduler — restart the app": [
   "backend/routers/performers.py"
  ],
- "The picked video lights up, The Wall flies to it and zooms in, then the video opens. Off: the video opens right away. Click, Esc or Skip opens it at once.": [
+ "The picked video lights up, the view flies to it and zooms in, then the video opens. Off: the video opens right away. Click, Esc or Skip opens it at once.": [
   "ui/src/views/SettingsView.vue"
  ],
  "The picture at {time} will be saved as the thumbnail.": [
@@ -9831,6 +9855,9 @@
  "The proxy is turned on but has no address (Server Settings → Proxy)": [
   "backend/pmv_client.py"
  ],
+ "The Radar hasn't looked yet. It looks once a day (Management → Scheduler).": [
+  "ui/src/views/RadarView.vue"
+ ],
  "The Radar is switched off.": [
   "ui/src/views/RadarView.vue"
  ],
@@ -9840,7 +9867,7 @@
  "The Radar page has its own colours, so its videos (PMVHaven's, not yours) never look like your library's.": [
   "ui/src/views/SettingsView.vue"
  ],
- "The Radar page lists new PMVHaven videos with each user's favourite performers (♥ on a performer's page). A Scheduler job looks them up on PMVHaven's public API once a day (when: Management → Scheduler → \"Radar: new videos with favourite performers\"); your PMVHaven API key and the proxy are used when they're set. Videos play straight from PMVHaven — nothing is downloaded until someone adds one to the library.": [
+ "The Radar page lists new PMVHaven videos with each user's favourite performers (♥ on a performer's page). A Scheduler job reads PMVHaven's newest uploads through its public API once a day and picks out those with favourites (when: Management → Scheduler → \"Radar: new videos with favourite performers\"); your PMVHaven API key and the proxy are used when they're set. Videos play straight from PMVHaven — nothing is downloaded until someone adds one to the library.": [
   "ui/src/components/admin/RadarSettings.vue"
  ],
  "The re-encoded copy didn't match the original (length, picture or sound), so it wasn't used. The original is kept.": [
@@ -10017,21 +10044,6 @@
  ],
  "The volume a video starts at on a computer (phones use their own volume buttons).": [
   "ui/src/views/SettingsView.vue"
- ],
- "The Wall": [
-  "ui/src/components/AppSidebar.vue",
-  "ui/src/router.js",
-  "ui/src/views/PerformersView.vue",
-  "ui/src/views/SettingsView.vue"
- ],
- "The wall repeats endlessly in every direction; more videos means fewer repeats but takes longer to open.": [
-  "ui/src/views/SettingsView.vue"
- ],
- "The Wall shows {n} of the tag's {total} videos (My Settings → The Wall).": [
-  "ui/src/views/WallView.vue"
- ],
- "The Wall shows {n} of their {total} videos (My Settings → The Wall).": [
-  "ui/src/views/WallView.vue"
  ],
  "The worker process couldn't be started ({error}): heavy jobs run inside the app for now, using more of its memory. It's tried again every 10 minutes.": [
   "ui/src/views/admin/MonitoringView.vue"
@@ -11249,7 +11261,7 @@
  "What the dots are": [
   "ui/src/views/WallView.vue"
  ],
- "What the dots are when it opens: performers or tags. Switch at the top of The Wall.": [
+ "What the dots are when it opens: performers or tags. Switch at the top of Connections.": [
   "ui/src/views/SettingsView.vue"
  ],
  "What the {link1} page does with a file browsers can't play. MP4 files with a codec browsers play are kept as they are. Others are first re-packed into MP4 without touching the picture (fast, no quality loss). Only when that isn't possible is the video re-encoded — the uploader picks the codec, starting from the choice here.": [
@@ -11292,7 +11304,7 @@
  "Which details": [
   "ui/src/components/admin/EmbedSettings.vue"
  ],
- "Which of a performer's videos The Wall's Random button opens. Pressing it again gives another one.": [
+ "Which of a performer's videos the Random button in Connections opens. Pressing it again gives another one.": [
   "ui/src/views/SettingsView.vue"
  ],
  "Which related videos": [
@@ -11896,7 +11908,7 @@
  "{n} min left": [
   "ui/src/views/UploadView.vue"
  ],
- "{n} more tags aren't on The Wall (My Settings → The Wall → Tags).": [
+ "{n} more tags aren't shown in Connections (My Settings → Connections → Tags).": [
   "ui/src/views/WallView.vue"
  ],
  "{n} names": [

@@ -6,10 +6,11 @@
 
 <p align="center"><b>Your own PMV library — collected, organised and played on your own server.</b></p>
 
+<p align="center">Self-hosted · Windows · Linux · macOS</p>
+
 <p align="center">
   <a href="https://github.com/edstagdh/PMV_Nexus/releases/latest"><img src="https://img.shields.io/github/v/release/edstagdh/PMV_Nexus?label=release&color=f97316" alt="Latest release"></a>
   <a href="https://github.com/edstagdh/PMV_Nexus/releases"><img src="https://img.shields.io/github/downloads/edstagdh/PMV_Nexus/total?color=f97316" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-self--hosted-2dd4bf" alt="Windows, Linux, macOS — self-hosted">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a1a1aa" alt="MIT license"></a>
   <a href="https://discord.gg/zphkcKtfTW"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
   <a href="https://t.me/PMV_Nexus"><img src="https://img.shields.io/badge/Telegram-release%20news-26A5E4?logo=telegram&logoColor=white" alt="Telegram"></a>
@@ -21,7 +22,7 @@ link, and PMV Nexus fetches its details through the site's official API, downloa
 download), and keeps it in a searchable, filterable library with a built-in player (with on-the-fly conversion for
 slow connections), playlists, performer profiles from ThePornDB, FansDB and StashDB, song recognition, duplicate
 detection, HEVC / AV1 / AVC re-encoding, multiple users and backups. The **Radar** shows what's new on PMVHaven with
-your favourite performers, and the **poster wall** turns the library into an endless wall to browse. It runs on your
+your favourite performers, and the **mosaic view** turns the library into an endless wall to browse. It runs on your
 own computer or home server and works on phones too.
 
 Works with **PMVHaven** and its sister sites porntubeai.com and hmvhaven.com.
@@ -40,7 +41,7 @@ Questions, help and news: [Discord](https://discord.gg/zphkcKtfTW), [Telegram](h
 > or using PMV Nexus means you accept them.
 
 <p align="center">
-  <img src="docs/infographics/whats-new-4.svg" alt="What's new in 4.0: Radar, poster wall, details in the video files, going back a version, lighter at rest, and more" width="100%">
+  <img src="docs/infographics/whats-new-4.svg" alt="What's new in 4.0: Radar, mosaic view, details in the video files, going back a version, lighter at rest, and more" width="100%">
 </p>
 
 <p align="center">
@@ -49,7 +50,7 @@ Questions, help and news: [Discord](https://discord.gg/zphkcKtfTW), [Telegram](h
 </p>
 <p align="center">
   <img src="docs/screenshots/radar.webp" alt="The Radar: new PMVHaven videos with your favourite performers" width="49%">
-  <img src="docs/screenshots/poster-wall.webp" alt="The poster wall: the library as an endless wall of posters" width="49%">
+  <img src="docs/screenshots/poster-wall.webp" alt="The mosaic view: the library as an endless wall of posters" width="49%">
 </p>
 <p align="center">
   <img src="docs/screenshots/performers.webp" alt="Performers" width="32%">
@@ -123,10 +124,10 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   and autoplay. Everyone gets a private **Favorites** playlist.
 - **Discover** (a random video you haven't seen lately), **Currently Playing** (what's being watched right now) and
   **related videos** next to the player.
-- **Poster wall** (4.0): the library — with the search, filters and sort you have — as an endless wall of wide
+- **Mosaic view** (4.0; called Poster wall in 4.0.0): the library — with the search, filters and sort you have — as an endless wall of wide
   posters that goes on in every direction. Drag, fling, scroll or use the arrow keys; hovering shows the preview; Enter opens
   the video or plays it full screen. Tile size and shape, titles, order, speed and more are yours to set (My Settings
-  → Poster wall).
+  → Mosaic view).
 
 ### Watching
 - A full video player with **seekbar previews** (a picture for every moment of the video), optional **frames under
@@ -141,9 +142,10 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   skip, swipe for brightness and volume in fullscreen, and the screen turns to suit each video.
 
 ### Radar (4.0)
-- **New videos with your favourite performers:** once a day the Radar looks up every user's favourite performers
-  (♥) on PMVHaven's public API and lists the videos uploaded in the last 7 days — per performer, newest first, or by
-  views, likes, rating or length.
+- **New videos with your favourite performers:** once a day the Radar reads PMVHaven's newest uploads through its
+  public API and picks out those with any user's favourite performers (♥) — matched like your library matches names,
+  so spelling, accents and a favourite's other names don't get in the way. It lists the videos uploaded in the last
+  7 days — per performer, newest first, or by views, likes, rating or length — and says what each look read.
 - **Watch before you download:** hovering a video plays its preview; clicking it plays it **straight from PMVHaven**
   in its own qualities (or the original file), with all its details. **Add** on a card (or **Add to library** in its
   details) downloads it — nothing is downloaded before that. Hide what doesn't interest you.
@@ -152,9 +154,9 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Looks different on purpose:** the page has its own colour scheme (four to choose from), so a Radar video is never
   mistaken for one in your library. Videos you've downloaded stay greyed out with the library's title and pictures
   and open in the library (or are left out, if you prefer).
-- **Yours to set:** how many days count as new (1–30), how long finds are kept, how many performers and search pages
-  per run (within limits that keep it gentle on the site), the shortest video, notifications, the starting quality,
-  and when the daily look runs (Scheduler). Server Settings → Radar; your own view in My Settings → Radar.
+- **Yours to set:** how many days count as new (1–30), how long finds are kept, how many pages of uploads a look may
+  read (it reads only what's new since the last look), other names, the shortest video, notifications, the starting
+  quality, and when the daily look runs (Scheduler). Server Settings → Radar; your own view in My Settings → Radar.
 
 <p align="center"><img src="docs/infographics/radar.svg" alt="How the Radar works: favourites, a daily look at PMVHaven, the Radar page, watch or keep" width="100%"></p>
 
@@ -174,7 +176,7 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   video); every decision can be undone. Sortable, in pages, with where in the video each face is.
 - **On none of them?** Type their details, links and up to 30 photos in yourself — from your computer or from a link
   the server fetches safely.
-- **The Wall:** a 3D graph of who appears with whom, or which tags go together (2D view optional); click a performer
+- **Connections:** a 3D graph of who appears with whom, or which tags go together (2D view optional); click a performer
   or tag to see all its videos, or let **Random** choose one. Nearly every part of it can be set to your liking.
 
 ### Songs
@@ -453,7 +455,7 @@ Non-secret settings live in **`config.yaml`** (created from `config.example.yaml
 | `auth` | `session_ttl_hours` | `720` (30 days) | How long the web UI's login cookie stays valid. |
 | `logging` | `log_dir`, `rotation`, `retention`, `level` | `./data/logs`, `1 month`, `12 months`, `INFO` | loguru configuration. `rotation`/`retention` must be strings loguru understands (e.g. `"1 month"`, `"500 MB"`) — a plain word like `"monthly"` won't parse. |
 | `embed` | `new_videos`, `fields` | `true`, all | Details written into the video files (Server Settings → Download). `fields`: any of `title`, `performers`, `creators`, `date`, `tags`, `music`, `description`, `link`. |
-| `radar` | `enabled`, `days`, `keep_days`, `pages_per_performer`, `max_performers`, `other_names`, `min_minutes`, `in_library`, `notify`, `start_quality`, `save_media` | `true`, `7`, `30`, `2`, `300`, `true`, `0`, `mark`, `true`, `auto`, `true` | The Radar (Server Settings → Radar): days 1–30, kept 1–90 days, 1–5 search pages, 1–2000 performers per run, `in_library` `mark` / `hide`, `start_quality` `auto` / `highest` / `lowest`; `save_media`: keep thumbnails and hover previews in the generated files folder (`.radar`). When it runs: Management → Scheduler. |
+| `radar` | `enabled`, `days`, `keep_days`, `max_pages`, `other_names`, `min_minutes`, `in_library`, `notify`, `start_quality`, `save_media` | `true`, `7`, `30`, `100`, `true`, `0`, `mark`, `true`, `auto`, `true` | The Radar (Server Settings → Radar): days 1–30, kept 1–90 days, 1–500 pages of 100 uploads per look, `other_names`: also a favourite's profile aliases, `in_library` `mark` / `hide`, `start_quality` `auto` / `highest` / `lowest`; `save_media`: keep thumbnails and hover previews in the generated files folder (`.radar`). When it runs: Management → Scheduler. |
 | `tasks` | `unload_idle_minutes`, `restart_idle_above_mb` | `10`, `400` | Idle this long: the library leaves memory. Idle and above this many MB: the app restarts itself (`0` = never; only when started by `run.py` or the tray). |
 | `reencode` | `codec` (`hevc` / `av1` / `h264`), `target_crf`, `preset`, `av1_crf`, `av1_preset`, `h264_crf`, `h264_preset`, `copy_audio`, `downscale`, `cpu_limit_mode`, `cpu_limit_cores`, `cpu_limit_percent`, `remove_chapters`, `keep_original_file` | `hevc`, `24`, `medium`, `32`, `8`, `20`, `medium`, `true`, `true`, `percent`, `4`, `70`, `false`, `false` | Editable under Server Settings → Re-encode (the old `limit_cpu_usage` is read as 70% / off). |
 
@@ -520,7 +522,7 @@ is needed to run it. To change the interface itself, see `ui/README.md` (require
 
 - **Library vs. Tasks** — Library only ever shows finished downloads; anything still fetching, pending, downloading, or done-but-still-encoding/uploading lives in **Tasks** instead.
 - **Views** — admins can switch between Grid, List and Table from the toolbar; other users see the grid. The last
-  button there opens the **poster wall** with the same search, filters and sort.
+  button there opens the **mosaic view** with the same search, filters and sort.
 - **Radar** (sidebar) — new PMVHaven videos with your favourite performers (♥ on a performer's page); hover one for
   its preview, **Add** puts it in the library, click it to watch it from PMVHaven or hide it.
 - **Filters & search** — the Filters panel has tags, performers, creators, codec, quality, orientation, a duration slider, rating, removed-from-site, only without music / performers, performer details and an Exclude box; the search box takes `title:`, `creator:`, `tag:`, `performer:`, `description:`, `music:` prefixes and `*` wildcards. Views can be kept as **saved searches** (🔖); ✕ next to the search box clears the search and the filters.

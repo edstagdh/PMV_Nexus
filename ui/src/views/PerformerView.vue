@@ -135,7 +135,7 @@ async function split(n) {
             <button class="btn btn-sm fav-btn" :class="{ on: favorite }" :aria-pressed="favorite"
                     :title="favorite ? $t('Remove from your favourite performers') : $t('Add to your favourite performers (♥ on their badges; Library → sort Favourite performers)')"
                     @click="setFavorite(allNames, !favorite, prof.name)"><Icon name="heart" :size="14" />{{ favorite ? $t("Favourite") : $t("Add to favourites") }}</button>
-            <RouterLink :to="{ name: 'wall', query: { p: prof.name } }" class="btn btn-sm" :title="$t('Them and their videos, as a graph')"><Icon name="share" :size="14" />{{ $t("On The Wall") }}</RouterLink>
+            <RouterLink :to="{ name: 'wall', query: { p: prof.name } }" class="btn btn-sm" :title="$t('Them and their videos, as a graph')"><Icon name="share" :size="14" />{{ $t("In Connections") }}</RouterLink>
             <a v-for="l in linkedSites.filter((x) => x.profile?.url)" :key="l.site" :href="l.profile.url" target="_blank" rel="noopener noreferrer" class="btn btn-sm"><Icon name="external" :size="14" />{{ l.label }}</a>
             <a v-for="(url, site) in p?.links || {}" :key="site" :href="url" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm">{{ site }}</a>
             <a v-if="prof.babepedia" :href="prof.babepedia.url" target="_blank" rel="noopener noreferrer nofollow" class="btn btn-sm"

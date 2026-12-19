@@ -175,6 +175,7 @@ def set_upload_settings(payload: UploadSettingsRequest, user: AuthContext = Depe
 @router.post("/api/settings/playback")
 def set_playback_settings(payload: PlaybackSettingsRequest, user: AuthContext = Depends(require_permission("settings.manage"))):
     save_overrides(playback=payload.model_dump())
+    library_manager.db._note_change(["playback"])   # 4.0.1: open players show / hide ⚙ → 720p right away
     return {"ok": True}
 
 

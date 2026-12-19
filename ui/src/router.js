@@ -34,7 +34,8 @@ export const router = createRouter({
     { path: "/playlist/:id", name: "playlist", component: PlaylistView, props: true, meta: { title: N_("Playlist") } },
     { path: "/performers", name: "performers", component: PerformersView, meta: { title: N_("Performers") } },
     // 3.9.0: its own chunk -- three.js loads only on this page
-    { path: "/wall", name: "wall", component: () => import("./views/WallView.vue"), meta: { title: N_("The Wall") } },
+    { path: "/connections", name: "wall", component: () => import("./views/WallView.vue"), meta: { title: N_("Connections") } },
+    { path: "/wall", redirect: (to) => ({ path: "/connections", query: to.query }) },   // 4.0.1: was The Wall
     { path: "/performer/:name", name: "performer", component: PerformerView, props: true, meta: { title: (to) => to.params.name } },
     { path: "/upload", name: "upload", component: UploadView, meta: { title: N_("Upload"), permission: "videos.upload" } },
     // The panic keys' page (2.24.0): an ordinary-looking article (2.24.4), at an ordinary-looking address.
@@ -42,7 +43,8 @@ export const router = createRouter({
     { path: "/playing", name: "playing", component: NowPlayingView, meta: { title: N_("Currently Playing"), permission: "live.view" } },
     // 4.0.0: new PMVHaven videos with your favourite performers; the endless poster wall of the library
     { path: "/radar", name: "radar", component: () => import("./views/RadarView.vue"), meta: { title: N_("Radar"), permission: "radar.view" } },
-    { path: "/posters", name: "posters", component: () => import("./views/PosterWallView.vue"), meta: { title: N_("Poster wall") } },
+    { path: "/mosaic", name: "posters", component: () => import("./views/PosterWallView.vue"), meta: { title: N_("Mosaic view") } },
+    { path: "/posters", redirect: (to) => ({ path: "/mosaic", query: to.query }) },   // 4.0.1: was Poster wall
     { path: "/tasks", name: "tasks", component: TasksView, meta: { title: N_("Tasks"), permission: "tasks.view" } },
     { path: "/help/:tab(guide|changelog|terms|about)?", name: "help", component: HelpView,
       meta: { title: (to) => ({ changelog: t("Changelog"), about: t("About") }[to.params.tab] || t("Help")) } },

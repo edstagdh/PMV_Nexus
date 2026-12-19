@@ -122,9 +122,15 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
           <span v-if="data.job.running" class="live"><span class="dot" />{{ $t("Looking now…") }}</span>
           <template v-else>
             <span v-if="data.job.last_run_at">{{ $t("Last looked {when}", { when: ago(data.job.last_run_at) }) }}</span>
-            <span v-if="data.job.enabled && data.job.next_run_at"> · {{ $t("next {when}", { when: formatDateTime(data.job.next_run_at) }) }}</span>
-            <span v-if="!data.job.enabled"> · {{ $t("the daily look is switched off in the Scheduler") }}</span>
+            <span v-if="data.job.enabled && data.job.next_run_at">{{ data.job.last_run_at ? " · " : "" }}{{ $t("next {when}", { when: formatDateTime(data.job.next_run_at) }) }}</span>
+            <span v-if="!data.job.enabled">{{ data.job.last_run_at ? " · " : "" }}{{ $t("the daily look is switched off in the Scheduler") }}</span>
           </template>
+        </p>
+        <!-- 4.0.1: what the last look read and found -->
+        <p v-if="data?.last && !data?.job?.running" class="when lastlook">
+          {{ $t("Read {read} uploads back to {date} · {found} with favourites", { read: formatNumber(data.last.read || 0), date: data.last.back_to ? formatDateTime(data.last.back_to) : "—", found: formatNumber(data.last.found || 0) }) }}
+          <span v-if="data.last.limited" class="warn"> · {{ $t("stopped at the page limit (Server Settings → Radar)") }}</span>
+          <span v-if="data.last.errors" class="warn"> · {{ $t("PMVHaven didn't answer every request — see the log") }}</span>
         </p>
       </div>
       <div class="hero-acts">
@@ -162,7 +168,12 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
         </div>
       </div>
 
-      <div v-if="!videos.length" class="rempty">
+      <div v-if="!videos.length && !data.last && !data.job?.running" class="rempty">
+        <div class="big">📡</div>
+        <p>{{ $t("The Radar hasn't looked yet. It looks once a day (Management → Scheduler).") }}</p>
+        <button v-if="hasPermission('settings.manage')" class="rbtn" :disabled="busy === 'run'" @click="lookNow"><Icon name="radar" :size="16" />{{ $t("Look now") }}</button>
+      </div>
+      <div v-else-if="!videos.length" class="rempty">
         <div class="big">🛰️</div><p>{{ $t("Nothing new in the last {n} days. The Radar looks again once a day.", { n: data.settings.days }) }}</p>
       </div>
       <TransitionGroup v-else name="rfade" tag="div" class="rgrid">
@@ -262,7 +273,8 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
 </style>
 
 <style scoped>
-.radar { min-height: 100%; padding: 1.25rem 1.5rem 3rem; color: var(--r-text);
+/* 4.0.1: the whole window (the content area has no height of its own, so 100% did nothing) */
+.radar { min-height: 100vh; min-height: 100dvh; padding: 1.25rem 1.5rem 3rem; color: var(--r-text);
   background: radial-gradient(1200px 500px at 10% -10%, var(--r-bg2), transparent 60%), radial-gradient(900px 400px at 110% 10%, color-mix(in srgb, var(--r-accent2) 14%, transparent), transparent 60%), var(--r-bg); }
 .hero { display: flex; align-items: center; gap: 1.5rem; padding: 1.25rem 1.5rem; border-radius: 1.25rem; border: 1px solid var(--r-line);
   background: linear-gradient(120deg, color-mix(in srgb, var(--r-panel) 92%, transparent), color-mix(in srgb, var(--r-bg2) 70%, transparent)); margin-bottom: 1.25rem; }
@@ -306,6 +318,7 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
 .radd:hover { background: var(--r-accent); color: #021013; }
 .radd:disabled { opacity: 0.6; cursor: progress; }
 @media (hover: none) { .radd { opacity: 1; transform: none; } }
+@media (max-width: 56.25rem) { .radar { min-height: calc(100dvh - 3.25rem); } }   /* under the phone bar (App.vue) */
 .thumb { position: relative; aspect-ratio: 16 / 9; background: #000; }
 .thumb img, .thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .thumb.portrait img, .thumb.portrait video { object-fit: contain; }
@@ -320,6 +333,8 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
 .rempty { text-align: center; padding: 3rem 1rem; color: var(--r-text-dim); border: 1px dashed var(--r-line); border-radius: 1rem; display: grid; gap: 1rem; justify-items: center; }
 .rempty .big { font-size: 2.5rem; }
 .rerror { color: #fca5a5; }
+.lastlook { margin-top: 0.15rem; }
+.lastlook .warn { color: #fbbf24; }
 .rfade-enter-active, .rfade-leave-active { transition: opacity 0.25s, transform 0.25s; }
 .rfade-enter-from, .rfade-leave-to { opacity: 0; transform: scale(0.97); }
 /* details sheet */

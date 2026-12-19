@@ -4,6 +4,31 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.0.1] - 2026-12-19
+<!-- summary: The Radar now finds your favourites' new videos, Connections and Mosaic view, and the 720p fix -->
+
+### Fixed
+- **The Radar found nothing.** It searched PMVHaven per performer, and PMVHaven's performer filter answers nothing
+  at all (not even for the exact spelling), so every look came back empty without an error. The Radar now reads
+  PMVHaven's newest uploads (100 a page) and picks out those with favourites itself, matching names like the
+  library does: case and accents don't matter ("Ellie Nova" finds PMVHaven's "Ellie nova"), and with **Other
+  names** a favourite's profile aliases count too. The first look reads the whole window (plus 2 days for videos
+  released after moderation); after that a look reads only what's new since the last one — usually one page. The
+  whole window is read again when the favourites, the days or Other names change.
+- **Turning off "Convert while watching" left ⚙ → 720p in players that were already open** until the page was
+  reloaded. Saving the setting now updates open players right away.
+- **The Radar's background stopped partway down the window** when there were few videos.
+
+### Changed
+- **Server Settings → Radar:** "Search pages per performer" and "Performers per run" are replaced by **Pages per
+  look** (1–500, 100 uploads each, default 100). Values saved for the old settings are ignored.
+- **The Radar says what it did:** the page shows what the last look read and found ("Read 1,240 uploads back to … ·
+  3 with favourites", and when it stopped at the page limit), and says when it hasn't looked yet, with **Look
+  now**. The log has a line per look with what was found for whom.
+- **The Wall is now called Connections** (`/connections`), and **Poster wall is now Mosaic view** (`/mosaic`,
+  **Mosaic** in the sidebar). The old addresses still work, and your settings for both stay as they were.
+- README: the self-hosted badge is plain text.
+
 ## [4.0.0] - 2026-12-19
 <!-- summary: Radar for new PMVHaven videos with your favourite performers, a poster wall, details written into the video files, and going back to an earlier version -->
 

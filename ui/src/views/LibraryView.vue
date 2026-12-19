@@ -325,8 +325,8 @@ function endSelect() { selectMode.value = false; picked.value = new Set(); }
                   :title="$t('{toUpperCase}{slice} view', { toUpperCase: v[0].toUpperCase(), slice: v.slice(1) })" @click="savePref('view', v)"><Icon :name="v" /></button>
         </template>
         <!-- 4.0.0: the same videos (search, filters, sort) as an endless wall of posters -->
-        <router-link class="btn btn-icon" :to="{ name: 'posters', query: posterQuery }" :title="$t('Poster wall: these videos as an endless wall of posters')"
-                     :aria-label="$t('Poster wall')"><Icon name="posters" /></router-link>
+        <router-link class="btn btn-icon" :to="{ name: 'posters', query: posterQuery }" :title="$t('Mosaic view: these videos as an endless mosaic of posters')"
+                     :aria-label="$t('Mosaic view')"><Icon name="posters" /></router-link>
       </div>
     </div>
 

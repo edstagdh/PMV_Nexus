@@ -158,14 +158,14 @@ embed:
   fields: [title, performers, creators, date, tags, music, description, link]
 
 radar:
-  # 4.0.0: new PMVHaven videos with the users' favourite performers (the Radar page), looked up once
-  # a day by a Scheduler job. Server Settings -> Radar; values set there win.
+  # 4.0.0: new PMVHaven videos with the users' favourite performers (the Radar page): once a day a
+  # Scheduler job reads PMVHaven's newest uploads and picks out those with favourites (4.0.1).
+  # Server Settings -> Radar; values set there win.
   enabled: true
   days: 7                # 1-30: how far back a video counts as new
   keep_days: 30          # 1-90: found videos are forgotten after this
-  pages_per_performer: 2 # 1-5 search pages (up to 100 videos each)
-  max_performers: 300    # 1-2000: favourites looked up per run, all users together
-  other_names: true      # also the other names a favourite was saved under
+  max_pages: 100         # 1-500 pages of 100 uploads a look reads at most (4.0.1)
+  other_names: true      # also a favourite's other names: the aliases of their linked profile
   min_minutes: 0         # shorter videos are left out (0 = any length)
   in_library: mark       # mark | hide: videos already in the library
   notify: true           # tell each user about new videos of their favourites

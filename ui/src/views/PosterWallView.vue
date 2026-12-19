@@ -283,7 +283,7 @@ const repeats = computed(() => items.value.length && items.value.length < total.
   <div class="pw" :class="{ idle }" @pointermove="wake">
     <header class="pw-bar" :class="{ hide: idle }">
       <button class="btn btn-ghost btn-icon" :title="$t('Back to the library')" :aria-label="$t('Back to the library')" @click="close"><Icon name="back" /></button>
-      <h1>{{ $t("Poster wall") }}</h1>
+      <h1>{{ $t("Mosaic view") }}</h1>
       <span class="count muted">
         <template v-if="!loading || items.length">{{ $tn("{n} video", "{n} videos", total, { n: formatNumber(total) }) }}</template>
         <template v-if="repeats"> · {{ $t("the first {n} shown", { n: formatNumber(items.length) }) }}</template>

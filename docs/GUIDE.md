@@ -65,7 +65,7 @@ password to create the admin account. Then:
 ![On a phone: the library and a video's page](screenshots/phone.webp)
 
 Everything is in the sidebar on the left (on a phone, behind the ☰ button): the **Add videos** and **Upload**
-buttons, **Library**, **Discover**, **Playlists**, **Performers**, **The Wall**, **Poster wall** and **Radar** (4.0.0),
+buttons, **Library**, **Discover**, **Playlists**, **Performers**, **Connections**, **Mosaic** and **Radar** (4.0.0),
 **Currently Playing**, the **Server** section (admins only: **Tasks**, **Management** and
 the server's **Settings**; click the *Server* heading to fold it away, and Tasks still shows while something is
 running), and at the bottom **Help**, **My Settings** and **Sign out**. The sidebar button next to the app name shrinks it to icons. The interface
@@ -84,7 +84,7 @@ Tips:
 
 ![My Settings → Appearance](screenshots/settings.webp)
 
-- **My Settings** has these tabs (and, since 4.0.0, **Poster wall** and **Radar** — see their sections below):
+- **My Settings** has these tabs (and, since 4.0.0, **Mosaic view** and **Radar** — see their sections below):
   - **Appearance:** theme (or a custom theme with your own colours), text size, coloured performer/tag/music
     chips and the 💀 badge colour. Performer badges are coloured by gender (3.5.0): female pink, male blue, trans /
     non-binary light purple, not known grey; tags yellow — each colour can be changed.
@@ -683,9 +683,9 @@ How it works:
   yet, new photo rules, a chosen photo to make again), and faces learnt only from site photos not read yet.
 - **Video counts** on the Performers page (3.17.6) are the videos the performer's page lists: names that show as
   theirs count too (a name fix remembered in Management → Names, an alias with alias merging on), each video once.
-- **The Wall** (3.9.0; in the sidebar since 3.9.2, also Performers page → **The Wall**, or **On The Wall** on a
+- **Connections** (3.9.0; called The Wall until 4.0.1; in the sidebar since 3.9.2, also Performers page → **Connections**, or **In Connections** on a
   performer's page): who appears with whom, as a graph you can turn in 3D. The flat 2D view is off unless you turn on
-  **My Settings → The Wall → 2D view** (3.14.0); a browser that can't draw 3D still shows it flat. Each dot is a performer (coloured by gender); a line joins two who share videos — thicker for more;
+  **My Settings → Connections → 2D view** (3.14.0); a browser that can't draw 3D still shows it flat. Each dot is a performer (coloured by gender); a line joins two who share videos — thicker for more;
   **Shared videos at least** hides the weaker lines. Click a performer to put them in the middle with every video
   they're in (their thumbnails); the panel lists who they're **Most often with**. Tick **Also who they're with** to add
   the other performers of those videos. With a mouse, pointing at a video plays its preview (muted, like the library);
@@ -697,14 +697,14 @@ How it works:
     middle with its videos; **Also their other tags** adds the other tags of those videos, the panel lists the tags
     it's **Most often together with**, and **In the library** opens the library with that tag. Random works the same
     way. Tags on most videos (like "PMV") would join everything, so tags on more than half of the videos are left out
-    and listed in the panel under **Left out**; tags on fewer than 3 videos are left out too (**My Settings → The Wall
+    and listed in the panel under **Left out**; tags on fewer than 3 videos are left out too (**My Settings → Connections
     → Tags**). To keep the lines readable, **Shared videos at least** starts high enough for about 2,500 lines in a
     big library. The address remembers the mode and the tag (`/wall?by=tags&tag=Cosplay`).
   - Moving around: dragging always moves the view, never a dot. In 3D, drag turns it in any direction, all the way
     round; right-drag, middle-drag, Shift + drag or two fingers moves it (two fingers also pinch-zoom). Since 3.9.3 the
     movement flows smoothly however slowly you drag and glides on after you let go (**Glide**, 0 stops at once). In 2D,
     drag moves it. A sideways scroll (touchpad, tilt wheel) moves it sideways.
-  - **Arrow keys** (3.9.2, held down) — **My Settings → The Wall → Arrow keys**: **Fly** (default since 3.9.3: ↑ ↓
+  - **Arrow keys** (3.9.2, held down) — **My Settings → Connections → Arrow keys**: **Fly** (default since 3.9.3: ↑ ↓
     forward and back like the mouse wheel, ← → sideways), **Slide** (all four directions) or **Turn** (3D). Shift gives
     turning (or sliding, when set to Turn).
   - Zoom (3.9.2): the mouse wheel zooms 1 % a step (hold Shift for 5 %), smoothly and towards the mouse in 2D; a pinch
@@ -712,9 +712,9 @@ How it works:
     slider, **+**, the zoom in % (100 % = everything fits) and **Fit**.
   - **Random** (3.9.1 as "Pick for me", renamed 3.9.4; when a performer is in the middle): opens one of their videos —
     by default any of them at random; or One I haven't watched, One of my Favorites, The one I watch most, Highest
-    rated, Most viewed / Most liked on the site, Newest in the library (**My Settings → The Wall → Random picks**).
+    rated, Most viewed / Most liked on the site, Newest in the library (**My Settings → Connections → Random picks**).
     Pressing it again gives another one (the ranked ways go down the list). If none fits (e.g. you've watched them
-    all), it picks at random and says so. Before opening it, the picked video lights up with a pulsing glow, The Wall
+    all), it picks at random and says so. Before opening it, the picked video lights up with a pulsing glow, the view
     flies to it and zooms in until it fills the view, and the picture grows into the video page's player (3.9.4; it
     no longer hops between other videos first); a click, Esc or **Skip** opens the video at once. **Show the way
     there** and **How long it takes** (2–12 s) are in the same settings; it's skipped when your system asks for
@@ -722,12 +722,12 @@ How it works:
   - Clicking a video (3.9.3) shows it in the side panel: a preview when you point at the picture, the title, its
     creators, **Open the video** / **New tab**, and its details — length, quality, file size, codec, rating, views,
     likes, uploaded, added, your plays (and how much you watched), tags, music and description (pick which in **My
-    Settings → The Wall → Details in the side panel**) — then its performers. **Double-click** (same tab) can open the
+    Settings → Connections → Details in the side panel**) — then its performers. **Double-click** (same tab) can open the
     video here or in a new tab (a performer: their profile); by default it does nothing more.
   - The hover preview (3.9.3) plays right on the picture, at its size, when the picture is shown bigger than the
     preview size (**As big as the picture**); smaller pictures get a card next to the pointer. The title and creator
     are written on the video (3.9.4; **Title: Under the video** puts them below it instead).
-  - **My Settings → The Wall** (3.9.2) sets nearly all of it, per person: what it starts with (3.14.0: the one used
+  - **My Settings → Connections** (3.9.2) sets nearly all of it, per person: what it starts with (3.14.0: the one used
     last / performers / tags), the 2D view (off by default since 3.14.0) and what it opens in (last view / 3D / 2D), the
     starting zoom, the side panel, the tags left out (on more than N % of the videos, default 50 %; on fewer than N
     videos, default 3), the starting **Shared videos at least** (Auto: 1, or 2 in a very large library) and
@@ -845,11 +845,11 @@ where they are in the video or since when; the same video played by two people s
 It needs the **Currently Playing** permission (under *Watching*). New installs give it to the *user* role; on an
 existing install the admin ticks it in **Users → Roles → user** (or for a group / person).
 
-### Poster wall (4.0.0)
+### Mosaic view (4.0.0)
 
-![The poster wall](screenshots/poster-wall.webp)
+![The mosaic view](screenshots/poster-wall.webp)
 
-**Poster wall** in the sidebar (or the last button of the library's layout switch) shows the library as an endless
+**Mosaic** in the sidebar (or the last button of the library's layout switch) shows the library as an endless
 wall of posters that goes on in every direction, the same videos repeating. From the library it takes the search,
 filters and sort you have; on the wall itself **Filters** (or **F**) and the search box change them, and **🔀**
 shuffles. **Drag** (or swipe) to move it and let go to fling it, scroll with the wheel or move one poster at a time
@@ -857,7 +857,7 @@ with the **arrow keys**; the poster in the middle is picked — its title is at 
 preview plays. **Enter** or a double-click opens its page (or plays it full screen — your choice), **Esc** goes back to
 the library. **−** and **+** make the posters smaller or larger. The bar hides itself while you browse.
 
-**My Settings → Poster wall:** poster size and shape (wide 16 : 9 — the default, as most videos are —, tall or
+**My Settings → Mosaic view:** poster size and shape (wide 16 : 9 — the default, as most videos are —, tall or
 square), titles under the posters, the
 preview and how soon it starts, what Enter does, the order (the library's or shuffled), how many videos at most
 (up to 5,000) and how fast the wall moves.
@@ -884,9 +884,17 @@ PMVHaven** opens its page; **Hide** takes it off your Radar (**Show hidden** bri
 streams can't be played here, the player says so and offers the original file or the site.
 
 **How it finds them:** once a day the Scheduler job **Radar: new videos with favourite performers** (07:19, change it
-under Management → Scheduler) asks PMVHaven's public API — with your PMVHaven key and the proxy when they're set —
-for each favourite performer's newest videos, then their details in batches, and keeps the ones uploaded in the last
-7 days that really list that performer. What it finds is kept by the app (the page never asks PMVHaven for the
+under Management → Scheduler) reads PMVHaven's newest uploads through its public API — with your PMVHaven key and
+the proxy when they're set — 100 a page, until they're older than the window (7 days, plus 2 for videos released
+after moderation). It picks out those whose performers are anyone's favourites, compared here like the library
+compares names (case, accents, remembered fixes, merged names; with **Other names**, also the aliases of the
+performer profile a favourite is linked to — one-word aliases shorter than 6 letters don't count), then reads their
+details in batches and keeps the ones uploaded in the window that are long enough. The first look reads the whole
+window; after that a look reads only what's new since the last one (a day back past it, to be safe) — the whole
+window again when the favourites, the days or Other names change. At 30–150 uploads a day that's a few pages. The
+page says what the last look read ("Read 1,240 uploads back to … · 3 with favourites"), and the log has a line per
+look with what was found for whom. (4.0.0 searched PMVHaven per performer; its performer filter answers nothing, so
+4.0.0's Radar stayed empty.) What it finds is kept by the app (the page never asks PMVHaven for the
 list), with each video's thumbnail and hover preview saved in the generated files folder (`.radar`) — a few hundred
 KB a video — so the page doesn't load them from PMVHaven every time. They're deleted when the video is downloaded
 (the library has its own) or forgotten. Every user's favourites are looked up together, each person once however many
@@ -894,9 +902,9 @@ spellings were favourited. Each user gets one notification when new videos of th
 Settings → Notifications → Radar). Admins can **Look now** on the page.
 
 **Server Settings → Radar** (admins): on/off; how many days count as new (1–30); how long found videos are kept
-(1–90 days); search pages per performer (1–5, up to 100 videos each, more only while they're still new); performers
-per run (1–2000, all users' favourites together — each is at least one request, at PMVHaven's limit of 100 a minute);
-also the performers' other names; the shortest video; videos already in the library marked or hidden; the starting
+(1–90 days); **pages per look** (1–500, 100 uploads each; a look stops there even if it hasn't reached the start of
+the window — the page and the log say so; PMVHaven allows 100 requests a minute); **other names** (the aliases of
+the performer profile a favourite is linked to); the shortest video; videos already in the library marked or hidden; the starting
 quality (automatic, highest, lowest); notifications; keeping the thumbnails and previews (on by default). The Radar needs the permission **Radar** (Watching), which every
 user has by default.
 

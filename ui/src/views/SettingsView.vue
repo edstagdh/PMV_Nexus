@@ -23,8 +23,8 @@ const TABS = [
   { key: "appearance", label: t("Appearance") },
   { key: "library", label: t("Library") },
   { key: "video", label: t("Video page") },
-  { key: "wall", label: t("The Wall") },
-  { key: "posters", label: t("Poster wall") },
+  { key: "wall", label: t("Connections") },
+  { key: "posters", label: t("Mosaic view") },
   { key: "radar", label: t("Radar"), show: () => hasPermission("radar.view") },
   { key: "faces", label: t("Faces"), show: () => hasPermission("performers.manage") },
   { key: "notifications", label: t("Notifications") },
@@ -147,7 +147,7 @@ const POSTER_GROUPS = [
     { key: "postersShape", kind: "select", label: t("Shape"), options: [["wide", t("Wide (16 : 9), the whole picture")], ["poster", t("Tall (2 : 3), like movie posters")], ["square", t("Square")]] },
     { key: "postersTitles", kind: "switch", label: t("Titles under the posters") },
     { key: "postersOrder", kind: "select", label: t("Order"), options: [["filters", t("The library's order (the sort you picked)")], ["shuffle", t("Shuffled each time")]] },
-    { key: "postersMax", kind: "range", min: 100, max: 5000, step: 100, label: t("Videos at most"), help: t("The wall repeats endlessly in every direction; more videos means fewer repeats but takes longer to open.") },
+    { key: "postersMax", kind: "range", min: 100, max: 5000, step: 100, label: t("Videos at most"), help: t("The mosaic repeats endlessly in every direction; more videos means fewer repeats but takes longer to open.") },
   ] },
   { title: t("Moving and playing"), items: [
     { key: "postersSpeed", kind: "range", min: 1, max: 10, step: 1, label: t("Speed"), help: t("How fast the arrow keys and the wheel move it.") },
@@ -160,9 +160,9 @@ const POSTER_GROUPS = [
 const GROUPS = computed(() => ({ faces: FACES_GROUPS, radar: RADAR_GROUPS, posters: POSTER_GROUPS }[tab.value] || WALL_GROUPS));
 const WALL_GROUPS = [
   { title: t("Opening it"), items: [
-    { key: "wallStartWith", kind: "select", label: t("Starts with"), help: t("What the dots are when it opens: performers or tags. Switch at the top of The Wall."),
+    { key: "wallStartWith", kind: "select", label: t("Starts with"), help: t("What the dots are when it opens: performers or tags. Switch at the top of Connections."),
       options: [["last", t("The one used last")], ["performers", t("Performers")], ["tags", t("Tags")]] },
-    { key: "wallAllow2d", kind: "switch", label: t("2D view"), help: t("Shows the 3D / 2D switch on The Wall. Off: it's always 3D (flat only on a browser that can't draw 3D).") },
+    { key: "wallAllow2d", kind: "switch", label: t("2D view"), help: t("Shows the 3D / 2D switch in Connections. Off: it's always 3D (flat only on a browser that can't draw 3D).") },
     { key: "wallStartView", kind: "select", label: t("Opens in"), off: () => !session.prefs.wallAllow2d, options: [["last", t("The view used last")], ["3d", "3D"], ["2d", "2D"]] },
     { key: "wallZoomStart", kind: "range", min: 25, max: 400, step: 5, show: pct, label: t("Starting zoom"), help: t("How close it starts. 100 % shows everything; more starts closer.") },
     { key: "wallPanel", kind: "switch", label: t("Side panel open"), help: t("On wide screens. On a phone it opens when you pick something.") },
@@ -173,7 +173,7 @@ const WALL_GROUPS = [
   ] },
   { title: t("Tags"), items: [
     { key: "wallTagCommon", kind: "range", min: 10, max: 100, step: 5, show: (v) => (v >= 100 ? t("Keep all") : pct(v)), label: t("Leave out tags on more than"),
-      help: t("Of the videos. A tag on most videos (like PMV) would join almost everything; The Wall lists the ones left out. 100 % keeps them all.") },
+      help: t("Of the videos. A tag on most videos (like PMV) would join almost everything; Connections lists the ones left out. 100 % keeps them all.") },
     { key: "wallTagMin", kind: "range", min: 1, max: 50, step: 1, label: t("Leave out tags on fewer videos than"), help: t("Tags used once or twice make lots of small dots.") },
   ] },
   { title: t("Moving around"), items: [
@@ -206,9 +206,9 @@ const WALL_GROUPS = [
     { key: "wallDetails", kind: "checks", label: t("Details in the side panel"), options: WALL_DETAIL_LABELS },
   ] },
   { title: t("Random"), items: [
-    { key: "wallPick", kind: "select", label: t("Random picks"), help: t("Which of a performer's videos The Wall's Random button opens. Pressing it again gives another one."),
+    { key: "wallPick", kind: "select", label: t("Random picks"), help: t("Which of a performer's videos the Random button in Connections opens. Pressing it again gives another one."),
       options: Object.entries(PICK_MODES).map(([k, l]) => [k, t(l)]) },
-    { key: "wallPickAnimate", kind: "switch", label: t("Show the way there"), help: t("The picked video lights up, The Wall flies to it and zooms in, then the video opens. Off: the video opens right away. Click, Esc or Skip opens it at once.") },
+    { key: "wallPickAnimate", kind: "switch", label: t("Show the way there"), help: t("The picked video lights up, the view flies to it and zooms in, then the video opens. Off: the video opens right away. Click, Esc or Skip opens it at once.") },
     { key: "wallPickSeconds", kind: "range", min: 2, max: 12, step: 0.5, show: (v) => t("{s} s", { s: v }), label: t("How long it takes"), help: t("From the button to the video page."), off: () => !session.prefs.wallPickAnimate },
   ] },
 ];

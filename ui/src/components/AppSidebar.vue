@@ -76,11 +76,11 @@ function nav(fn) { emit("close"); fn?.(); }
       <router-link to="/performers" class="nav-item" :class="{ active: $route.name === 'performer' }" active-class="active" :title="$t('Performers')" @click="nav()">
         <Icon name="user" /><span class="label">{{ $t("Performers") }}</span>
       </router-link>
-      <router-link to="/wall" class="nav-item" active-class="active" :title="$t('The Wall')" @click="nav()">
-        <Icon name="share" /><span class="label">{{ $t("The Wall") }}</span>
+      <router-link :to="{ name: 'wall' }" class="nav-item" active-class="active" :title="$t('Connections')" @click="nav()">
+        <Icon name="share" /><span class="label">{{ $t("Connections") }}</span>
       </router-link>
-      <router-link :to="{ name: 'posters' }" class="nav-item" active-class="active" :title="$t('Poster wall')" @click="nav()">
-        <Icon name="posters" /><span class="label">{{ $t("Poster wall") }}</span>
+      <router-link :to="{ name: 'posters' }" class="nav-item" active-class="active" :title="$t('Mosaic view')" @click="nav()">
+        <Icon name="posters" /><span class="label">{{ $t("Mosaic") }}</span>
       </router-link>
       <router-link v-if="hasPermission('radar.view')" to="/radar" class="nav-item" active-class="active" :title="$t('Radar')" @click="nav()">
         <Icon name="radar" /><span class="label">{{ $t("Radar") }}</span>

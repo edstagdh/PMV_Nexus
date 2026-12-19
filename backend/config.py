@@ -191,14 +191,15 @@ RADAR_ORDER = ("newest", "views", "likes", "rating")
 
 class RadarConfig(BaseModel):
     """Radar (4.0.0, library_mixins/radar.py): new PMVHaven videos with the users' favourite
-    performers, found by a daily Scheduler job through PMVHaven's public API (search by performer,
-    then the full details in batches). Server Settings -> Radar."""
+    performers, found by a daily Scheduler job through PMVHaven's public API. 4.0.1: it reads the
+    site's newest uploads (100 a page) and matches their performers here; the daily look reads only
+    what's new since the last one. Server Settings -> Radar. (4.0.0's pages_per_performer /
+    max_performers are ignored if still saved.)"""
     enabled: bool = True
     days: int = Field(7, ge=1, le=30)               # how far back a video counts as new
     keep_days: int = Field(30, ge=1, le=90)         # found videos are forgotten after this
-    pages_per_performer: int = Field(2, ge=1, le=5)  # search pages (up to 100 videos each)
-    max_performers: int = Field(300, ge=1, le=2000)  # favourites looked up per run (all users together)
-    other_names: bool = True                         # also a performer's other names (aliases)
+    max_pages: int = Field(100, ge=1, le=500)       # pages of 100 uploads read per look at most
+    other_names: bool = True                         # also a favourite's other names (their profile's aliases)
     min_minutes: int = Field(0, ge=0, le=120)        # shorter videos are left out
     in_library: str = Field("mark", pattern="^(mark|hide)$")
     notify: bool = True                              # a notification to each user with new finds
