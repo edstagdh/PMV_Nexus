@@ -357,7 +357,7 @@ def _collect(settings) -> dict[str, list[tuple[Path, str]]]:
         "always": always,
         "secrets": secrets,
         "performer_photos": [(f, "cache") for f in _files(settings.performer_photos_dir)],
-        "thumbnails": [(f, "cache") for f in _files(cache, skip_dirs=(".storyboards", ".frames", ".transcode", ".incoming"))],
+        "thumbnails": [(f, "cache") for f in _files(cache, skip_dirs=(".storyboards", ".frames", ".transcode", ".incoming", ".radar"))],   # 4.0.0: .radar = the Radar's saved pictures (found again)
         "frames": [(f, "cache") for f in _files(generated / ".frames")],
         "storyboards": [(f, "cache") for f in _files(generated / ".storyboards")],
         "videos": [(f, "video") for f in _library_videos(settings)],
@@ -763,7 +763,8 @@ def installer_backups(settings) -> list[dict]:
 def prune_installer_backups(settings, now: Optional[float] = None) -> int:
     """3.13.0: deletes the installer's backups older than backup.installer_keep_days. Only the
     ones in its record (data/installer_backups.json), only in the backups folder, and only when
-    the backup itself says the installer made it -- never another backup. -> how many."""
+    the backup itself says the installer made it -- never another backup. -> how many.
+    4.0.0: the newest 3 are never deleted by age (going back to an earlier version needs them)."""
     now = now or time.time()
     keep_days = settings.backup.installer_keep_days
     path = settings.library_db_file.parent / INSTALLER_RECORD
@@ -771,13 +772,15 @@ def prune_installer_backups(settings, now: Optional[float] = None) -> int:
     if not rows:
         return 0
     home = settings.backup_dir.resolve()
+    from .rollback import keep_names
+    newest = keep_names(rows)   # 4.0.0: the last 3 always stay (they're what Roll back can go back to)
     removed, kept = 0, []
     for r in rows:
         folder = Path(r["dir"])
         target = folder / r["name"]
         if not r["exists"]:
             continue                              # gone already (deleted by hand): forgotten
-        old = (now - float(r.get("created_at") or now)) > keep_days * 86400
+        old = (now - float(r.get("created_at") or now)) > keep_days * 86400 and r["name"] not in newest
         if old and folder.resolve() == home and _summary(target).get("job") == INSTALLER_JOB:
             try:
                 for f in files_of(target):

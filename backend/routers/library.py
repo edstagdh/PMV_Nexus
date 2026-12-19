@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import mimetypes
 import os
+import random
 import time
 from pathlib import Path
 from typing import Literal, Optional
@@ -103,6 +104,29 @@ async def check_exists_external(url: str, _=Depends(verify_api_key)):
 
 
 # ------------------------------------------------------------------ library
+@router.get("/api/library/posters")
+def get_posters(request: Request, limit: int = Query(2000, ge=1, le=5000), shuffle: bool = False,
+                user: AuthContext = Depends(require_permission("library.view"))):
+    """4.0.0, the poster wall: every finished video matching the same filters as GET /api/library
+    (same parameters), in the same order (or shuffled), up to `limit` -- just what a poster needs."""
+    from ..library_mixins.playlists import _LIST_KEYS
+    params = request.query_params
+    query = {k: (params.getlist(k) if k in _LIST_KEYS else params.get(k)) for k in params.keys()}
+    ids = library_manager.query_all_item_ids(query, user.id)
+    if shuffle:
+        random.shuffle(ids)
+    out = []
+    for vid in ids[:limit]:
+        it = library_manager._items.get(vid)
+        if it is None:
+            continue
+        out.append({"id": it.id, "title": it.title, "creator": (it.creators_or_uploader() or [""])[0],
+                    "thumbnail_path": bool(it.thumbnail_path), "thumbnail_updated_at": it.thumbnail_updated_at,
+                    "preview_path": bool(it.preview_path), "preview_updated_at": it.preview_updated_at,
+                    "tech_duration": it.tech_duration, "tech_resolution": it.tech_resolution})
+    return {"items": out, "total": len(ids)}
+
+
 @router.get("/api/library")
 def get_library(
         page: int = 1,

@@ -11,6 +11,8 @@ related videos. Only database rows are written here -- no file is created or rem
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import secrets
 import time
 from typing import Optional
 
@@ -87,6 +89,43 @@ class ScenesMixin:
                 return
             source = "auto"
 
+    async def _compare_scenes(self, blobs: dict, state: dict) -> list:
+        """The compare as worker steps (scene_match.links_*): read, one step per hash band, then the
+        pairs of videos in chunks. Stop is checked between steps (InterruptedError); a worker that
+        was started again meanwhile (KeyError / WorkerLost) means starting over once."""
+        token = secrets.token_hex(6)
+        for attempt in (1, 2):
+            try:
+                bands = await workers.call(scene_match.links_prepare, token, blobs)
+                if not bands:
+                    return []
+                state.update(done=0, total=bands + 1)
+                for band in range(bands):
+                    if self._scene_stop:
+                        raise InterruptedError
+                    await workers.call(scene_match.links_band, token, band)
+                    state["done"] = band + 1
+                if self._scene_stop:
+                    raise InterruptedError
+                groups = await workers.call(scene_match.links_group, token)
+                chunk = scene_match.GROUP_CHUNK
+                state.update(done=0, total=max(1, -(-groups // chunk)), stage=L("Comparing: pairs of videos"))
+                rows: list = []
+                for k, start in enumerate(range(0, groups, chunk)):
+                    if self._scene_stop:
+                        raise InterruptedError
+                    rows += await workers.call(scene_match.links_rows, token, start, start + chunk)
+                    state["done"] = k + 1
+                return rows
+            except (KeyError, workers.WorkerLost):
+                if attempt == 2:
+                    raise
+                logger.info("Shared scenes: the worker started again during the compare -- starting over")
+            finally:
+                with contextlib.suppress(Exception):
+                    await workers.call(scene_match.links_done, token)
+        return []
+
     async def _scene_run(self, source: str) -> None:
         state = {"stage": L("Reading frames"), "done": 0, "total": 0, "current": None}
         self._scene_stop = False
@@ -138,10 +177,8 @@ class ScenesMixin:
             state.update(stage=L("Comparing"), done=0, total=1)
             blobs = {k: v for k, v in self.derived.scene_hash_blobs().items() if k in self._items}
             async with resources.use({"cpu"}, L("Shared scenes: comparing"), AUTO):   # 3.12.0
-                # 3.17.13: in the worker process; this one step can't be stopped part-way any more
-                links = await workers.call(scene_match.find_links_rows, blobs)
-            if self._scene_stop:
-                raise InterruptedError
+                # 3.17.13: in the worker process; 4.0.0: in short steps, so Stop works part-way
+                links = await self._compare_scenes(blobs, state)
             self.derived.replace_scene_links(links)
             self._scene_links = None
             state["done"] = 1

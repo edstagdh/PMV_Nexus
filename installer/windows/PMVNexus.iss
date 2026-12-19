@@ -99,6 +99,11 @@ Name: "{userstartup}\{#AppName}"; Filename: "{app}\PMVNexus.exe"; Parameters: "r
 ; A console version, for troubleshooting (shows the app's log as it runs).
 Name: "{autoprograms}\{#AppName} (console)"; Filename: "{app}\start.bat"; WorkingDir: "{app}"; \
   IconFilename: "{app}\installer\app.ico"; Check: not WizardIsTaskSelected('service')
+; 4.0.0: back to an earlier version (Tools/rollback.py): restores the backup made right before
+; updating from it, then runs that version's Setup from GitHub. A console window (it asks questions).
+Name: "{autoprograms}\Roll back {#AppName}"; Filename: "{app}\.venv\Scripts\python.exe"; \
+  Parameters: "-m Tools.rollback"; WorkingDir: "{app}"; IconFilename: "{app}\installer\app.ico"; \
+  Comment: "Go back to an earlier version of PMV Nexus"
 
 [Run]
 Filename: "{app}\PMVNexus.exe"; WorkingDir: "{app}"; \

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+import os
 import json
 import re
 from typing import Optional
@@ -269,6 +270,23 @@ async def backup_plan(include: str = "", dir: str = "", user: AuthContext = Depe
     `include`: comma-separated backup.PARTS keys."""
     parts = [k for k in include.split(",") if k]
     return await asyncio.to_thread(backup.plan_backup, get_settings(), parts, None, _destination(dir))
+
+
+@router.get("/api/backups/rollback")
+async def backup_rollback(user: AuthContext = Depends(require_permission("settings.manage"))):
+    """4.0.0: the versions this install can go back to (backend/rollback.py) -- each with the
+    backup made before updating from it and its release on GitHub (installer link)."""
+    from .. import rollback
+    from ..app_info import APP_VERSION, RELEASES_API_URL, RELEASES_URL
+    error = None
+    try:
+        known = await asyncio.to_thread(rollback.releases, RELEASES_API_URL, f"PMV-Nexus/{APP_VERSION}")
+    except Exception as exc:  # noqa: BLE001
+        known, error = {}, f"GitHub couldn't be reached ({exc.__class__.__name__})"
+    rows = backup.installer_backups(get_settings())
+    return {"current": APP_VERSION, "versions": rollback.candidates(rows, APP_VERSION, known), "error": error,
+            "releases_url": RELEASES_URL, "keep_newest": rollback.KEEP_NEWEST,
+            "windows": os.name == "nt"}
 
 
 @router.get("/api/backups/space")

@@ -79,6 +79,12 @@ function nav(fn) { emit("close"); fn?.(); }
       <router-link to="/wall" class="nav-item" active-class="active" :title="$t('The Wall')" @click="nav()">
         <Icon name="share" /><span class="label">{{ $t("The Wall") }}</span>
       </router-link>
+      <router-link :to="{ name: 'posters' }" class="nav-item" active-class="active" :title="$t('Poster wall')" @click="nav()">
+        <Icon name="posters" /><span class="label">{{ $t("Poster wall") }}</span>
+      </router-link>
+      <router-link v-if="hasPermission('radar.view')" to="/radar" class="nav-item" active-class="active" :title="$t('Radar')" @click="nav()">
+        <Icon name="radar" /><span class="label">{{ $t("Radar") }}</span>
+      </router-link>
       <router-link v-if="hasPermission('live.view')" to="/playing" class="nav-item" active-class="active" :title="$t('Currently Playing')" @click="nav()">
         <Icon name="play" /><span class="label">{{ $t("Currently Playing") }}</span>
       </router-link>

@@ -271,12 +271,13 @@ class ReencodeWorkerMixin:
             else:
                 loop.call_soon_threadsafe(self.db._note_change, ["progress"])
 
+        details = self.details_for_reencode(item)   # 4.0.0: its file carried them -> into the new one too
         if not use_recovery:
             temp_output = await asyncio.to_thread(
                 media_tools.reencode_video,
                 str(video_path), codec, crf, preset, downscale,
                 cores, remove_chapters, copy_audio,
-                on_progress, self._current_reencode_proc, False,
+                on_progress, self._current_reencode_proc, False, True, details,
             )
         else:
             # Recovery pass 1: the person's own normal settings, but with
@@ -285,7 +286,7 @@ class ReencodeWorkerMixin:
                 media_tools.reencode_video,
                 str(video_path), codec, crf, preset, downscale,
                 cores, remove_chapters, copy_audio,
-                on_progress, self._current_reencode_proc, True,
+                on_progress, self._current_reencode_proc, True, True, details,
             )
             if not temp_output and not self._cancel_requested:
                 logger.warning(
@@ -311,7 +312,7 @@ class ReencodeWorkerMixin:
                     cores,
                     False,  # remove_chapters
                     False,  # copy_audio (ignored when tolerant=True)
-                    on_progress, self._current_reencode_proc, True,
+                    on_progress, self._current_reencode_proc, True, True, details,
                 )
 
         was_cancelled = self._cancel_requested

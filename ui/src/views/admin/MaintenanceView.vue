@@ -12,6 +12,7 @@ import PerformersPanel from "../../components/admin/PerformersPanel.vue";
 import StoryboardsPanel from "../../components/admin/StoryboardsPanel.vue";
 import SharedScenesPanel from "../../components/admin/SharedScenesPanel.vue";
 import FramesPanel from "../../components/admin/FramesPanel.vue";
+import EmbedPanel from "../../components/admin/EmbedPanel.vue";
 import FileCheckPanel from "../../components/admin/FileCheckPanel.vue";
 import PmvStashPanel from "../../components/admin/PmvStashPanel.vue";
 import { api } from "../../lib/api.js";
@@ -234,6 +235,7 @@ const when = (ts) => new Date(ts * 1000).toLocaleString(locale(), { dateStyle: "
     <StoryboardsPanel v-if="hasPermission('maintenance.run')" />
     <SharedScenesPanel v-if="hasPermission('maintenance.run')" />
     <FramesPanel v-if="hasPermission('maintenance.run')" />
+    <EmbedPanel v-if="hasPermission('maintenance.run')" />
 
     <section v-if="hasPermission('maintenance.run')" class="card block">
       <div class="block-head">

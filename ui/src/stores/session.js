@@ -49,12 +49,17 @@ export const DEFAULT_UI = Object.freeze({
   touchSides: "swipe",
   language: "",                 // 3.7.0: language code ("" = the server's default; lib/i18n.js)          // phones in fullscreen: "swipe" brightness/volume on the sides, or "seek" double-tap (2.19.0)
   // Pop-up toasts for background updates, by group (stores/notifications.js).
-  toasts: { download: true, reencode: true, upload: true, job: true, duplicate: true },
+  toasts: { download: true, reencode: true, upload: true, job: true, duplicate: true, radar: true },
   defaultSort: "download_datetime",
   defaultDir: "desc",
   tablePreviewScale: 200,
   relatedCount: 15,
   relatedOrder: "best",   // 3.9.0: "best" matches first, or "random" among all related ones
+  // 4.0.0 Radar (views/RadarView.vue): its own colours, sort, hover clips, playing when opened
+  radarTheme: "teal", radarSort: "newest", radarHover: true, radarAutoplay: true,
+  // 4.0.0 Poster wall (views/PosterWallView.vue)
+  postersSize: 300, postersShape: "wide", postersTitles: true, postersPreview: true, postersPreviewDelay: 600,
+  postersEnter: "page", postersOrder: "filters", postersMax: 2000, postersSpeed: 3, postersHideUi: 4,
   playlistPlay: "order",  // 3.17.0: Play on the Playlists page: "order" (as it is) or "shuffle"
   queueCollapsed: false,  // 3.17.0: the playlist beside the player, folded to its header
   // 3.13.0: the video page's "Faces found" and "Shares scenes with": "open" | "collapsed" | "hidden"
@@ -156,6 +161,20 @@ export function normalizeUi(raw) {
     tablePreviewScale: clampNum(r.tablePreviewScale, 100, 400, DEFAULT_UI.tablePreviewScale),
     relatedCount: Math.round(clampNum(r.relatedCount, 0, 40, DEFAULT_UI.relatedCount)),
     relatedOrder: r.relatedOrder === "random" ? "random" : "best",
+    radarTheme: ["teal", "violet", "lime", "ocean"].includes(r.radarTheme) ? r.radarTheme : "teal",
+    radarSort: ["newest", "views", "likes", "rating", "longest"].includes(r.radarSort) ? r.radarSort : "newest",
+    radarHover: typeof r.radarHover === "boolean" ? r.radarHover : true,
+    radarAutoplay: typeof r.radarAutoplay === "boolean" ? r.radarAutoplay : true,
+    postersSize: Math.round(clampNum(r.postersSize, 120, 480, DEFAULT_UI.postersSize)),
+    postersShape: ["poster", "wide", "square"].includes(r.postersShape) ? r.postersShape : "wide",
+    postersTitles: typeof r.postersTitles === "boolean" ? r.postersTitles : true,
+    postersPreview: typeof r.postersPreview === "boolean" ? r.postersPreview : true,
+    postersPreviewDelay: Math.round(clampNum(r.postersPreviewDelay, 0, 3000, DEFAULT_UI.postersPreviewDelay)),
+    postersEnter: ["page", "play"].includes(r.postersEnter) ? r.postersEnter : "page",
+    postersOrder: ["filters", "shuffle"].includes(r.postersOrder) ? r.postersOrder : "filters",
+    postersMax: Math.round(clampNum(r.postersMax, 100, 5000, DEFAULT_UI.postersMax)),
+    postersSpeed: clampNum(r.postersSpeed, 1, 10, DEFAULT_UI.postersSpeed),
+    postersHideUi: Math.round(clampNum(r.postersHideUi, 0, 30, DEFAULT_UI.postersHideUi)),
     playlistPlay: r.playlistPlay === "shuffle" ? "shuffle" : "order",
     queueCollapsed: r.queueCollapsed === true,
     videoFaces: pick(r.videoFaces, ["open", "collapsed", "hidden"], DEFAULT_UI.videoFaces),
@@ -298,6 +317,10 @@ function uiSnapshot() {
     view: p.view, pageSize: p.pageSize, performersPageSize: p.performersPageSize, textScale: p.textScale, badges: p.badges, goneColor: p.goneColor,
     backMode: p.backMode, suggestKeepOpen: p.suggestKeepOpen, groupCodecs: p.groupCodecs, miniPlayer: p.miniPlayer, abRepeat: p.abRepeat, touchSides: p.touchSides, resumePlayback: p.resumePlayback, videoFrames: p.videoFrames, tabOrder: p.tabOrder, savedSearches: p.savedSearches, frameSearch: p.frameSearch, rememberVolume: p.rememberVolume, startVolume: p.startVolume, watchedBar: p.watchedBar, panicKeys: p.panicKeys, language: p.language, toasts: p.toasts, defaultSort: p.defaultSort, defaultDir: p.defaultDir, tablePreviewScale: p.tablePreviewScale,
     relatedCount: p.relatedCount, relatedOrder: p.relatedOrder, playlistPlay: p.playlistPlay, queueCollapsed: p.queueCollapsed,
+    radarTheme: p.radarTheme, radarSort: p.radarSort, radarHover: p.radarHover, radarAutoplay: p.radarAutoplay,
+    postersSize: p.postersSize, postersShape: p.postersShape, postersTitles: p.postersTitles, postersPreview: p.postersPreview,
+    postersPreviewDelay: p.postersPreviewDelay, postersEnter: p.postersEnter, postersOrder: p.postersOrder, postersMax: p.postersMax,
+    postersSpeed: p.postersSpeed, postersHideUi: p.postersHideUi,
     videoFaces: p.videoFaces, videoFacesPageSize: p.videoFacesPageSize, sharedScenes: p.sharedScenes, facesPageSize: p.facesPageSize,
     facesPictureSize: p.facesPictureSize, facesMinScore: p.facesMinScore, facesSort: p.facesSort, facesDesc: p.facesDesc, wallPick: p.wallPick, wallPickAnimate: p.wallPickAnimate, wallPickSeconds: p.wallPickSeconds, wallZoomStep: p.wallZoomStep, wallZoomStart: p.wallZoomStart, wallStartView: p.wallStartView, wallAllow2d: p.wallAllow2d, wallStartWith: p.wallStartWith, wallTagCommon: p.wallTagCommon, wallTagMin: p.wallTagMin, wallPanel: p.wallPanel, wallMinShared: p.wallMinShared, wallWithCo: p.wallWithCo, wallMaxVideos: p.wallMaxVideos, wallTurnSpeed: p.wallTurnSpeed, wallMovePct: p.wallMovePct, wallArrows: p.wallArrows, wallDblClick: p.wallDblClick, wallHoverGrow: p.wallHoverGrow, wallHoverTitle: p.wallHoverTitle, wallDetails: p.wallDetails, wallGlide: p.wallGlide, wallKeySpeed: p.wallKeySpeed, wallPictureSize: p.wallPictureSize, wallDetail: p.wallDetail, wallLines: p.wallLines, wallTitles: p.wallTitles, wallBackground: p.wallBackground, wallHover: p.wallHover, wallHoverDelay: p.wallHoverDelay, wallHoverSize: p.wallHoverSize, relatedBadges: p.relatedBadges, chipColorsOn: p.chipColorsOn, chipColors: p.chipColors,
     customTheme: p.customTheme,

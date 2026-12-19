@@ -639,6 +639,7 @@ class LocalUploadMixin:
                 self.db.save_item(item)
         except Exception:  # noqa: BLE001
             logger.exception("Could not finish the details of uploaded video [{}]", item.id)
+        await self.write_details_after_new(item)   # 4.0.0: its details into the file (Server Settings -> Downloads)
         self.request_duplicate_scan_after("download")
 
     async def repair_local_item(self, item: LibraryItem, thumb_broken: bool, preview_broken: bool) -> list[str]:

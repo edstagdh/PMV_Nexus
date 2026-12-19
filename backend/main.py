@@ -23,6 +23,7 @@ from .routers import health, auth, me, users, settings, library, scheduler, stat
 from .routers import i18n as i18n_routes
 from .routers import faces as faces_routes
 from .routers import scenes as scenes_routes   # 3.17.7: PMVStash
+from .routers import radar as radar_routes     # 4.0.0: Radar + details in the files
 from . import loop_watch, usage
 from . import i18n
 from fastapi.exception_handlers import http_exception_handler
@@ -137,6 +138,7 @@ app.include_router(notifications.router)
 app.include_router(songs.router)
 app.include_router(faces_routes.router)
 app.include_router(scenes_routes.router)
+app.include_router(radar_routes.router)
 app.include_router(bulk.router)
 app.include_router(now_playing.router)
 app.include_router(extensions_routes.router)

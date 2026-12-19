@@ -487,6 +487,7 @@ def reencode_video(
         proc_holder: Optional[dict] = None,
         tolerant: bool = False,
         subtitles: bool = True,
+        metadata: Optional[dict] = None,
 ) -> Optional[str]:
     """Re-encodes file_path to `codec` ("hevc" with x265, "av1" with
     SVT-AV1, "h264" with x264) at `crf`/`preset`. cpu_cores limits the encode to that many
@@ -596,6 +597,8 @@ def reencode_video(
         *(["-map", "0:s?"] if subtitles else []),
         *video_args,
         "-map_metadata", "-1",
+        # 4.0.0: the video's details written into the new file as it's made (library_mixins/embed_meta.py)
+        *[a for k, v in (metadata or {}).items() for a in ("-metadata", f"{k}={_TAG_JUNK.sub('', str(v or ''))[:4000]}")],
         "-map_chapters", "-1" if remove_chapters else "0",
         "-dn",
         *(["-c:s", "mov_text"] if subtitles else ["-sn"]),
@@ -1032,6 +1035,67 @@ def remux_to_mp4(src: str, dst: str, audio_codec: Optional[str], video_codec: Op
         return False
     os.replace(tmp, dst)
     return True
+
+
+# Details written into the video file (4.0.0, library_mixins/embed_meta.py)
+# --------------------------------------------------------------------------
+EMBED_FORMATS = (".mp4", ".m4v", ".mov", ".mkv", ".webm")
+_TAG_JUNK = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def write_metadata(path: str, tags: dict, info: Optional[dict] = None, timeout: Optional[int] = None) -> Optional[Path]:
+    """A copy of `path` next to it with `tags` written in (title, artist, date...; an empty value
+    removes that tag), every stream copied as it is -- nothing is re-encoded. Returns the copy for
+    the caller to put in place of the original, or None when it didn't work (logged). BLOCKING.
+    Cover art and other extra streams are kept when the container takes them; when it refuses,
+    a second try keeps only the picture, sound and subtitles."""
+    src = Path(path)
+    if src.suffix.lower() not in EMBED_FORMATS:
+        return None
+    info = info if info is not None else probe_streams(str(src))
+    tmp = src.with_name(f"{src.stem}.details.part{src.suffix}")
+    meta: list[str] = []
+    for key, value in tags.items():
+        meta += ["-metadata", f"{key}={_TAG_JUNK.sub('', str(value or ''))[:4000]}"]
+    mp4 = src.suffix.lower() in (".mp4", ".m4v", ".mov")
+    tail = (["-tag:v", "hvc1"] if mp4 and info.get("video") == "hevc" else []) + (["-movflags", "+faststart"] if mp4 else [])
+    if timeout is None:
+        timeout = 600 + src.stat().st_size // (4 * 1024 * 1024)   # 10 min + 1 s per 4 MB
+    tries = (["-map", "0"], ["-map", "0:V", "-map", "0:a?", "-map", "0:s?"])
+    for n, maps in enumerate(tries):
+        cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", str(src), *maps,
+               "-c", "copy", "-map_metadata", "0", "-map_chapters", "0", *meta, *tail, str(tmp)]
+        try:
+            result = run_background(cmd, capture_output=True, timeout=timeout)
+        except (OSError, subprocess.SubprocessError) as exc:
+            logger.warning("Writing the details into {} failed: {}", src, exc)
+            tmp.unlink(missing_ok=True)
+            return None
+        if result.returncode == 0 and tmp.is_file() and tmp.stat().st_size > 0:
+            break
+        tmp.unlink(missing_ok=True)
+        if n == len(tries) - 1:
+            logger.warning("Writing the details into {} failed: {}", src, result.stderr.decode(errors="replace")[-1500:])
+            return None
+    check = probe_streams(str(tmp))
+    same_length = abs(float(check.get("duration") or 0) - float(info.get("duration") or 0)) <= max(1.0, 0.01 * float(info.get("duration") or 0))
+    if (check.get("video") != info.get("video") or bool(check.get("audio")) != bool(info.get("audio")) or not same_length
+            or tmp.stat().st_size < 0.9 * src.stat().st_size):
+        logger.warning("Writing the details into {} made a file that doesn't match the original; the original is kept", src)
+        tmp.unlink(missing_ok=True)
+        return None
+    return tmp
+
+
+def read_metadata(path: str) -> dict:
+    """The file's own tags (format level), lower-case keys. {} when unreadable. BLOCKING."""
+    try:
+        result = run_background(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", str(path)],
+                                capture_output=True, timeout=60)
+        tags = (json.loads(result.stdout.decode("utf-8", errors="replace") or "{}").get("format") or {}).get("tags") or {}
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+    return {str(k).lower(): v for k, v in tags.items()}
 
 
 def _pick_preview_timestamps(total_duration: float, num_clips: int, clip_duration: float) -> list[float]:

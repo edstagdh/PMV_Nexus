@@ -123,7 +123,7 @@ class CoreMixin:
         pass
 
     def __init__(self) -> None:
-        self._items: dict[str, LibraryItem] = {}
+        # self._items: dict[str, LibraryItem] -- read on first use (idle.Reloaded, 4.0.0: not at start)
         self._lock = asyncio.Lock()
         self._worker_task: asyncio.Task | None = None  # unused since 2.6.0 (see _download_lanes)
         # Download "lanes" (2.6.0): lane name -> its loop task. "direct-N" use the
@@ -248,11 +248,14 @@ class CoreMixin:
 
     # ------------------------------------------------------------- storage
     def _load(self) -> None:
+        """4.0.0: the library and the performer tables aren't read here -- they're read the first
+        time something needs them (idle.Reloaded), so an app nobody uses stays small. Start-up only
+        looks at the videos left mid-work (below)."""
         self._migrate_legacy_json_if_needed()
-        self._items = self.db.load_all()
         spellings.bind(lambda: self._items.values(), self.db)
+        spellings.set_resolver("performers", self._performer_display_name)   # the tables load when it's first asked
         self.relocate_performer_photos()  # 3.2.0: data/performers, and paths after a restore
-        self._perf_load()  # performer profiles + alias merging (performers.py)
+        stale = self.db.load_recovery_items()
 
         # anything that was mid-flight when we last shut down goes back to
         # pending so the worker retries it.
@@ -273,7 +276,7 @@ class CoreMixin:
         # state), so it's bounced back to "queued" rather than surfaced as a
         # failure.
         dirty: dict[str, LibraryItem] = {}
-        for item in self._items.values():
+        for item in stale.values():
             if item.status in ("downloading", "fetching"):
                 item.status = "pending"
                 dirty[item.id] = item
@@ -817,6 +820,7 @@ class CoreMixin:
             # Switched-off features are hidden everywhere (2.22.0).
             "features": self.settings.features.model_dump(),
             "faces": self.settings.faces.enabled,   # 3.14.1: the video menu's "Find faces"
+            "live_convert": self.settings.playback.live_convert,   # 4.0.0: the player's 720p item only when on
             # Disk-space guard (disk_guard.py): the banner. No server paths here --
             # everyone gets the summary; admins see the folder in Server Settings.
             "disk": {"low": bool(self._disk.get("low")), "free_percent": self._disk.get("free_percent"),
@@ -1142,9 +1146,17 @@ class CoreMixin:
         workers.watch_heavy_imports()   # 3.17.15: OpenCV / numpy loaded into the app by mistake -> the log says where
         self.update_notices()   # 3.11.5: drop a "new version" notice the app is now at (after an update)
         self._prune_task = asyncio.create_task(self.prune_installer_backups())   # 3.13.0: the installer's backups after N days
-        self._faces_start_task = asyncio.create_task(self.faces_at_start())      # 3.13.0: approvals before it; new matching
-        self._photos_start_task = asyncio.create_task(self.check_performer_photos_at_start())   # 3.14.0: portrait, no doubles, 3 sites
-        activity.spawn(self.notification_check_at_start(), "notification_check")   # 3.17.4: resolved problems
+        quiet = self.after_idle_restart()   # 4.0.0: back from an idle restart -> no start-up checks
+        if quiet:
+            logger.info("Started again after an idle restart: the start-up checks are skipped")
+        else:
+            self._faces_start_task = asyncio.create_task(self.faces_at_start())      # 3.13.0: approvals before it; new matching
+            self._photos_start_task = asyncio.create_task(self.check_performer_photos_at_start())   # 3.14.0: portrait, no doubles, 3 sites
+            activity.spawn(self.notification_check_at_start(), "notification_check")   # 3.17.4: resolved problems
+        try:
+            self.radar_hosts_changed()   # 4.0.0: the Radar page's stream hosts in the Content-Security-Policy
+        except Exception:  # noqa: BLE001
+            logger.exception("Radar: the stream hosts couldn't be read")
         from ..transcode import live_transcoder
         live_transcoder.clean(self.settings)
         activity.set_notifier(lambda: self.db._note_change(["activity"]))
@@ -1175,7 +1187,8 @@ class CoreMixin:
         self.seed_portrait_frames()  # 3.4.0: once, vertical videos' frames: 24 instead of 8
         self.seed_placeholder_frames()  # 3.4.2: once, site frames that are one placeholder -> from the file
         self.seed_creators()  # 3.6.0: once, creators from the saved site details
-        activity.spawn(self._backfill_upload_dates(), "upload_dates")
+        if not quiet:
+            activity.spawn(self._backfill_upload_dates(), "upload_dates")
 
     async def _backfill_upload_dates(self) -> None:
         """One-off for videos downloaded before upload_date was stored: read it

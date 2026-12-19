@@ -4,6 +4,59 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.0.0] - 2026-12-19
+<!-- summary: Radar for new PMVHaven videos with your favourite performers, a poster wall, details written into the video files, and going back to an earlier version -->
+
+### Added
+- **Radar** (sidebar): new PMVHaven videos with your favourite performers (♥), from the last 7 days. A daily Scheduler
+  job (**Radar: new videos with favourite performers**, 07:19) asks PMVHaven's public API about every user's
+  favourites (with your key and the proxy when set) and keeps the videos that really list them, with their thumbnails
+  and hover previews saved by the app (deleted once a video is downloaded or forgotten). Hovering a video plays its
+  preview; **Add** on the card downloads it without opening it; clicking it **plays it straight from PMVHaven** in its
+  own qualities or as the original file, with all its details; **Hide** takes it off your Radar. The page has its own
+  colour scheme (teal, violet, lime or ocean) so it's never mistaken for your library; videos you've downloaded stay
+  greyed out with the library's title and pictures and open in the library (or are left out). Everything is
+  configurable under **Server Settings → Radar** (days 1–30, how long finds are kept, search pages and performers per
+  run within limits, other names, shortest video, notifications, starting quality, keeping thumbnails and previews)
+  and **My Settings → Radar** (colours, sort, hover previews, autoplay). A notification tells each user about new
+  videos of their favourites once per run. New permission **Radar** (every user has it; an upgrade step adds it to the
+  built-in "user" role).
+- **Poster wall** (sidebar, and the last button of the library's layout switch): the library — with its search,
+  filters and sort — as an endless wall of wide posters in every direction. Drag, fling, scroll or use the arrow keys;
+  the poster in the middle shows its preview; Enter or a double-click opens it or plays it full screen; Filters and
+  search on the wall itself. **My Settings → Poster wall**: size, shape, titles, preview delay, what Enter does, order,
+  how many videos and speed.
+- **Details in the video files**: title, performers, creators, date, tags, music, description and link are written
+  into each file (MP4, M4V, MOV, MKV, WebM) for other players, file managers and media servers. Nothing is
+  re-encoded — one checked copy replaces the file, keeping its date. New downloads and uploads get them right away
+  (Server Settings → Download → Details in the video files, where you choose which details); the rest with
+  **Maintenance → Details in the video files** or the Scheduler job **Write details into the video files**, which also
+  rewrites files whose details changed. Re-encodes write them into the new file.
+- **Going back to an earlier version**: **Roll back PMV Nexus** (Start menu) or `./install.sh --rollback` puts back
+  the backup made just before an update and installs that version again (Windows: its Setup from the GitHub release,
+  checked by SHA-256; Linux: its tag and `install.sh`). It runs on its own, so it works when the app doesn't start.
+  The newest 3 backups made before updates are always kept. **Management → Backups → Go back to an earlier version**
+  lists the choices.
+- **Release posts on Telegram**: the Release workflow posts the release notes to a Telegram channel (secret
+  `TELEGRAM_BOT_TOKEN`, variable `TELEGRAM_CHANNEL_ID`; skipped without them, never fails the release).
+- **A Reddit post for every release**, to post by hand: on the release run's summary page and as its `reddit-post`
+  artifact; **Actions → Reddit post** makes one for any version.
+- README: a **Future plan** section, new screenshots and infographics.
+
+### Changed
+- **The app uses much less memory at rest.** The library and the performer tables aren't read at start any more, only
+  when a page or a job first needs them (measured with 2,760 videos: about 80 MB after starting, was about 230 MB).
+  Start-up looks only at the videos left mid-work, and the download queue checks the database before reading the
+  library.
+- **An idle app restarts itself above 400 MB by default** (Server Settings → Background work; was off). A value you
+  saved before is kept. The start after such a restart skips the start-up checks (performer photos, faces,
+  notifications), which their daily jobs still do.
+- **Shared scenes can be stopped partway through the comparison**, which a big library spends most of its time on
+  (it was only checked between the steps before and after it).
+- **The player's 720p button is hidden while converting while watching is switched off** (Server Settings →
+  Re-encode). A video the browser can't play still says so.
+- The library toolbar's search box starts a little narrower, so the toolbar keeps to one row with the new button.
+
 ## [3.17.16] - 2026-12-12
 
 ### Added

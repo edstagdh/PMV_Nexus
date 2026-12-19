@@ -134,12 +134,59 @@ def _derived_run(ctx: Ctx, progress: Callable[[int, int], None]) -> str:
     return ", ".join(f"{n} rows of {t}" for t, n in moved.items()) or "nothing to move"
 
 
+# ------------------------------------------------------------------ 4.0.0: Radar for regular users
+def _radar_role(con: sqlite3.Connection) -> Optional[list]:
+    if "roles" not in _tables(con):
+        return None
+    row = con.execute("SELECT permissions FROM roles WHERE name = 'user'").fetchone()
+    if row is None:
+        return None
+    import json
+    try:
+        perms = json.loads(row[0] or "[]")
+    except ValueError:
+        return None
+    return perms if "radar.view" not in perms else None
+
+
+def _radar_needed(ctx: Ctx) -> bool:
+    con = _ro(ctx.library_db)
+    if con is None:
+        return False
+    try:
+        return _radar_role(con) is not None
+    finally:
+        con.close()
+
+
+def _radar_run(ctx: Ctx, progress: Callable[[int, int], None]) -> str:
+    import json
+    con = sqlite3.connect(str(ctx.library_db), timeout=30)
+    try:
+        perms = _radar_role(con)
+        if perms is None:
+            return "nothing to change"
+        con.execute("UPDATE roles SET permissions = ? WHERE name = 'user'", (json.dumps(perms + ["radar.view"]),))
+        con.commit()
+    finally:
+        con.close()
+    progress(1, 1)
+    return "the role \"user\" may see the Radar page"
+
+
 STEPS: list[Step] = [
     Step(
         id="derived_db", since="3.12.0",
         title="Move data the app can make again (shared-scene fingerprints) into a second database, data/derived.db",
         needed=_derived_needed, estimate=_derived_estimate, run=_derived_run,
         notes=["library.db gets smaller; nothing of yours moves (ratings, history, settings stay in library.db)"],
+    ),
+    Step(
+        id="radar_permission", since="4.0.0",
+        title="Let the role \"user\" see the new Radar page",
+        needed=_radar_needed, estimate=lambda ctx: {"what": "one role", "seconds": 0.1, "bytes": 0},
+        run=_radar_run,
+        notes=["only the built-in role \"user\"; other roles and groups: Management -> Users"],
     ),
 ]
 STEP_IDS = {s.id for s in STEPS}

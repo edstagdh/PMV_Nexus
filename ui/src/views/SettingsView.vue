@@ -24,6 +24,8 @@ const TABS = [
   { key: "library", label: t("Library") },
   { key: "video", label: t("Video page") },
   { key: "wall", label: t("The Wall") },
+  { key: "posters", label: t("Poster wall") },
+  { key: "radar", label: t("Radar"), show: () => hasPermission("radar.view") },
   { key: "faces", label: t("Faces"), show: () => hasPermission("performers.manage") },
   { key: "notifications", label: t("Notifications") },
   { key: "language", label: t("Language") },
@@ -129,7 +131,33 @@ const FACES_GROUPS = [
     { key: "videoFacesPageSize", kind: "range", label: t("Faces shown at a time there"), min: 1, max: 50, step: 1 },
   ] },
 ];
-const GROUPS = computed(() => (tab.value === "faces" ? FACES_GROUPS : WALL_GROUPS));
+const RADAR_GROUPS = [
+  { title: t("Radar"), items: [
+    { key: "radarTheme", kind: "select", label: t("Colours"), help: t("The Radar page has its own colours, so its videos (PMVHaven's, not yours) never look like your library's."),
+      options: [["teal", t("Teal")], ["violet", t("Violet")], ["lime", t("Lime")], ["ocean", t("Ocean")]] },
+    { key: "radarSort", kind: "select", label: t("Sorted by"), options: [["newest", t("Newest first")], ["views", t("Most viewed")],
+      ["likes", t("Most liked")], ["rating", t("Best rated")], ["longest", t("Longest first")]] },
+    { key: "radarHover", kind: "switch", label: t("Play a clip on hover"), help: t("PMVHaven's short preview, when the mouse is on a video.") },
+    { key: "radarAutoplay", kind: "switch", label: t("Play when opened"), help: t("A video starts playing when you open its details.") },
+  ] },
+];
+const POSTER_GROUPS = [
+  { title: t("Posters"), items: [
+    { key: "postersSize", kind: "range", min: 120, max: 480, step: 10, show: (v) => `${v} px`, label: t("Poster size"), help: t("Their width. Smaller fits more on the screen.") },
+    { key: "postersShape", kind: "select", label: t("Shape"), options: [["wide", t("Wide (16 : 9), the whole picture")], ["poster", t("Tall (2 : 3), like movie posters")], ["square", t("Square")]] },
+    { key: "postersTitles", kind: "switch", label: t("Titles under the posters") },
+    { key: "postersOrder", kind: "select", label: t("Order"), options: [["filters", t("The library's order (the sort you picked)")], ["shuffle", t("Shuffled each time")]] },
+    { key: "postersMax", kind: "range", min: 100, max: 5000, step: 100, label: t("Videos at most"), help: t("The wall repeats endlessly in every direction; more videos means fewer repeats but takes longer to open.") },
+  ] },
+  { title: t("Moving and playing"), items: [
+    { key: "postersSpeed", kind: "range", min: 1, max: 10, step: 1, label: t("Speed"), help: t("How fast the arrow keys and the wheel move it.") },
+    { key: "postersPreview", kind: "switch", label: t("Play the picked poster's preview") },
+    { key: "postersPreviewDelay", kind: "range", min: 0, max: 3000, step: 100, show: (v) => `${(v / 1000).toFixed(1)} s`, label: t("After"), off: () => !session.prefs.postersPreview },
+    { key: "postersEnter", kind: "select", label: t("Enter / double-click"), options: [["page", t("Opens the video's page")], ["play", t("Plays it full screen")]] },
+    { key: "postersHideUi", kind: "range", min: 0, max: 30, step: 1, show: (v) => (v ? `${v} s` : t("Never")), label: t("Hide the bar after"), help: t("Seconds without moving; any move brings it back.") },
+  ] },
+];
+const GROUPS = computed(() => ({ faces: FACES_GROUPS, radar: RADAR_GROUPS, posters: POSTER_GROUPS }[tab.value] || WALL_GROUPS));
 const WALL_GROUPS = [
   { title: t("Opening it"), items: [
     { key: "wallStartWith", kind: "select", label: t("Starts with"), help: t("What the dots are when it opens: performers or tags. Switch at the top of The Wall."),
@@ -195,6 +223,8 @@ function resetTab() {
     notifications: ["toasts"],
     wall: WALL_GROUPS.flatMap((g) => g.items.map((it) => it.key)),
     faces: FACES_GROUPS.flatMap((g) => g.items.map((it) => it.key)),
+    radar: RADAR_GROUPS.flatMap((g) => g.items.map((it) => it.key)),
+    posters: POSTER_GROUPS.flatMap((g) => g.items.map((it) => it.key)),
   }[tab.value] || [];
   for (const k of keys) {
     const v = DEFAULT_UI[k];
@@ -539,7 +569,7 @@ function commitVolume() { if (volumeDraft.value !== null) { savePref("startVolum
 
     <!-- ================= Notifications ================= -->
     <!-- ================= The Wall (3.9.1; every option 3.9.2) ================= -->
-    <section v-else-if="tab === 'wall' || tab === 'faces'" class="card group">
+    <section v-else-if="['wall', 'faces', 'radar', 'posters'].includes(tab)" class="card group">
       <template v-for="g in GROUPS" :key="g.title">
         <h3 class="wall-group">{{ g.title }}</h3>
         <div v-for="it in g.items" :key="it.key" class="row">
@@ -577,6 +607,7 @@ function commitVolume() { if (volumeDraft.value !== null) { savePref("startVolum
           <label class="switch"><input type="checkbox" :checked="session.prefs.toasts.upload" @change="setToast('upload', $event.target.checked)">{{ $t("Uploads finished / failed") }}</label>
           <label v-if="isAdmin()" class="switch"><input type="checkbox" :checked="session.prefs.toasts.job" @change="setToast('job', $event.target.checked)">{{ $t("Jobs finished / failed (scans, syncs, backups, performer matching)") }}</label>
           <label v-if="isAdmin()" class="switch"><input type="checkbox" :checked="session.prefs.toasts.duplicate" @change="setToast('duplicate', $event.target.checked)">{{ $t("Possible duplicates found") }}</label>
+          <label v-if="hasPermission('radar.view')" class="switch"><input type="checkbox" :checked="session.prefs.toasts.radar" @change="setToast('radar', $event.target.checked)">{{ $t("New videos on the Radar") }}</label>
         </div>
       </div>
     </section>

@@ -16,6 +16,7 @@ from loguru import logger
 from ..resources import VIDEO, resources
 from .. import media_tools, proxy, stats_store, workers
 from ..models import LibraryItem
+from .idle import Reloaded_loaded
 from ..notifications import notify, resolve, title_of, video_link
 from .. import sources
 from .. import activity, atomic
@@ -132,6 +133,8 @@ class DownloadWorkerMixin:
         never take the same one). A SOCKS proxy lane skips HLS videos --
         FFmpeg can't download through SOCKS -- and leaves them to a direct lane."""
         skip_hls = on_proxy and proxy.for_sites() == "split" and proxy.ffmpeg_args(proxy.address()) is None
+        if not Reloaded_loaded(self, "_items") and not self.db.count_status(("pending",)):
+            return None   # 4.0.0: nothing waiting -- the library stays out of memory
         async with self._lock:
             pending = [i for i in self._items.values() if i.status == "pending" and i.id not in self._claimed_downloads
                        and not (skip_hls and getattr(getattr(i, "_meta", None), "is_hls", False))]
@@ -417,6 +420,11 @@ class DownloadWorkerMixin:
             # replaces PMVHaven's value with our own locally-computed one
             # for a consistent comparison.
             # 3.12.0: reading the whole file (and the perceptual hash) takes its turn with other heavy work
+            # 4.0.0: the video's details into the file itself (Server Settings -> Downloads), before
+            # the file's fingerprint below is taken
+            if self.settings.embed.new_videos:
+                item.progress_label = "Writing the details into the file"
+                await self.write_details_after_new(item)
             item.progress_label = "Checking the file"
             async with resources.use({"disk"} if meta.phash else {"disk", "cpu"},
                                      L("Checking the downloaded file: {title}", title=title_of(item)), VIDEO, {"item": item.id}):

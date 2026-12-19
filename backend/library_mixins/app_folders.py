@@ -29,6 +29,7 @@ from ..i18n import L
 from .. import activity, backup, storyboard, video_frames
 from ..config import ROOT_DIR, save_overrides
 from ..resources import JOB, resources
+from .radar import MEDIA_FOLDER as RADAR_FOLDER
 
 KINDS = {
     "performer_photos": ("performer_photos_dir", L("Performer photos from the sites")),
@@ -154,7 +155,7 @@ class AppFoldersMixin:
     def _move_generated(self, old: Path, new: Path, state: dict) -> None:
         """BLOCKING. Each video's seekbar previews and frames (a folder per video); the pieces of a
         conversion for watching aren't moved (they're temporary; the old ones are cleared)."""
-        for name in (storyboard.FOLDER, video_frames.FOLDER):
+        for name in (storyboard.FOLDER, video_frames.FOLDER, RADAR_FOLDER):   # 4.0.0: the Radar's pictures (files)
             src_root = old / name
             if not src_root.is_dir():
                 continue

@@ -110,6 +110,16 @@ JOB_REGISTRY: dict[str, dict] = {
         "method": "run_notification_check",  # see library_mixins/notification_check.py (3.17.4)
         "category": "non_invasive",
     },
+    "embed_meta": {
+        "label": L('Write details into the video files'),
+        "method": "run_embed_meta",  # see library_mixins/embed_meta.py (4.0.0)
+        "category": "invasive",
+    },
+    "radar": {
+        "label": L('Radar: look for new videos with favourite performers'),
+        "method": "run_radar",  # see library_mixins/radar.py (4.0.0)
+        "category": "non_invasive",
+    },
     "scene_match": {
         "label": L('Match videos with PMVStash'),
         "method": "run_scene_match",  # see library_mixins/scene_matching.py (3.17.7)

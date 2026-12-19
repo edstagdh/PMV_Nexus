@@ -36,6 +36,8 @@ SYSTEM_JOBS = [
     ("notification_check", "notification_check", L("Check notifications"), {"kind": "daily", "time": "04:41"}),
     # 3.17.7: videos matched with PMVStash scenes (does nothing without a PMVStash key)
     ("scene_match", "scene_match", L("Match videos with PMVStash"), {"kind": "daily", "time": "05:37"}),
+    # 4.0.0: new PMVHaven videos with the users' favourite performers (Radar)
+    ("radar", "radar", L("Radar: new videos with favourite performers"), {"kind": "daily", "time": "07:19"}),
 ]
 # Jobs created by 1.1-2.0 ("seeded" once, deletable); adopted as system jobs.
 _LEGACY_SEED_FLAGS = {"backup": "seeded_job_backup", "update_check": "seeded_job_update_check"}

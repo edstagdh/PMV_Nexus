@@ -33,7 +33,7 @@ function toggle() {
 // the log from around that moment, and Copy.
 const openId = ref(null);
 const PLACES = [[/^\/video\//, t("Open the video")], [/^\/tasks/, t("Open Tasks")], [/songs/, t("Open Songs")],
-  [/duplicates/, t("Open Duplicates")], [/backups/, t("Open Backups")], [/logs/, t("Open Logs")]];
+  [/duplicates/, t("Open Duplicates")], [/backups/, t("Open Backups")], [/logs/, t("Open Logs")], [/^\/radar/, t("Open the Radar")]];
 const WORK = new Set(["download", "reencode", "repair", "upload", "job", "duplicate"]);
 function linksOf(n) {
   const out = [];

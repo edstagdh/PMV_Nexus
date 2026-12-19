@@ -95,7 +95,25 @@ class Link:
 
 
 def find_links(videos: dict[str, bytes], stop=None) -> list[Link]:
-    """Every pair of videos sharing footage. `videos`: id -> hash_storyboard() blob."""
+    """Every pair of videos sharing footage. `videos`: id -> hash_storyboard() blob.
+    4.0.0: done in steps (_prepare, _band per hash band, _group, _rows) so the app can run each in
+    the worker process and stop between them (links_* below); here all at once."""
+    st = _prepare(videos)
+    if st is None:
+        return []
+    for band in range(BANDS):
+        if stop and stop():
+            raise InterruptedError
+        _band(st, band)
+    n = _group(st)
+    return [Link(*row) for row in _rows(st, 0, n)]
+
+
+BANDS = 64 // BAND_BITS
+GROUP_CHUNK = 2000          # pairs of videos per worker step in links_rows
+
+
+def _prepare(videos: dict[str, bytes]) -> Optional[dict]:
     names, times, hashes = [], [], []
     for vid, blob in videos.items():
         rec = unpack(blob)
@@ -104,39 +122,47 @@ def find_links(videos: dict[str, bytes], stop=None) -> list[Link]:
             times.append(rec["t"].astype(np.float32))
             hashes.append(rec["h"].astype(np.uint64))
     if len(names) < 2:
-        return []
-    owner = np.concatenate([np.full(len(t), i, dtype=np.int32) for i, t in enumerate(times)])
-    t_all = np.concatenate(times)
-    h_all = np.concatenate(hashes)
-    pairs = []
-    tri = {}
-    for band in range(64 // BAND_BITS):
-        if stop and stop():
-            raise InterruptedError
-        key = ((h_all >> np.uint64(band * BAND_BITS)) & np.uint64((1 << BAND_BITS) - 1)).astype(np.int64)
-        order = np.argsort(key, kind="stable")
-        sk = key[order]
-        starts = np.flatnonzero(np.r_[True, sk[1:] != sk[:-1]])
-        sizes = np.diff(np.r_[starts, len(sk)])
-        for s, n in zip(starts[sizes >= 2], sizes[sizes >= 2]):
-            if n > MAX_BUCKET:
-                continue
-            if n not in tri:
-                tri[n] = np.triu_indices(n, 1)
-            members = order[s:s + n]
-            i, j = members[tri[n][0]], members[tri[n][1]]
-            keep = owner[i] != owner[j]
-            if keep.any():
-                pairs.append(np.stack([i[keep], j[keep]], axis=1))
-    if not pairs:
-        return []
-    p = np.concatenate(pairs)
+        return None
+    return {"names": names, "pairs": [], "tri": {},
+            "owner": np.concatenate([np.full(len(t), i, dtype=np.int32) for i, t in enumerate(times)]),
+            "t_all": np.concatenate(times), "h_all": np.concatenate(hashes)}
+
+
+def _band(st: dict, band: int) -> None:
+    """The frame pairs sharing this band's bits (different videos, buckets of a sane size)."""
+    h_all, owner, tri = st["h_all"], st["owner"], st["tri"]
+    key = ((h_all >> np.uint64(band * BAND_BITS)) & np.uint64((1 << BAND_BITS) - 1)).astype(np.int64)
+    order = np.argsort(key, kind="stable")
+    sk = key[order]
+    starts = np.flatnonzero(np.r_[True, sk[1:] != sk[:-1]])
+    sizes = np.diff(np.r_[starts, len(sk)])
+    for s, n in zip(starts[sizes >= 2], sizes[sizes >= 2]):
+        if n > MAX_BUCKET:
+            continue
+        if n not in tri:
+            tri[n] = np.triu_indices(n, 1)
+        members = order[s:s + n]
+        i, j = members[tri[n][0]], members[tri[n][1]]
+        keep = owner[i] != owner[j]
+        if keep.any():
+            st["pairs"].append(np.stack([i[keep], j[keep]], axis=1))
+
+
+def _group(st: dict) -> int:
+    """Close pairs only, common frames out, then sorted by pair of videos. Returns how many pairs
+    of videos there are to look at (_rows)."""
+    st["cuts"] = np.zeros(1, dtype=np.int64)
+    if not st["pairs"]:
+        return 0
+    h_all, owner, t_all = st["h_all"], st["owner"], st["t_all"]
+    p = np.concatenate(st["pairs"])
+    st["pairs"] = []
     p.sort(axis=1)
     p = np.unique(p, axis=0)
     dist = np.bitwise_count(h_all[p[:, 0]] ^ h_all[p[:, 1]])
     p = p[dist <= MAX_DISTANCE]
     if not len(p):
-        return []
+        return 0
     # frames matching many different videos: intros, cards -- out
     both = np.concatenate([np.stack([p[:, 0], owner[p[:, 1]]], 1), np.stack([p[:, 1], owner[p[:, 0]]], 1)])
     both = np.unique(both, axis=0)
@@ -145,7 +171,7 @@ def find_links(videos: dict[str, bytes], stop=None) -> list[Link]:
     if len(common):
         p = p[~(np.isin(p[:, 0], common) | np.isin(p[:, 1], common))]
         if not len(p):
-            return []
+            return 0
     # per pair of videos
     va, vb = owner[p[:, 0]], owner[p[:, 1]]
     flip = va > vb
@@ -153,20 +179,60 @@ def find_links(videos: dict[str, bytes], stop=None) -> list[Link]:
     fb = np.where(flip, p[:, 0], p[:, 1])
     va, vb = np.minimum(va, vb), np.maximum(va, vb)
     order = np.lexsort((t_all[fa], vb, va))
-    va, vb, fa, fb = va[order], vb[order], fa[order], fb[order]
-    cuts = np.flatnonzero(np.r_[True, (va[1:] != va[:-1]) | (vb[1:] != vb[:-1]), True])
-    links = []
-    for s, e in zip(cuts[:-1], cuts[1:]):
+    st.update(va=va[order], vb=vb[order], fa=fa[order], fb=fb[order])
+    st["cuts"] = np.flatnonzero(np.r_[True, (st["va"][1:] != st["va"][:-1]) | (st["vb"][1:] != st["vb"][:-1]), True])
+    return len(st["cuts"]) - 1
+
+
+def _rows(st: dict, start: int, end: int) -> list[tuple]:
+    """Pairs of videos start..end (of _group's count) that share scenes, as plain rows."""
+    cuts, t_all, names = st["cuts"], st["t_all"], st["names"]
+    out = []
+    for g in range(start, min(end, len(cuts) - 1)):
+        s, e = int(cuts[g]), int(cuts[g + 1])
         if e - s < MIN_FRAMES:
             continue
-        scenes, frames_a, frames_b = _scenes(t_all[fa[s:e]].tolist(), t_all[fb[s:e]].tolist())
+        scenes, frames_a, frames_b = _scenes(t_all[st["fa"][s:e]].tolist(), t_all[st["fb"][s:e]].tolist())
         if frames_a >= MIN_FRAMES and frames_b >= MIN_FRAMES:
-            links.append(Link(names[int(va[s])], names[int(vb[s])], frames_a, frames_b, scenes))
-    return links
+            out.append((names[int(st["va"][s])], names[int(st["vb"][s])], int(frames_a), int(frames_b), scenes))
+    return out
+
+
+# ---- WORKER steps (4.0.0): the app calls these one after another and can stop between them ----
+def links_prepare(token: str, videos: dict[str, bytes]) -> int:
+    """WORKER. Reads the fingerprints; returns how many band steps follow (0 = nothing to compare)."""
+    from . import workers
+    st = _prepare(videos)
+    if st is None:
+        return 0
+    workers.cache["scenes:" + token] = st
+    return BANDS
+
+
+def links_band(token: str, band: int) -> None:
+    """WORKER. KeyError when the worker was started again meanwhile (start over)."""
+    from . import workers
+    _band(workers.cache["scenes:" + token], band)
+
+
+def links_group(token: str) -> int:
+    from . import workers
+    return _group(workers.cache["scenes:" + token])
+
+
+def links_rows(token: str, start: int, end: int) -> list[tuple]:
+    from . import workers
+    return _rows(workers.cache["scenes:" + token], start, end)
+
+
+def links_done(token: str) -> None:
+    from . import workers
+    workers.cache.pop("scenes:" + token, None)
 
 
 def find_links_rows(videos: dict[str, bytes]) -> list[tuple]:
-    """WORKER (3.17.13). find_links as plain rows (a, b, frames_a, frames_b, scenes)."""
+    """WORKER (3.17.13). find_links as plain rows (a, b, frames_a, frames_b, scenes). 4.0.0: the app
+    uses the links_* steps instead (stoppable); kept for tools and tests."""
     return [(lk.a, lk.b, int(lk.frames_a), int(lk.frames_b), lk.scenes) for lk in find_links(videos)]
 
 

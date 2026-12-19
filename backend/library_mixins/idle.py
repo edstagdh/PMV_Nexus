@@ -11,6 +11,8 @@ happens, so nothing is lost by dropping them.
 restart_idle_above_mb (0 = never): idle the same way and the app itself above this for
 RESTART_AFTER seconds -> it restarts (backend/app_control.request_restart): a fresh process, back
 to its smallest. Only when it runs under run.py's supervisor (or the tray), which starts it again.
+After such a restart the start-up checks are skipped (after_idle_restart), so the new process stays
+small: since 4.0.0 start-up reads neither the library nor the performer tables (core._load).
 """
 from __future__ import annotations
 
@@ -26,6 +28,8 @@ from .. import activity, usage
 
 CHECK_EVERY = 60.0      # seconds
 RESTART_AFTER = 600.0   # seconds idle and above the line before a restart
+IDLE_RESTART_KEY = "idle_restart_at"   # 4.0.0: app_state -- set just before an idle restart
+IDLE_RESTART_FRESH = 900.0             # a mark older than this is from a restart that never happened
 
 _MISSING = object()
 _load_lock = threading.RLock()
@@ -93,6 +97,9 @@ class IdleMixin:
             logger.info("The library was read into memory again ({} videos, {:.1f} s) for {}",
                         len(self._items), time.monotonic() - started, _caller())
             self._unloaded_at = None
+        else:   # 4.0.0: not read at start any more -- the first use reads it
+            logger.info("The library was read into memory ({} videos, {:.1f} s) for {}",
+                        len(self._items), time.monotonic() - started, _caller())
 
     def _wake_performers(self, _name: str) -> None:
         self._perf_load()
@@ -193,7 +200,22 @@ class IdleMixin:
             return
         if time.monotonic() - self._restart_since >= RESTART_AFTER and app_control.can_restart():
             self._restart_since = None
-            app_control.request_restart(f"idle and using {mb:.0f} MB (more than {line} MB)")
+            self.db.set_app_state(IDLE_RESTART_KEY, time.time())   # 4.0.0: the next start stays quiet
+            if not app_control.request_restart(f"idle and using {mb:.0f} MB (more than {line} MB)"):
+                self.db.set_app_state(IDLE_RESTART_KEY, None)
+
+    def after_idle_restart(self) -> bool:
+        """4.0.0: was this start an idle restart (the last few minutes)? Then the start-up checks
+        (performer photos, faces, notifications, upload dates) are skipped -- they ran in the process
+        before, and their daily jobs still run. Asked once: the mark is cleared."""
+        at = self.db.get_app_state(IDLE_RESTART_KEY, None)
+        if at is None:
+            return False
+        self.db.set_app_state(IDLE_RESTART_KEY, None)
+        try:
+            return 0 <= time.time() - float(at) < IDLE_RESTART_FRESH
+        except (TypeError, ValueError):
+            return False
 
     def idle_status(self) -> dict:
         """For Monitoring."""

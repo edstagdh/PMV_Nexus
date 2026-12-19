@@ -149,7 +149,7 @@ def main(argv=None) -> int:
     except (AttributeError, ValueError):
         pass
     with open(a.notes, encoding="utf-8-sig") as f:
-        notes = f.read().strip()
+        notes = re.sub(r"<!--.*?-->\s*", "", f.read(), flags=re.S).strip()   # 4.0.0: hidden notes (summary) left out
     head = f"# 📦 PMV Nexus {a.version}\n" + (f"**Download and full notes:** <{a.url}>" if a.url else "")
     message = one_message(head, notes, a.url)
     if a.dry_run:

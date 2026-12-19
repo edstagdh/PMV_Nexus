@@ -1,0 +1,44 @@
+# 4.0.0: makes the Reddit post for a released version again (Actions -> Reddit post -> Run workflow).
+# The post is shown in the run's summary and saved as the artifact "reddit-post"; nothing is posted.
+# The Release workflow already writes one for every release -- this is for an older or edited one.
+name: Reddit post
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (e.g. 4.0.0)"
+        required: true
+      since:
+        description: "Include every version after this one (empty = only this version)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Write the Reddit post
+        env:
+          TELEGRAM_CHANNEL_URL: ${{ vars.TELEGRAM_CHANNEL_URL || 'https://t.me/PMV_Nexus' }}
+          SUBREDDIT: ${{ vars.SUBREDDIT || 'r/PMV_Nexus' }}
+        run: >-
+          python .github/scripts/reddit_notes.py --version "${{ inputs.version }}" --changelog CHANGELOG.md
+          --since "${{ inputs.since }}" --out "reddit-post-v${{ inputs.version }}.md"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reddit-post
+          path: reddit-post-v*.md
+          retention-days: 30

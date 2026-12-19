@@ -40,6 +40,9 @@ export const router = createRouter({
     // The panic keys' page (2.24.0): an ordinary-looking article (2.24.4), at an ordinary-looking address.
     { path: "/read/:slug?", name: "blank", component: BlankView, meta: { bare: true } },
     { path: "/playing", name: "playing", component: NowPlayingView, meta: { title: N_("Currently Playing"), permission: "live.view" } },
+    // 4.0.0: new PMVHaven videos with your favourite performers; the endless poster wall of the library
+    { path: "/radar", name: "radar", component: () => import("./views/RadarView.vue"), meta: { title: N_("Radar"), permission: "radar.view" } },
+    { path: "/posters", name: "posters", component: () => import("./views/PosterWallView.vue"), meta: { title: N_("Poster wall") } },
     { path: "/tasks", name: "tasks", component: TasksView, meta: { title: N_("Tasks"), permission: "tasks.view" } },
     { path: "/help/:tab(guide|changelog|terms|about)?", name: "help", component: HelpView,
       meta: { title: (to) => ({ changelog: t("Changelog"), about: t("About") }[to.params.tab] || t("Help")) } },

@@ -18,7 +18,7 @@ import { api, qs } from "../lib/api.js";
 import { session, savePref, PREF_OPTIONS, isAdmin } from "../stores/session.js";
 import { live, onLibraryChange } from "../stores/live.js";
 import { openDialog } from "../stores/dialogs.js";
-import { toApiParams, newSeed } from "../lib/libraryQuery.js";
+import { toApiParams, newSeed, libraryState, filterCount } from "../lib/libraryQuery.js";
 import { formatDuration } from "../lib/format.js";
 import BulkEditDialog from "../components/dialogs/BulkEditDialog.vue";
 import { featureOn } from "../lib/actions.js";
@@ -57,41 +57,9 @@ const num = (v) => (v === undefined || v === null || v === "" || !Number.isFinit
 const query = ref({ ...route.query });
 watch(() => route.fullPath, () => { if (route.name === "library") query.value = { ...route.query }; });
 
-const state = computed(() => {
-  const q = query.value;
-  return {
-    q: q.q || "",
-    tags: arr(q.tag), performers: arr(q.performer), creators: arr(q.creator), codecs: arr(q.codec),
-    // gone: "1" only videos removed from PMVHaven 💀, "0" only ones still there.
-    all: q.match === "all", gone: q.gone === "1" ? true : q.gone === "0" ? false : null,
-    stash: q.stash === "1" ? true : q.stash === "0" ? false : null,   // 3.17.10: matched with PMVStash
-    // Duration in seconds (3.5.0: ?dsmin / ?dsmax); older links' ?dmin / ?dmax are minutes.
-    dsmin: num(q.dsmin) ?? (num(q.dmin) != null ? num(q.dmin) * 60 : null),
-    dsmax: num(q.dsmax) ?? (num(q.dmax) != null ? num(q.dmax) * 60 : null),
-    rating: num(q.rating),
-    // 3.5.0: exclude ("tag:avc title:downbad pov"), only videos without music / performers
-    x: q.x || "", nomusic: q.nomusic === "1", noperf: q.noperf === "1",
-    // quality: exact quality buckets (any of them); qmin: that quality or better.
-    quality: arr(q.quality), qmin: q.qmin || null,
-    orient: ["landscape", "portrait", "square"].includes(q.orient) ? q.orient : null,
-    // Performer details (2.19.0): cup sizes, hair, eyes, age range, enhanced ("1"/"0").
-    pcup: arr(q.pcup), phair: arr(q.phair), peyes: arr(q.peyes), pamin: num(q.pamin), pamax: num(q.pamax),
-    penh: q.penh === "1" ? true : q.penh === "0" ? false : null,
-    // Without an explicit sort in the URL the user's default (Settings) applies.
-    // "created_at" (Date added) was merged into Date acquired in 2.4.0; old links still work.
-    sort: (q.sort === "created_at" ? "download_datetime" : q.sort) || session.prefs.defaultSort,
-    dir: q.dir === "asc" || q.dir === "desc" ? q.dir : q.sort ? "desc" : session.prefs.defaultDir,
-    seed: Number.isInteger(Number(q.seed)) && q.seed !== "" && q.seed != null ? Number(q.seed) : visitSeed,
-    page: Math.max(1, num(q.page) || 1),
-  };
-});
-const activeFilterCount = computed(() => {
-  const s = state.value;
-  return s.tags.length + s.performers.length + s.creators.length + s.codecs.length
-    + (s.dsmin != null || s.dsmax != null) + (s.rating != null) + (s.gone !== null) + (s.stash !== null) + !!s.x.trim() + s.nomusic + s.noperf
-    + s.quality.length + (s.qmin !== null) + (s.orient !== null)
-    + s.pcup.length + s.phair.length + s.peyes.length + (s.pamin != null || s.pamax != null) + (s.penh !== null);
-});
+const state = computed(() => libraryState(query.value, session.prefs, visitSeed));
+const activeFilterCount = computed(() => filterCount(state.value));
+const posterQuery = computed(() => { const { page, ...rest } = query.value; return rest; });   // 4.0.0: the same filters on the poster wall
 
 function setQuery(patch, { keepPage = false, push = false } = {}) {
   const next = { ...query.value, ...patch };
@@ -351,9 +319,14 @@ function endSelect() { selectMode.value = false; picked.value = new Set(); }
               @click="openDialog('playlist', null, { query: toApiParams(state), count: total })"><Icon name="playlist" />{{ $t("Playlist") }}</button>
       <button v-if="canBulk" class="btn" :class="{ active: selectMode }" :title="canBulkEdit ? $t('Pick videos to add them to playlists or edit their tags, performers or music together') : $t('Pick videos to add them to playlists')"
               @click="selectMode ? endSelect() : (selectMode = true)"><Icon name="check" />{{ selectMode ? $t("Done") : $t("Select") }}</button>
-      <div v-if="isAdmin()" class="views" role="group" :aria-label="$t('Layout')">
-        <button v-for="v in PREF_OPTIONS.VIEWS" :key="v" class="btn btn-icon" :class="{ active: session.prefs.view === v }"
-                :title="$t('{toUpperCase}{slice} view', { toUpperCase: v[0].toUpperCase(), slice: v.slice(1) })" @click="savePref('view', v)"><Icon :name="v" /></button>
+      <div class="views" role="group" :aria-label="$t('Layout')">
+        <template v-if="isAdmin()">
+          <button v-for="v in PREF_OPTIONS.VIEWS" :key="v" class="btn btn-icon" :class="{ active: session.prefs.view === v }"
+                  :title="$t('{toUpperCase}{slice} view', { toUpperCase: v[0].toUpperCase(), slice: v.slice(1) })" @click="savePref('view', v)"><Icon :name="v" /></button>
+        </template>
+        <!-- 4.0.0: the same videos (search, filters, sort) as an endless wall of posters -->
+        <router-link class="btn btn-icon" :to="{ name: 'posters', query: posterQuery }" :title="$t('Poster wall: these videos as an endless wall of posters')"
+                     :aria-label="$t('Poster wall')"><Icon name="posters" /></router-link>
       </div>
     </div>
 
@@ -449,7 +422,7 @@ function endSelect() { selectMode.value = false; picked.value = new Set(); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; padding: 0.75rem 0 0.5rem; }
 /* Long filter lists scroll inside the panel, so it never covers the whole screen. */
 .filters-pop { max-height: min(32rem, 60vh); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow); margin-bottom: 0.5rem; }
-.search { position: relative; z-index: 12; flex: 1 1 15rem; min-width: 0; } /* its tips pop-up opens over the Filters panel */
+.search { position: relative; z-index: 12; flex: 1 1 12rem; min-width: 0; } /* its tips pop-up opens over the Filters panel */
 .search-icon { position: absolute; inset-inline-start: 0.6875rem; top: 50%; transform: translateY(-50%); color: var(--text-dim); pointer-events: none; }
 .search-input { width: 100%; padding-inline-start: 2.25rem; padding-inline-end: 3.75rem; height: 2.5rem; }
 .search-end { position: absolute; inset-inline-end: 0.375rem; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 0.25rem; }

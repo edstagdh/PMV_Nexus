@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 272" width="1200" height="272" role="img" aria-labelledby="t d">
+  <title id="t">How the Radar works</title>
+  <desc id="d">Each user's favourite performers are looked up once a day on PMVHaven's public API; the new videos appear on the Radar page, where they play straight from PMVHaven and can be added to the library.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#04161a"/><stop offset="1" stop-color="#0a2328"/></linearGradient>
+    <radialGradient id="sweep" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#2dd4bf" stop-opacity="0.55"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></radialGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#2dd4bf"/></marker>
+  </defs>
+  <style>
+    .card { fill: #0c2a2f; stroke: #1d4a50; stroke-width: 1.5; }
+    .h { font: 700 18px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #e6fffb; }
+    .p { font: 400 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #9cc9c3; }
+    .k { font: 700 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #2dd4bf; letter-spacing: 0.08em; }
+    .title { font: 800 22px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #e6fffb; }
+    .sub { font: 400 14px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #9cc9c3; }
+    .link { stroke: #2dd4bf; stroke-width: 2; stroke-dasharray: 5 5; fill: none; }
+    .ring { fill: none; stroke: #2dd4bf; stroke-opacity: 0.35; }
+  </style>
+  <rect width="1200" height="272" rx="18" fill="url(#bg)"/>
+  <g transform="translate(1110 52)">
+    <circle class="ring" r="34"/><circle class="ring" r="22"/><circle class="ring" r="10"/>
+    <path d="M0 0 L34 0 A34 34 0 0 0 17 -29.4 Z" fill="url(#sweep)"/>
+    <circle cx="14" cy="-12" r="3" fill="#2dd4bf"/>
+  </g>
+  <text class="title" x="30" y="44">The Radar</text>
+  <text class="sub" x="30" y="66">New PMVHaven videos with your favourite performers — every part of it configurable.</text>
+
+  <g transform="translate(30 92)">
+    <rect class="card" width="255" height="152" rx="14"/>
+    <text class="k" x="20" y="34">YOU</text>
+    <text class="h" x="20" y="60">♥ Favourites</text>
+    <text class="p" x="20" y="92">Each user's favourite</text>
+    <text class="p" x="20" y="112">performers — one entry per</text>
+    <text class="p" x="20" y="132">person, other names included.</text>
+  </g>
+  <path class="link" d="M289 168 H321" marker-end="url(#arrow)"/>
+
+  <g transform="translate(325 92)">
+    <rect class="card" width="255" height="152" rx="14"/>
+    <text class="k" x="20" y="34">DAILY</text>
+    <text class="h" x="20" y="60">A look at PMVHaven</text>
+    <text class="p" x="20" y="92">A Scheduler job asks the</text>
+    <text class="p" x="20" y="112">public API (your key and proxy</text>
+    <text class="p" x="20" y="132">when set), within its limits.</text>
+  </g>
+  <path class="link" d="M584 168 H616" marker-end="url(#arrow)"/>
+
+  <g transform="translate(620 92)">
+    <rect class="card" width="255" height="152" rx="14"/>
+    <text class="k" x="20" y="34">THE PAGE</text>
+    <text class="h" x="20" y="60">Radar</text>
+    <text class="p" x="20" y="92">The last 7 days (1–30), per</text>
+    <text class="p" x="20" y="112">performer, in its own colour</text>
+    <text class="p" x="20" y="132">scheme — not your library.</text>
+  </g>
+  <path class="link" d="M879 168 H911" marker-end="url(#arrow)"/>
+
+  <g transform="translate(915 92)">
+    <rect class="card" width="255" height="152" rx="14" stroke="#2dd4bf"/>
+    <text class="k" x="20" y="34">YOUR CALL</text>
+    <text class="h" x="20" y="60">Watch or keep</text>
+    <text class="p" x="20" y="92">Plays straight from PMVHaven</text>
+    <text class="p" x="20" y="112">in its own qualities; Add to</text>
+    <text class="p" x="20" y="132">library downloads it.</text>
+  </g>
+</svg>

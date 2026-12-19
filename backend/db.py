@@ -448,6 +448,7 @@ _DEFAULT_ROLES: dict[str, list[str]] = {
         "library.stream",
         "library.search",
         "live.view",
+        "radar.view",
         "self.settings",
         "self.password_reset",
     ],
@@ -547,6 +548,13 @@ CREATE TABLE IF NOT EXISTS performer_favorites (
     name       TEXT NOT NULL,
     created_at REAL NOT NULL,
     PRIMARY KEY (user_id, name_key)
+);
+-- 4.0.0: videos each user hid on the Radar page (library_mixins/radar.py)
+CREATE TABLE IF NOT EXISTS radar_hidden (
+    user_id    TEXT NOT NULL,
+    video_id   TEXT NOT NULL,
+    at         REAL NOT NULL,
+    PRIMARY KEY (user_id, video_id)
 );
 """
 
@@ -785,6 +793,37 @@ class LibraryDB:
             self._move_timelines(moved, items)
         return items
 
+    # 4.0.0: what start-up needs without reading the whole library (core._load)
+    _RECOVERY_WHERE = ("status IN ('downloading', 'fetching') "
+                       "OR json_extract(data, '$.reencode_status') IN ('queued', 'encoding') "
+                       "OR json_extract(data, '$.repair_status') IN ('queued', 'running')")
+
+    def load_recovery_items(self) -> dict[str, LibraryItem]:
+        """The videos left mid-work when the app last closed (downloading / fetching, re-encodes and
+        repairs queued or running) -- the only ones start-up has to look at."""
+        items: dict[str, LibraryItem] = {}
+        moved: list[tuple[str, Any]] = []
+        for row in self._conn.execute(f"SELECT data FROM library_items WHERE {self._RECOVERY_WHERE}"):
+            try:
+                data = json.loads(row["data"])
+                timeline = data.pop("timeline_thumbnails", None)   # as load_all: older versions' frames move out
+                if timeline is not None and data.get("id"):
+                    moved.append((data["id"], timeline))
+                if data.get("dup_phash_sequence") is None:
+                    data["dup_phash_sequence"] = []
+                item = LibraryItem(**data)
+                items[item.id] = item
+            except Exception:
+                logger.exception("Skipping unreadable library row while looking for unfinished work")
+        if moved:
+            self._move_timelines(moved, items)
+        return items
+
+    def count_status(self, statuses: Iterable[str]) -> int:
+        statuses = list(statuses)
+        marks = ",".join("?" * len(statuses))
+        return self._conn.execute(f"SELECT COUNT(*) FROM library_items WHERE status IN ({marks})", statuses).fetchone()[0]
+
     def _move_timelines(self, moved: list[tuple[str, Any]], items: dict[str, LibraryItem]) -> None:
         """3.17.11: the frame lists older versions kept in each video's row go to item_timelines (one
         that's already there is kept), then the rows are saved without them. An older version reading
@@ -951,6 +990,10 @@ class LibraryDB:
     def performer_rows(self) -> list[dict]:
         return [dict(r) for r in self._conn.execute("SELECT * FROM performers").fetchall()]
 
+    def performer_photo_rows(self) -> list[dict]:
+        """4.0.0: only what start-up needs to move photo paths -- not the profiles."""
+        return [dict(r) for r in self._conn.execute("SELECT id, photos, photo_path FROM performers").fetchall()]
+
     def performer_rows_without_data(self) -> list[dict]:
         """3.17.11: the profiles without their ThePornDB answer ("data", tens of KB each), with its
         length as data_len -- the performer tables are read again often; unchanged answers are reused."""
@@ -986,6 +1029,22 @@ class LibraryDB:
         """3.5.0: folded name -> name, the user's favourite performers."""
         return {r["name_key"]: r["name"] for r in self._conn.execute(
             "SELECT name_key, name FROM performer_favorites WHERE user_id = ? ORDER BY name COLLATE NOCASE", (user_id,))}
+
+    def all_favorite_performers(self) -> list[tuple[str, str, str]]:
+        """4.0.0 (Radar): (user_id, name_key, name) of every user's favourite performers."""
+        return [(r["user_id"], r["name_key"], r["name"]) for r in self._conn.execute(
+            "SELECT user_id, name_key, name FROM performer_favorites")]
+
+    def radar_hidden(self, user_id: str) -> set[str]:
+        return {r["video_id"] for r in self._conn.execute("SELECT video_id FROM radar_hidden WHERE user_id = ?", (user_id,))}
+
+    def set_radar_hidden(self, user_id: str, video_id: str, on: bool) -> None:
+        if on:
+            self._conn.execute("INSERT OR REPLACE INTO radar_hidden (user_id, video_id, at) VALUES (?, ?, ?)",
+                               (user_id, video_id, time.time()))
+        else:
+            self._conn.execute("DELETE FROM radar_hidden WHERE user_id = ? AND video_id = ?", (user_id, video_id))
+        self._conn.commit()
 
     def set_favorite_performer(self, user_id: str, name_key: str, name: str, on: bool) -> None:
         if on:

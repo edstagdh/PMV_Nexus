@@ -4,6 +4,7 @@
 // staged here and applied the next time the app starts. 2.25.0: a backup password
 // (new backups are AES-256 encrypted zips); protected backups ask for it when the
 // saved one doesn't open them.
+import RollbackPanel from "../../components/admin/RollbackPanel.vue";
 import { t, N_, formatNumber } from "../../lib/i18n.js";
 import { askConfirm, askPassword } from "../../stores/confirm.js";
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
@@ -302,6 +303,7 @@ const pendingName = (p) => p.name || fileName(p.zip);
       <small v-if="inst.error" class="error-text">{{ inst.error }}</small>
       <small class="muted">{{ $t("Only these backups are deleted by this, and only from the backups folder; the others follow their own rules.") }}</small>
     </section>
+    <RollbackPanel v-if="data" />
 
     <section v-if="data" class="card panel">
       <h2>{{ $t("Backup password") }}</h2>

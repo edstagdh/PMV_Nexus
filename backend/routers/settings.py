@@ -69,6 +69,8 @@ def get_app_settings(request: Request, user: AuthContext = Depends(require_permi
         "duplicate_scan": settings.duplicate_scan.model_dump(),
         "tasks": settings.tasks.model_dump(),   # 3.12.0: Background work
         "pmvstash": settings.pmvstash.model_dump(),   # 3.17.10
+        "embed": settings.embed.model_dump(),         # 4.0.0
+        "radar": settings.radar.model_dump(),         # 4.0.0
         "system": {
             "cpu_count": os.cpu_count() or 1,
             # Which re-encode codecs the installed ffmpeg can produce.

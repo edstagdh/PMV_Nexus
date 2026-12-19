@@ -14,6 +14,7 @@ from library.db once.
 from __future__ import annotations
 
 import json
+import time
 import sqlite3
 from pathlib import Path
 from typing import Iterable, Optional
@@ -89,6 +90,15 @@ CREATE TABLE IF NOT EXISTS photo_looks (
     width    INTEGER NOT NULL,
     height   INTEGER NOT NULL,
     hash     TEXT NOT NULL             -- 64-bit difference hash, 16 hex digits
+);
+-- 4.0.0: Radar (library_mixins/radar.py): new PMVHaven videos with favourite performers, as found
+-- (the site's details, slimmed); forgotten after settings.radar.keep_days
+CREATE TABLE IF NOT EXISTS radar_videos (
+    video_id  TEXT PRIMARY KEY,
+    data      TEXT NOT NULL,             -- JSON: title, thumbnail, streams, stars, tags...
+    people    TEXT NOT NULL,             -- JSON list: performer keys (spellings.key) it was found for
+    uploaded  REAL NOT NULL,             -- when it went up on the site
+    found_at  REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS photo_pairs (
     a       TEXT NOT NULL,             -- "<hash>-<w>x<h>" of one photo (the smaller key first)
@@ -167,6 +177,36 @@ class DerivedDB:
             self._conn.execute("DELETE FROM photo_pairs WHERE rowid IN (SELECT rowid FROM photo_pairs ORDER BY rowid LIMIT ?)",
                                (n - self.MAX_PAIRS,))
         self._conn.commit()
+
+    # ------------------------------------------------------------ Radar (4.0.0)
+    def radar_rows(self, since: float = 0) -> list[dict]:
+        rows = self._conn.execute("SELECT video_id, data, people, uploaded, found_at FROM radar_videos WHERE uploaded >= ? "
+                                  "ORDER BY uploaded DESC", (since,)).fetchall()
+        out = []
+        for r in rows:
+            try:
+                out.append({"id": r["video_id"], "data": json.loads(r["data"]), "people": json.loads(r["people"]),
+                            "uploaded": r["uploaded"], "found_at": r["found_at"]})
+            except ValueError:
+                continue
+        return out
+
+    def radar_ids(self) -> set[str]:
+        return {r["video_id"] for r in self._conn.execute("SELECT video_id FROM radar_videos")}
+
+    def put_radar(self, rows: list[tuple]) -> None:
+        """rows: (video_id, data dict, people list, uploaded); found_at kept for ones already there."""
+        now = time.time()
+        self._conn.executemany(
+            "INSERT INTO radar_videos (video_id, data, people, uploaded, found_at) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(video_id) DO UPDATE SET data = excluded.data, people = excluded.people, uploaded = excluded.uploaded",
+            [(v, json.dumps(d, ensure_ascii=False), json.dumps(sorted(set(p))), u, now) for v, d, p, u in rows])
+        self._conn.commit()
+
+    def prune_radar(self, before: float) -> int:
+        n = self._conn.execute("DELETE FROM radar_videos WHERE uploaded < ?", (before,)).rowcount
+        self._conn.commit()
+        return n
 
     # ------------------------------------------------------------ shared scenes (3.9.0)
     def scene_hash_marks(self) -> dict[str, tuple[int, Optional[float]]]:

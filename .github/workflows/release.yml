@@ -187,6 +187,46 @@ jobs:
           python .github/scripts/discord_feed.py release --version "$env:APP_VERSION"
           --url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/v$env:APP_VERSION"
 
+      # 4.0.0: the release in the Telegram channel. Needs the secret TELEGRAM_BOT_TOKEN + the repository
+      # variable TELEGRAM_CHANNEL_ID (the bot is an admin of the channel with "Post Messages"); skipped when
+      # not set. Never fails the release.
+      - name: Post the release on Telegram
+        if: github.ref_type == 'tag'
+        continue-on-error: true
+        shell: pwsh
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ vars.TELEGRAM_CHANNEL_ID }}
+        run: >-
+          python .github/scripts/telegram_release.py --notes "$env:RUNNER_TEMP/notes.md" --version "$env:APP_VERSION"
+          --url "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/tag/v$env:APP_VERSION"
+
+      # 4.0.0: a post ready to paste into Reddit (posted by hand): in this run's summary and as the
+      # artifact "reddit-post". Links to the Telegram channel and the subreddit (repository variables
+      # TELEGRAM_CHANNEL_URL / SUBREDDIT change them).
+      - name: Write the Reddit post
+        continue-on-error: true
+        shell: pwsh
+        env:
+          TELEGRAM_CHANNEL_URL: ${{ vars.TELEGRAM_CHANNEL_URL || 'https://t.me/PMV_Nexus' }}
+          SUBREDDIT: ${{ vars.SUBREDDIT || 'r/PMV_Nexus' }}
+        run: >-
+          python .github/scripts/reddit_notes.py --notes "$env:RUNNER_TEMP/notes.md" --version "$env:APP_VERSION"
+          --out "$env:RUNNER_TEMP/reddit-post-v$env:APP_VERSION.md"
+
+      - name: Keep the Reddit post
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: reddit-post
+          path: ${{ runner.temp }}/reddit-post-v*.md
+          retention-days: 30
+
+      - name: Preview the Telegram post
+        if: github.ref_type != 'tag'
+        shell: pwsh
+        run: python .github/scripts/telegram_release.py --notes "$env:RUNNER_TEMP/notes.md" --version "$env:APP_VERSION" --dry-run
+
       # A test build (Run workflow) shows the Discord message it would post, without posting it.
       - name: Preview the Discord release message
         if: github.ref_type != 'tag'

@@ -158,6 +158,9 @@ class LibraryItem(BaseModel):
     # SHA-256 is only computed if the size actually matches.
     local_phash_source_hash: Optional[str] = None
     local_phash_source_size: Optional[int] = None
+    # 4.0.0: fingerprint of the details last written into the file itself (library_mixins/embed_meta.py);
+    # None = never written
+    embedded_meta: Optional[str] = None
     # Score-based duplicate detection (see backend/library_mixins/
     # duplicate_worker.py) -- a sequence of per-frame perceptual hashes
     # sampled evenly across the whole video, NOT a single hash like

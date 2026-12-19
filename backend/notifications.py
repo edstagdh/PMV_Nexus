@@ -35,7 +35,8 @@ from . import i18n
 
 KEEP_DAYS = 30
 KEEP_MAX = 2000
-CATEGORIES = ("download", "reencode", "repair", "upload", "extension", "job", "duplicate", "system", "update")  # update: 3.11.5
+CATEGORIES = ("download", "reencode", "repair", "upload", "extension", "job", "duplicate", "system", "update",  # update: 3.11.5
+              "radar")   # 4.0.0: new videos with your favourite performers
 LEVELS = ("success", "info", "warning", "error")
 
 _db = None

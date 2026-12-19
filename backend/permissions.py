@@ -26,6 +26,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     "library.stream": (L("Watching"), L("Play videos"), L("Stream and download the video files")),
     "library.search": (L("Watching"), L("Search"), L("Use search and filters")),
     "live.view": (L("Watching"), L("Currently Playing"), L("See which videos are being played right now (never who plays them)")),
+    "radar.view": (L("Watching"), L("Radar"), L("See new PMVHaven videos with their favourite performers (4.0.0)")),
     "videos.add": (L("Videos"), L("Add videos"), L("Add videos by link, retry failed downloads")),
     "videos.upload": (L("Videos"), L("Upload videos"), L("Upload videos from their computer")),
     "videos.edit": (L("Videos"), L("Edit details"), L("Edit details, rename, thumbnails, previews, bulk edit")),

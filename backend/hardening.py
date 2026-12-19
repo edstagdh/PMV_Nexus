@@ -53,6 +53,38 @@ CSP = "; ".join([
     "form-action 'self'",
     "frame-ancestors 'none'",
 ])
+# 4.0.0: Radar plays videos straight from PMVHaven -- their hosts (and the rest of their domain, for
+# the stream's pieces) are allowed for media and fetches (hls.js). Set by library_mixins/radar.py.
+_MEDIA_HOSTS: tuple = ()
+
+
+def _csp(hosts: tuple = ()) -> str:
+    extra = (" " + " ".join(hosts)) if hosts else ""
+    return CSP.replace("media-src 'self' blob:", "media-src 'self' blob:" + extra) \
+              .replace("connect-src 'self'", "connect-src 'self'" + extra)
+
+
+def set_media_hosts(origins) -> None:
+    """https origins (scheme://host) whose videos the pages may play; each also allows its
+    domain's other hosts (a CDN's pieces often come from a sibling host)."""
+    global _MEDIA_HOSTS, _HEADERS
+    out = set()
+    for origin in origins or ():
+        parts = urlsplit(origin)
+        host = (parts.hostname or "").lower()
+        if parts.scheme != "https" or not host or not all(c.isalnum() or c in ".-" for c in host):
+            continue
+        out.add(f"https://{host}")
+        labels = host.split(".")
+        if len(labels) >= 2 and not host.replace(".", "").isdigit():
+            out.add("https://*." + ".".join(labels[-2:]))
+    hosts = tuple(sorted(out))
+    if hosts == _MEDIA_HOSTS:
+        return
+    _MEDIA_HOSTS = hosts
+    _HEADERS = [(b"content-security-policy", _csp(hosts).encode())] + [h for h in _HEADERS if h[0] != b"content-security-policy"]
+
+
 _HEADERS = [
     (b"content-security-policy", CSP.encode()),
     (b"x-content-type-options", b"nosniff"),

@@ -65,7 +65,8 @@ password to create the admin account. Then:
 ![On a phone: the library and a video's page](screenshots/phone.webp)
 
 Everything is in the sidebar on the left (on a phone, behind the ☰ button): the **Add videos** and **Upload**
-buttons, **Library**, **Discover**, **Playlists**, the **Server** section (admins only: **Tasks**, **Management** and
+buttons, **Library**, **Discover**, **Playlists**, **Performers**, **The Wall**, **Poster wall** and **Radar** (4.0.0),
+**Currently Playing**, the **Server** section (admins only: **Tasks**, **Management** and
 the server's **Settings**; click the *Server* heading to fold it away, and Tasks still shows while something is
 running), and at the bottom **Help**, **My Settings** and **Sign out**. The sidebar button next to the app name shrinks it to icons. The interface
 updates live without refreshing.
@@ -83,7 +84,7 @@ Tips:
 
 ![My Settings → Appearance](screenshots/settings.webp)
 
-- **My Settings** has five tabs:
+- **My Settings** has these tabs (and, since 4.0.0, **Poster wall** and **Radar** — see their sections below):
   - **Appearance:** theme (or a custom theme with your own colours), text size, coloured performer/tag/music
     chips and the 💀 badge colour. Performer badges are coloured by gender (3.5.0): female pink, male blue, trans /
     non-binary light purple, not known grey; tags yellow — each colour can be changed.
@@ -386,7 +387,7 @@ comparing the frames of the seekbar previews — nothing is read from the video 
 flat frames, the first and last 4 seconds, and frames found in a dozen or more videos (intros, logos, title cards) are
 left out, and a match only counts when several frames play in step in both videos. It runs by itself after new
 seekbar previews are made, and from **Management → Maintenance → Shared scenes → Find now** (one job on Tasks, can be
-stopped). Videos without seekbar previews aren't compared. It keeps about 4 KB per video in the database (about
+stopped — 4.0.0: also in the middle of comparing, which a big library spends most of its time on). Videos without seekbar previews aren't compared. It keeps about 4 KB per video in the database (about
 10 MB for 2,500 videos); the first run over a big library takes a few minutes of CPU at low priority, later runs only
 read the new videos and take seconds.
 Videos with a key frame every few seconds (most PMVs) take a few seconds; others are decoded fully and take longer. After the seek bar is the video's **length**; click it to see the time left
@@ -450,6 +451,8 @@ message. Nothing is saved on the server: the pieces are deleted when playback st
 CPU each conversion may use (default 50% of the cores, at low priority) and how many videos may be converted at once
 (default 2, one per person). FFmpeg pauses itself when it's about a minute ahead of the viewer, so a paused video
 uses no CPU; a conversion nobody watches for 20 minutes ends. Each conversion shows on **Tasks** while it runs.
+While converting is switched off there, the ⚙ menu doesn't offer 720p (4.0.0); a video the browser can't play still
+says so.
 
 **Continue where you left off:** the app remembers where you stopped in each video (for your account, so it follows
 you to other devices) and starts there next time, with a **Start over** button at the top of the player for a few
@@ -842,6 +845,61 @@ where they are in the video or since when; the same video played by two people s
 It needs the **Currently Playing** permission (under *Watching*). New installs give it to the *user* role; on an
 existing install the admin ticks it in **Users → Roles → user** (or for a group / person).
 
+### Poster wall (4.0.0)
+
+![The poster wall](screenshots/poster-wall.webp)
+
+**Poster wall** in the sidebar (or the last button of the library's layout switch) shows the library as an endless
+wall of posters that goes on in every direction, the same videos repeating. From the library it takes the search,
+filters and sort you have; on the wall itself **Filters** (or **F**) and the search box change them, and **🔀**
+shuffles. **Drag** (or swipe) to move it and let go to fling it, scroll with the wheel or move one poster at a time
+with the **arrow keys**; the poster in the middle is picked — its title is at the bottom, and after a moment its hover
+preview plays. **Enter** or a double-click opens its page (or plays it full screen — your choice), **Esc** goes back to
+the library. **−** and **+** make the posters smaller or larger. The bar hides itself while you browse.
+
+**My Settings → Poster wall:** poster size and shape (wide 16 : 9 — the default, as most videos are —, tall or
+square), titles under the posters, the
+preview and how soon it starts, what Enter does, the order (the library's or shuffled), how many videos at most
+(up to 5,000) and how fast the wall moves.
+
+### Radar (4.0.0)
+
+![The Radar](screenshots/radar.webp)
+
+**Radar** in the sidebar lists new videos on PMVHaven with your favourite performers (♥ on a performer's page) —
+videos that aren't in your library, so it looks different on purpose: its own colours (teal, violet, lime or ocean:
+My Settings → Radar), and a "PMVHaven" label on everything. At the top are your favourites with how many new videos
+each has; click one to see only theirs. Sort by newest, most viewed, most liked, best rated or longest.
+
+![A Radar video playing from PMVHaven](screenshots/radar-player.webp)
+
+**Hover** a video for its preview; **Add** (top corner of the card) puts it straight in the library, without opening
+it. Once it's downloaded the card stays, greyed out, with the library's title and pictures — clicking it opens the
+video in your library (or Server Settings → Radar can leave downloaded videos out).
+
+Click a video for its details: it **plays straight from PMVHaven** in your browser, in the qualities PMVHaven has
+(Automatic picks by your connection; **Original file** plays the file itself), with its length, quality, views, likes,
+rating, performers, tags, music and description. **Add to library** downloads it like any added video; **Open on
+PMVHaven** opens its page; **Hide** takes it off your Radar (**Show hidden** brings hidden ones back). If PMVHaven's
+streams can't be played here, the player says so and offers the original file or the site.
+
+**How it finds them:** once a day the Scheduler job **Radar: new videos with favourite performers** (07:19, change it
+under Management → Scheduler) asks PMVHaven's public API — with your PMVHaven key and the proxy when they're set —
+for each favourite performer's newest videos, then their details in batches, and keeps the ones uploaded in the last
+7 days that really list that performer. What it finds is kept by the app (the page never asks PMVHaven for the
+list), with each video's thumbnail and hover preview saved in the generated files folder (`.radar`) — a few hundred
+KB a video — so the page doesn't load them from PMVHaven every time. They're deleted when the video is downloaded
+(the library has its own) or forgotten. Every user's favourites are looked up together, each person once however many
+spellings were favourited. Each user gets one notification when new videos of their favourites are found (My
+Settings → Notifications → Radar). Admins can **Look now** on the page.
+
+**Server Settings → Radar** (admins): on/off; how many days count as new (1–30); how long found videos are kept
+(1–90 days); search pages per performer (1–5, up to 100 videos each, more only while they're still new); performers
+per run (1–2000, all users' favourites together — each is at least one request, at PMVHaven's limit of 100 a minute);
+also the performers' other names; the shortest video; videos already in the library marked or hidden; the starting
+quality (automatic, highest, lowest); notifications; keeping the thumbnails and previews (on by default). The Radar needs the permission **Radar** (Watching), which every
+user has by default.
+
 ### Discover
 **🎲 Discover** in the sidebar (the dice in the top bar on a phone) opens a random downloaded video; on a video's page,
 **🎲 Random** (top right, above the player) opens another one. You won't get the same video twice until
@@ -887,13 +945,13 @@ your account, and the first tab is the one that opens when you come to the page.
 
 | Page | What it does |
 |---|---|
-| Server Settings | Tabs: **Download** (folders — also performer photos and generated files, 3.12.0 —, downloads at once, retries), **Background work** (3.12.0: heavy steps at once, CPU share), **Proxy** (where to use a proxy, speed test), **Re-encode** (codec, quality, CPU use), **Uploads** (what to convert files browsers can't play to, and whether to do it without asking), **Performers** (alias merging, how often profiles refresh), **Duplicate scan** (when it runs and how videos are compared), **Logging** (on/off, where to record, level, how long to keep, how addresses show), **Credentials**, **Opening the app** (browser, open on start) |
+| Server Settings | Tabs: **Download** (folders — also performer photos and generated files, 3.12.0 —, downloads at once, retries, 4.0.0: **Details in the video files**), **Radar** (4.0.0, see *Radar* above), **Background work** (3.12.0: heavy steps at once, CPU share), **Proxy** (where to use a proxy, speed test), **Re-encode** (codec, quality, CPU use), **Uploads** (what to convert files browsers can't play to, and whether to do it without asking), **Performers** (alias merging, how often profiles refresh), **Duplicate scan** (when it runs and how videos are compared), **Logging** (on/off, where to record, level, how long to keep, how addresses show), **Credentials**, **Opening the app** (browser, open on start) |
 | Users | Create, edit, disable and remove accounts; roles, groups and per-person permissions |
 | Duplicates | Duplicate groups found by the scan, side by side; **Merged** and **Not duplicates** (3.12.0) |
 | Names | Every tag, performer and music name: rename, merge misspellings, remove from every video, likely typos, remembered fixes, upper/lower case spellings |
 | Songs | Songs heard in videos, waiting to be added to their Music; find songs in videos without music; settings |
 | Faces | Performers recognised in videos by their face: matches waiting for you, approved ones, "Not them"; Scan; settings (3.12.0, see *Faces* below) |
-| Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, untracked files |
+| Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, **details in the video files** (4.0.0, see below), untracked files |
 | Scheduler | Run jobs on a schedule (every day, every week, every few hours, **one time** at a date and time — it switches itself off after it ran — or cron) or immediately, with run history and live progress. **System** jobs are built in — Daily backup, Weekly backup, Check for updates (daily), Daily duplicate scan, Match & refresh performers (daily) and Daily stats snapshot; they can be changed or disabled, not deleted. Backup jobs have their own options: parts, how many to keep, copy folders, upload to Filester |
 | Backups | Back up and restore the database and settings; **Copies elsewhere** shows where backup jobs copy and upload theirs |
 | Monitoring | (3.17.13) Live CPU / memory (this app and the whole computer) / network and what's being worked on; **Drives** — every drive with a folder of the app on it (the app, database, videos, cache, generated files, both photo folders, backups, logs), each with its % free and which folders are on it; **Memory** — the app itself, its worker process for heavy jobs, FFmpeg, the limit, whether the library is in memory |
@@ -944,12 +1002,16 @@ a report points straight at the cause.
 process for heavy jobs, FFmpeg, and the limit. The log notes it 10 minutes after the start and every hour (search Logs
 for "memory"). Most of it is the library and performer data, kept in memory while the app is used so pages are quick
 (a few hundred MB for a few thousand videos); when nobody has used the app for 10 minutes and nothing is running, they
-leave memory and are read again when needed. Heavy jobs (faces, the duplicate scan, shared scenes, songs, fingerprints)
+leave memory and are read again when needed. Since 4.0.0 they aren't read at start either — only when a page or a job
+first needs them — so an app nobody uses stays small (about 80 MB with a few thousand videos, before the start-up
+checks). Heavy jobs (faces, the duplicate scan, shared scenes, songs, fingerprints)
 run in a separate worker process that closes a minute after its last job, giving back everything it used.
 Server Settings → **Background work → Memory**: the memory limit (default 2 GB: from 80 % heavy work waits, above it the
 worker process is stopped and its job is done again later), when the library leaves memory, and an optional restart
-when idle above a size. The console, Start-menu and service starts run the app under a small supervisor (run.py) that
-starts it again after such a restart.
+when idle above a size (4.0.0: 400 MB by default; 0 = never — a value you saved before is kept). The console,
+Start-menu and service starts run the app under a small supervisor (run.py) that starts it again after such a restart;
+the start after an idle restart skips the start-up checks (performer photos, faces, notifications), which their daily
+jobs still do.
 
 **Songs (finding the music in a video).** A video's ⋮ menu → **Find songs** listens to it: every 30 seconds a
 12-second sample of its sound is recognised by **Shazam** (free, no key). Only these short sound samples leave the
@@ -1178,6 +1240,24 @@ photos again; changing the matching only compares again. The faces found are kep
 made again); your decisions are in the library database and every backup. The two model files — OpenCV's YuNet face
 detector (MIT license) and SFace recognizer (Apache-2.0) — come with Setup.exe and `install.sh`; a git checkout gets
 them once with `python -m Tools.get_face_models` (it checks their SHA-256). If they're missing, the tab says so.
+
+### Details in the video files (4.0.0)
+
+PMV Nexus can write each video's details into the video file itself, so other players (VLC, MPC-HC, Kodi…), file
+managers and media servers (Plex, Jellyfin, Emby) show them: **title**, **performers** (artist), **creators** (album
+artist), **date**, **tags** (genre), **music** (composer), **description** and the video's **link** (comment). It works
+for MP4, M4V, MOV, MKV and WebM files. Nothing is re-encoded: the file is copied once with the details written in,
+the copy is checked (same video and sound, same length), then it takes the old file's place, keeping its date. It
+needs free space for one copy of the file, and a video playing at that moment stops briefly.
+
+- **Server Settings → Download → Details in the video files:** which details to write (an empty one removes that tag
+  from the file), and whether **new downloads and uploads** get them right away (on by default).
+- **Management → Maintenance → Details in the video files:** how many files need it, and **Write into N files** for
+  the rest of the library — one job on Tasks, can be stopped, takes turns with the other heavy work. A file whose
+  details you change later (Edit details, a sync, merged names) needs it again; the Scheduler job **Write details
+  into the video files** does that on a schedule.
+- A **re-encode** writes the details straight into the new file when the old one had them.
+- Your **duplicate fingerprints** stay valid (the picture doesn't change).
 
 ## Credentials
 
@@ -1541,6 +1621,21 @@ changes an update makes and about how long they take, and you can cancel — aft
 again before starting the app to see it (or `python -m Tools.upgrade_plan`, which only reads). If the library was
 already used by a **newer** version, an older one refuses to open it (Setup and the install scripts stop too), so it can't damage it; to force it anyway, start the app with
 the environment variable `PMV_ALLOW_OLDER_APP=1`. The steps done so far are listed in **Help → About** (admins).
+
+**Going back to an earlier version** (4.0.0): when an update doesn't suit you, go back to the version you had.
+**Windows:** Start menu → PMV Nexus → **Roll back PMV Nexus**; **Linux / macOS:** `./install.sh --rollback` in the
+app's folder (or `python -m Tools.rollback` with the app's Python). It lists the versions you updated from (the
+backups Setup and the install scripts make before an update), asks which one, closes the app (also the Windows
+service), puts back that backup — the library as that version left it, every replaced file kept as
+`<name>.pre-restore` — and installs that version again: on Windows its Setup from the GitHub release, checked against
+its SHA-256 (then follow Setup as usual), on Linux by checking out its tag and running `install.sh`. It works even when
+the app itself doesn't start. **Management → Backups → Go back to an earlier version** shows the choices and how to
+start it.
+- What changed after the update (videos added, ratings, playlists) isn't in that backup; new video files stay on disk
+  and Maintenance → Untracked files adds them back.
+- The newest 3 backups made before updates are always kept for this, whatever *Delete them after* says.
+- `--list` only lists, `--to 3.17.16 --yes` goes back without asking, `--no-install` only puts the backup back (install
+  that version yourself).
 
 ## Troubleshooting
 

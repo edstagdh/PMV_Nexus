@@ -19,6 +19,7 @@ import { startLive, wantsLive, setWantsLive } from "../lib/livePlayback.js";
 import { toast } from "../stores/toast.js";
 import { formatDuration } from "../lib/format.js";
 import { session } from "../stores/session.js";
+import { live as liveState } from "../stores/live.js";
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
 import "../lib/pmvSkin.js";
 import { cleanEngines, grabFrame, searchFile } from "../lib/frameSearch.js";
@@ -159,10 +160,14 @@ function checkAb() {
   if (v.currentTime >= abB && v.currentTime < abB + 1.5) v.currentTime = abA;
 }
 
+watch(() => liveState.summary?.live_convert, () => renderQuality());
+
 function renderQuality() {
   const qualityBtn = qualityItem();
   if (!qualityBtn) return;
-  qualityBtn.hidden = !props.itemId;
+  // 4.0.0: hidden while "Convert while watching" is off (Server Settings → Re-encode) -- kept while a
+  // converted copy plays, so you can switch back to the original
+  qualityBtn.hidden = !props.itemId || (!live && liveState.summary?.live_convert === false);
   qualityBtn.setAttribute("aria-checked", live ? "true" : "false");
   qualityBtn.querySelector(".media-menu-hint-label").textContent = live ? (live.height === 720 ? t("On") : t("On · {height}p", { height: live.height })) : t("Off");
   qualityBtn.title = live ? t("Playing converted to {height}p — click for the original", { height: live.height })

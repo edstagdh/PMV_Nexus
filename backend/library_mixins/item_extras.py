@@ -22,6 +22,7 @@ from ..models import EDITABLE_DETAIL_FIELDS, EDITABLE_ITEM_FIELDS, SCALAR_EDIT_F
 from .. import sources
 from ..spellings import spellings   # 3.17.8
 from ._helpers import extract_tags_performers_music_from_meta_dict, safe_name, video_base_name
+from .radar import MEDIA_FOLDER as RADAR_FOLDER
 
 
 def _find_moved(value: str, old_root, new_root: Path) -> Optional[Path]:
@@ -253,7 +254,7 @@ class ItemExtrasMixin:
                 # Seekbar previews (2.21.0): one folder, found by video id.
                 # ... and the video frames under the player (3.2.0).
                 # 3.12.0: not when they have a Generated files folder of their own
-                for folder in (storyboard.FOLDER, video_frames.FOLDER) if not self.settings.download.generated_dir else ():
+                for folder in (storyboard.FOLDER, video_frames.FOLDER, RADAR_FOLDER) if not self.settings.download.generated_dir else ():
                     if (old_cache_dir / folder).is_dir() and not (new_path / folder).exists():
                         await asyncio.to_thread(shutil.move, str(old_cache_dir / folder), str(new_path / folder))
 

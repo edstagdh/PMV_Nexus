@@ -168,6 +168,46 @@ class PlaybackConfig(BaseModel):
     max_sessions: int = Field(2, ge=1, le=8)        # conversions at the same time
 
 
+EMBED_FIELDS = ("title", "performers", "creators", "date", "tags", "music", "description", "link")
+
+
+class EmbedConfig(BaseModel):
+    """Details written into the video files themselves (4.0.0, library_mixins/embed_meta.py):
+    title, performers, creators, date, tags, music, description and the video's link, readable by
+    other players and file managers. Nothing is re-encoded (one copy of the file is written).
+    Server Settings -> Download."""
+    new_videos: bool = True                     # new downloads and uploads get them right away
+    fields: list[str] = list(EMBED_FIELDS)
+
+    @field_validator("fields")
+    @classmethod
+    def _known_fields(cls, v):
+        return [f for f in EMBED_FIELDS if f in (v or [])]
+
+
+RADAR_IN_LIBRARY = ("mark", "hide")
+RADAR_ORDER = ("newest", "views", "likes", "rating")
+
+
+class RadarConfig(BaseModel):
+    """Radar (4.0.0, library_mixins/radar.py): new PMVHaven videos with the users' favourite
+    performers, found by a daily Scheduler job through PMVHaven's public API (search by performer,
+    then the full details in batches). Server Settings -> Radar."""
+    enabled: bool = True
+    days: int = Field(7, ge=1, le=30)               # how far back a video counts as new
+    keep_days: int = Field(30, ge=1, le=90)         # found videos are forgotten after this
+    pages_per_performer: int = Field(2, ge=1, le=5)  # search pages (up to 100 videos each)
+    max_performers: int = Field(300, ge=1, le=2000)  # favourites looked up per run (all users together)
+    other_names: bool = True                         # also a performer's other names (aliases)
+    min_minutes: int = Field(0, ge=0, le=120)        # shorter videos are left out
+    in_library: str = Field("mark", pattern="^(mark|hide)$")
+    notify: bool = True                              # a notification to each user with new finds
+    start_quality: str = Field("auto", pattern="^(auto|highest|lowest)$")
+    # thumbnails and hover previews kept here (generated files, .radar) so the page doesn't load
+    # them from PMVHaven every time; deleted when the video is downloaded or forgotten
+    save_media: bool = True
+
+
 class FeaturesConfig(BaseModel):
     """Whole features that can be switched off (2.22.0). Off = gone from every menu,
     button and page, and the server refuses new requests (what's already queued
@@ -516,10 +556,10 @@ class TasksConfig(BaseModel):
     # FFmpeg together; near it new heavy steps wait, over it the worker process is stopped (0 = no
     # limit). unload_idle_minutes -- nobody using the app and nothing running this long: the library
     # and performer data leave memory until needed (0 = never). restart_idle_above_mb -- idle and
-    # the app above this for 10 minutes: it restarts itself (0 = never).
+    # the app above this for 10 minutes: it restarts itself (0 = never; 4.0.0: 400 by default).
     memory_limit_mb: int = Field(2048, ge=0, le=1_048_576)
     unload_idle_minutes: int = Field(10, ge=0, le=1440)
-    restart_idle_above_mb: int = Field(0, ge=0, le=1_048_576)
+    restart_idle_above_mb: int = Field(400, ge=0, le=1_048_576)   # 4.0.0: was 0 (never)
 
     @field_validator("memory_limit_mb")
     @classmethod
@@ -624,6 +664,8 @@ class Settings(BaseModel):
     tasks: TasksConfig = TasksConfig()
     faces: FacesConfig = FacesConfig()
     pmvstash: PmvStashConfig = PmvStashConfig()   # 3.17.10
+    embed: EmbedConfig = EmbedConfig()             # 4.0.0
+    radar: RadarConfig = RadarConfig()             # 4.0.0
 
     # --- credentials, from the encrypted store (secrets_store.py) ---
     #
@@ -838,6 +880,8 @@ def get_settings() -> Settings:
         tasks=_section(TasksConfig, raw, overrides, "tasks"),
         faces=_section(FacesConfig, raw, overrides, "faces"),
         pmvstash=_section(PmvStashConfig, raw, overrides, "pmvstash"),   # 3.17.10
+        embed=_section(EmbedConfig, raw, overrides, "embed"),            # 4.0.0
+        radar=_section(RadarConfig, raw, overrides, "radar"),            # 4.0.0
         app_secret_key=creds["app_secret_key"],
         app_api_key=creds["app_api_key"],
         pmvhaven_api_key=creds["pmvhaven_api_key"],

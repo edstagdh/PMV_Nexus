@@ -4,6 +4,47 @@ import { t, N_ } from "./i18n.js";
 // this view" sends the parameters, a smart playlist stores them, and "open
 // in library" turns them back into a library URL.
 
+// 4.0.0: shared by the library page and the poster wall (the same URL keys, the same filters)
+const arr = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+const num = (v) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/** The library page's URL query -> its state (filters, sort, page). `prefs`: My Settings (default sort). */
+export function libraryState(q, prefs, visitSeed) {
+  return {
+    q: q.q || "",
+    tags: arr(q.tag), performers: arr(q.performer), creators: arr(q.creator), codecs: arr(q.codec),
+    // gone: "1" only videos removed from PMVHaven 💀, "0" only ones still there.
+    all: q.match === "all", gone: q.gone === "1" ? true : q.gone === "0" ? false : null,
+    stash: q.stash === "1" ? true : q.stash === "0" ? false : null,   // 3.17.10: matched with PMVStash
+    // Duration in seconds (3.5.0: ?dsmin / ?dsmax); older links' ?dmin / ?dmax are minutes.
+    dsmin: num(q.dsmin) ?? (num(q.dmin) != null ? num(q.dmin) * 60 : null),
+    dsmax: num(q.dsmax) ?? (num(q.dmax) != null ? num(q.dmax) * 60 : null),
+    rating: num(q.rating),
+    // 3.5.0: exclude ("tag:avc title:downbad pov"), only videos without music / performers
+    x: q.x || "", nomusic: q.nomusic === "1", noperf: q.noperf === "1",
+    // quality: exact quality buckets (any of them); qmin: that quality or better.
+    quality: arr(q.quality), qmin: q.qmin || null,
+    orient: ["landscape", "portrait", "square"].includes(q.orient) ? q.orient : null,
+    // Performer details (2.19.0): cup sizes, hair, eyes, age range, enhanced ("1"/"0").
+    pcup: arr(q.pcup), phair: arr(q.phair), peyes: arr(q.peyes), pamin: num(q.pamin), pamax: num(q.pamax),
+    penh: q.penh === "1" ? true : q.penh === "0" ? false : null,
+    // Without an explicit sort in the URL the user's default (Settings) applies.
+    // "created_at" (Date added) was merged into Date acquired in 2.4.0; old links still work.
+    sort: (q.sort === "created_at" ? "download_datetime" : q.sort) || prefs.defaultSort,
+    dir: q.dir === "asc" || q.dir === "desc" ? q.dir : q.sort ? "desc" : prefs.defaultDir,
+    seed: Number.isInteger(Number(q.seed)) && q.seed !== "" && q.seed != null ? Number(q.seed) : visitSeed,
+    page: Math.max(1, num(q.page) || 1),
+  };
+}
+
+/** How many filters are on (the Filters button's count). */
+export function filterCount(s) {
+  return s.tags.length + s.performers.length + s.creators.length + s.codecs.length
+    + (s.dsmin != null || s.dsmax != null) + (s.rating != null) + (s.gone !== null) + (s.stash !== null) + !!s.x.trim() + s.nomusic + s.noperf
+    + s.quality.length + (s.qmin !== null) + (s.orient !== null)
+    + s.pcup.length + s.phair.length + s.peyes.length + (s.pamin != null || s.pamax != null) + (s.penh !== null);
+}
+
 /** Library state (see LibraryView) -> API filter/sort parameters (no paging). */
 export function toApiParams(s) {
   const out = {

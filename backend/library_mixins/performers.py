@@ -1418,7 +1418,7 @@ class PerformersMixin:
 
         moved = repointed = 0
         try:
-            for row in self.db.performer_rows():
+            for row in self.db.performer_photo_rows():
                 photos = json.loads(row.get("photos") or "[]") or ([row["photo_path"]] if row.get("photo_path") else [])
                 new = []
                 for value in photos:

@@ -151,6 +151,27 @@ playback:
   cpu_percent: 50        # of the cores, per video being converted (low priority, pauses when far ahead)
   max_sessions: 2        # videos converted at the same time (one per person)
 
+embed:
+  # 4.0.0: the details written into the video files themselves (MP4/M4V/MOV/MKV/WebM), for other
+  # players and media servers. Nothing is re-encoded. Server Settings -> Download; values set there win.
+  new_videos: true       # new downloads and uploads get them right away
+  fields: [title, performers, creators, date, tags, music, description, link]
+
+radar:
+  # 4.0.0: new PMVHaven videos with the users' favourite performers (the Radar page), looked up once
+  # a day by a Scheduler job. Server Settings -> Radar; values set there win.
+  enabled: true
+  days: 7                # 1-30: how far back a video counts as new
+  keep_days: 30          # 1-90: found videos are forgotten after this
+  pages_per_performer: 2 # 1-5 search pages (up to 100 videos each)
+  max_performers: 300    # 1-2000: favourites looked up per run, all users together
+  other_names: true      # also the other names a favourite was saved under
+  min_minutes: 0         # shorter videos are left out (0 = any length)
+  in_library: mark       # mark | hide: videos already in the library
+  notify: true           # tell each user about new videos of their favourites
+  start_quality: auto    # auto | highest | lowest
+  save_media: true       # keep thumbnails and hover previews here (deleted once downloaded or forgotten)
+
 reencode:
   # Changed from Admin -> Server settings -> Re-encode; values set there win.
   codec: "hevc"          # hevc (x265) | av1 (SVT-AV1)

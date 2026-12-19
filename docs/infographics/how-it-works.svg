@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 264" width="1200" height="264" role="img" aria-labelledby="t d">
+  <title id="t">How PMV Nexus works</title>
+  <desc id="d">Add a video, its details and file come from the site's official API, the file is checked and its details written in, the library organises it, and you watch it anywhere.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d0d12"/><stop offset="1" stop-color="#17121a"/></linearGradient>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#f97316"/></marker>
+  </defs>
+  <style>
+    .card { fill: #18181f; stroke: #2c2c37; stroke-width: 1.5; }
+    .num { fill: url(#acc); }
+    .n { font: 700 15px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #111; text-anchor: middle; }
+    .h { font: 700 18px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #f4f4f5; }
+    .p { font: 400 13px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #a1a1aa; }
+    .title { font: 800 22px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #f4f4f5; }
+    .sub { font: 400 14px system-ui, -apple-system, "Segoe UI", sans-serif; fill: #a1a1aa; }
+    .link { stroke: #f97316; stroke-width: 2; stroke-dasharray: 5 5; fill: none; }
+  </style>
+  <rect width="1200" height="264" rx="18" fill="url(#bg)"/>
+  <text class="title" x="30" y="44">How PMV Nexus works</text>
+  <text class="sub" x="30" y="66">Everything runs on your own computer or home server.</text>
+
+  <g transform="translate(30 92)">
+    <rect class="card" width="200" height="146" rx="14"/>
+    <circle class="num" cx="30" cy="32" r="15"/><text class="n" x="30" y="37">1</text>
+    <text class="h" x="54" y="38">Add</text>
+    <text class="p" x="18" y="80">Paste links, use the</text>
+    <text class="p" x="18" y="100">userscript on the site,</text>
+    <text class="p" x="18" y="120">or pick from the Radar.</text>
+  </g>
+  <path class="link" d="M234 165 H261" marker-end="url(#arrow)"/>
+
+  <g transform="translate(265 92)">
+    <rect class="card" width="200" height="146" rx="14"/>
+    <circle class="num" cx="30" cy="32" r="15"/><text class="n" x="30" y="37">2</text>
+    <text class="h" x="54" y="38">Fetch</text>
+    <text class="p" x="18" y="80">Details from the site's</text>
+    <text class="p" x="18" y="100">official API; the file from</text>
+    <text class="p" x="18" y="120">its own download link.</text>
+  </g>
+  <path class="link" d="M469 165 H496" marker-end="url(#arrow)"/>
+
+  <g transform="translate(500 92)">
+    <rect class="card" width="200" height="146" rx="14"/>
+    <circle class="num" cx="30" cy="32" r="15"/><text class="n" x="30" y="37">3</text>
+    <text class="h" x="54" y="38">Check</text>
+    <text class="p" x="18" y="80">Type and damage checked,</text>
+    <text class="p" x="18" y="100">previews made, details</text>
+    <text class="p" x="18" y="120">written into the file.</text>
+  </g>
+  <path class="link" d="M704 165 H731" marker-end="url(#arrow)"/>
+
+  <g transform="translate(735 92)">
+    <rect class="card" width="200" height="146" rx="14"/>
+    <circle class="num" cx="30" cy="32" r="15"/><text class="n" x="30" y="37">4</text>
+    <text class="h" x="54" y="38">Organise</text>
+    <text class="p" x="18" y="80">Tags, performers, songs,</text>
+    <text class="p" x="18" y="100">faces, duplicates and</text>
+    <text class="p" x="18" y="120">shared scenes.</text>
+  </g>
+  <path class="link" d="M939 165 H966" marker-end="url(#arrow)"/>
+
+  <g transform="translate(970 92)">
+    <rect class="card" width="200" height="146" rx="14" stroke="#f97316"/>
+    <circle class="num" cx="30" cy="32" r="15"/><text class="n" x="30" y="37">5</text>
+    <text class="h" x="54" y="38">Watch</text>
+    <text class="p" x="18" y="80">Player, 720p on the fly,</text>
+    <text class="p" x="18" y="100">poster wall, playlists —</text>
+    <text class="p" x="18" y="120">on any device.</text>
+  </g>
+</svg>

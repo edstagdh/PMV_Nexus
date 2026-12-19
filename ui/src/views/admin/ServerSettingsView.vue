@@ -9,6 +9,8 @@ import { useRoute, useRouter } from "vue-router";
 import FolderPicker from "../../components/admin/FolderPicker.vue";
 import CredentialsPanel from "../../components/admin/CredentialsPanel.vue";
 import ProxyPanel from "../../components/admin/ProxyPanel.vue";
+import EmbedSettings from "../../components/admin/EmbedSettings.vue";
+import RadarSettings from "../../components/admin/RadarSettings.vue";
 import ExtensionsPanel from "../../components/admin/ExtensionsPanel.vue";
 import { ext } from "../../stores/extensions.js";
 import { orderTabs } from "../../lib/tabOrder.js";
@@ -28,6 +30,7 @@ const BASE_TABS = [
   { key: "logging", label: t("Logging") },
   { key: "proxy", label: t("Proxy") },
   { key: "performers", label: t("Performers") },
+  { key: "radar", label: t("Radar") },
   { key: "credentials", label: t("Credentials") },
   { key: "opening", label: t("Opening the app") },
 ];
@@ -276,7 +279,7 @@ function saveUploads() {
   }));
 }
 // 3.12.0: Background work (backend/resources.py)
-const work = ref({ cpu_percent: 50, cpu_slots: 1, disk_slots: 1, memory_limit_mb: 2048, unload_idle_minutes: 10, restart_idle_above_mb: 0 });
+const work = ref({ cpu_percent: 50, cpu_slots: 1, disk_slots: 1, memory_limit_mb: 2048, unload_idle_minutes: 10, restart_idle_above_mb: 400 });
 const workCores = computed(() => Math.max(1, Math.min(cpuCount.value, Math.round(cpuCount.value * (work.value.cpu_percent || 50) / 100))));
 function saveWork() {
   const w = work.value;
@@ -402,7 +405,10 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
         </div>
         <div class="form-actions"><button class="btn btn-primary btn-sm" :disabled="busy === 'download'" @click="saveDownload">{{ $t("Save") }}</button></div>
       </section>
+      <EmbedSettings :settings="settings" @saved="load" />
     </template>
+
+    <RadarSettings v-else-if="tab === 'radar' && settings" :settings="settings" @saved="load" />
 
     <!-- ================= Re-encode ================= -->
     <section v-else-if="tab === 'reencode'" class="card panel">

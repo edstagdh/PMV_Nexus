@@ -11,6 +11,13 @@ APP_DIR="$(pwd)"
 say() { printf '\n%s\n' "$*"; }
 ask() { local a; read -r -p "$1" a || true; printf '%s' "$a"; }
 
+# 4.0.0: ./install.sh --rollback -- back to an earlier version (Tools/rollback.py)
+if [ "${1:-}" = "--rollback" ]; then
+  if [ ! -x .venv/bin/python ]; then say "PMV Nexus isn't installed here (no .venv)."; exit 1; fi
+  shift
+  exec .venv/bin/python -m Tools.rollback "$@"
+fi
+
 say "PMV Nexus - install"
 
 # ---- 1. Python 3.12 to 3.14 (the newest first) -------------------------------

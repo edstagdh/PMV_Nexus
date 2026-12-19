@@ -57,6 +57,8 @@ from .library_mixins.site_matching import SiteMatchingMixin
 from .library_mixins.notification_check import NotificationCheckMixin
 from .library_mixins.scene_matching import SceneMatchingMixin
 from .library_mixins.idle import IdleMixin
+from .library_mixins.embed_meta import EmbedMetaMixin
+from .library_mixins.radar import RadarMixin
 
 
 class LibraryManager(
@@ -103,6 +105,8 @@ class LibraryManager(
     SiteMatchingMixin,
     SceneMatchingMixin,
     IdleMixin,
+    EmbedMetaMixin,
+    RadarMixin,
 ):
     """Composes every mixin above into the one class the rest of the app
     uses. Method resolution order (MRO) only matters if two mixins define

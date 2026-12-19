@@ -1,21 +1,35 @@
-# PMV Nexus
+<p align="center">
+  <img src="ui/src/assets/logo.svg" alt="" width="88">
+</p>
 
-<img src="ui/src/assets/logo.svg" alt="" width="72">
+<h1 align="center">PMV Nexus</h1>
 
-[![Latest release](https://img.shields.io/github/v/release/edstagdh/PMV_Nexus?label=release&color=f97316)](https://github.com/edstagdh/PMV_Nexus/releases/latest)
-[![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/zphkcKtfTW)
+<p align="center"><b>Your own PMV library — collected, organised and played on your own server.</b></p>
+
+<p align="center">
+  <a href="https://github.com/edstagdh/PMV_Nexus/releases/latest"><img src="https://img.shields.io/github/v/release/edstagdh/PMV_Nexus?label=release&color=f97316" alt="Latest release"></a>
+  <a href="https://github.com/edstagdh/PMV_Nexus/releases"><img src="https://img.shields.io/github/downloads/edstagdh/PMV_Nexus/total?color=f97316" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-self--hosted-2dd4bf" alt="Windows, Linux, macOS — self-hosted">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-a1a1aa" alt="MIT license"></a>
+  <a href="https://discord.gg/zphkcKtfTW"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white" alt="Discord"></a>
+  <a href="https://t.me/PMV_Nexus"><img src="https://img.shields.io/badge/Telegram-release%20news-26A5E4?logo=telegram&logoColor=white" alt="Telegram"></a>
+  <a href="https://www.reddit.com/r/PMV_Nexus/"><img src="https://img.shields.io/badge/Reddit-r%2FPMV__Nexus-FF4500?logo=reddit&logoColor=white" alt="Reddit"></a>
+</p>
 
 A self-hosted web app for building and managing your own library of PMVs (porn music videos): add a video by its
 link, and PMV Nexus fetches its details through the site's official API, downloads it (where the site offers a
 download), and keeps it in a searchable, filterable library with a built-in player (with on-the-fly conversion for
-slow connections), playlists, ThePornDB performer profiles, song recognition, duplicate detection, HEVC / AV1 / AVC
-re-encoding, multiple users and backups. It runs on your own computer or home server and works on phones too.
+slow connections), playlists, performer profiles from ThePornDB, FansDB and StashDB, song recognition, duplicate
+detection, HEVC / AV1 / AVC re-encoding, multiple users and backups. The **Radar** shows what's new on PMVHaven with
+your favourite performers, and the **poster wall** turns the library into an endless wall to browse. It runs on your
+own computer or home server and works on phones too.
 
 Works with **PMVHaven** and its sister sites porntubeai.com and hmvhaven.com.
 
-**Open beta.** Download the Windows installer from [Releases](https://github.com/edstagdh/PMV_Nexus/releases), or
-see [Installation](#installation) for Linux / macOS. Problems and ideas: [Issues](https://github.com/edstagdh/PMV_Nexus/issues).
-Questions, help and news: [Discord](https://discord.gg/zphkcKtfTW).
+**Get it:** the Windows installer from [Releases](https://github.com/edstagdh/PMV_Nexus/releases), or see
+[Installation](#installation) for Linux / macOS. Problems and ideas: [Issues](https://github.com/edstagdh/PMV_Nexus/issues).
+Questions, help and news: [Discord](https://discord.gg/zphkcKtfTW), [Telegram](https://t.me/PMV_Nexus) (release news) and
+[r/PMV_Nexus](https://www.reddit.com/r/PMV_Nexus/).
 
 > **Independent, unofficial project.** PMV Nexus is not affiliated with, endorsed by or connected to PMVHaven or
 > any other site it works with. **Adults only (18+).** You are responsible for following each site's terms
@@ -26,8 +40,16 @@ Questions, help and news: [Discord](https://discord.gg/zphkcKtfTW).
 > or using PMV Nexus means you accept them.
 
 <p align="center">
+  <img src="docs/infographics/whats-new-4.svg" alt="What's new in 4.0: Radar, poster wall, details in the video files, going back a version, lighter at rest, and more" width="100%">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/library.webp" alt="The library: thumbnails with badges, search, filters and views" width="49%">
   <img src="docs/screenshots/video.webp" alt="A video's page: the player, its details and related videos" width="49%">
+</p>
+<p align="center">
+  <img src="docs/screenshots/radar.webp" alt="The Radar: new PMVHaven videos with your favourite performers" width="49%">
+  <img src="docs/screenshots/poster-wall.webp" alt="The poster wall: the library as an endless wall of posters" width="49%">
 </p>
 <p align="center">
   <img src="docs/screenshots/performers.webp" alt="Performers" width="32%">
@@ -59,11 +81,14 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - [Troubleshooting](#troubleshooting)
 - [Documentation, versions & support](#documentation-versions--support)
 - [Code signing policy](#code-signing-policy)
+- [Future plan](#future-plan)
 - [Terms of use and disclaimer](DISCLAIMER.md)
 
 ---
 
 ## Features
+
+<p align="center"><img src="docs/infographics/how-it-works.svg" alt="How PMV Nexus works: add, fetch, check, organise, watch" width="100%"></p>
 
 ### Adding videos
 - **Paste links** (one or many) or use the **userscript** on PMVHaven: a button on every video page, and badges on
@@ -98,17 +123,40 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   and autoplay. Everyone gets a private **Favorites** playlist.
 - **Discover** (a random video you haven't seen lately), **Currently Playing** (what's being watched right now) and
   **related videos** next to the player.
+- **Poster wall** (4.0): the library — with the search, filters and sort you have — as an endless wall of wide
+  posters that goes on in every direction. Drag, fling, scroll or use the arrow keys; hovering shows the preview; Enter opens
+  the video or plays it full screen. Tile size and shape, titles, order, speed and more are yours to set (My Settings
+  → Poster wall).
 
 ### Watching
 - A full video player with **seekbar previews** (a picture for every moment of the video), optional **frames under
   the player** to jump around, precise volume, loop, speed and keyboard shortcuts.
 - **Converting while you watch:** ⚙ → **720p** plays a copy the server converts on the fly (H.264, 720p or 480p).
-  It's useful on a slow connection or VPN, and is also used automatically for files a browser can't play.
+  It's useful on a slow connection or VPN, and is also used automatically for files a browser can't play. The button
+  is hidden while an admin has converting switched off.
 - **Search this frame:** look up the picture on screen with **Google Lens** or **Yandex** reverse image search
   (add your own sites too).
 - **Mini-player:** a playing video keeps going in a floating player while you browse.
 - **Phones and tablets:** the whole app works on a phone. In the player, tap to show the controls, double-tap to
   skip, swipe for brightness and volume in fullscreen, and the screen turns to suit each video.
+
+### Radar (4.0)
+- **New videos with your favourite performers:** once a day the Radar looks up every user's favourite performers
+  (♥) on PMVHaven's public API and lists the videos uploaded in the last 7 days — per performer, newest first, or by
+  views, likes, rating or length.
+- **Watch before you download:** hovering a video plays its preview; clicking it plays it **straight from PMVHaven**
+  in its own qualities (or the original file), with all its details. **Add** on a card (or **Add to library** in its
+  details) downloads it — nothing is downloaded before that. Hide what doesn't interest you.
+- **Kept here, not fetched every time:** what the Radar finds — details, thumbnails and the small hover previews — is
+  stored by the app, so the page doesn't ask PMVHaven again; once a video is downloaded its saved copies go.
+- **Looks different on purpose:** the page has its own colour scheme (four to choose from), so a Radar video is never
+  mistaken for one in your library. Videos you've downloaded stay greyed out with the library's title and pictures
+  and open in the library (or are left out, if you prefer).
+- **Yours to set:** how many days count as new (1–30), how long finds are kept, how many performers and search pages
+  per run (within limits that keep it gentle on the site), the shortest video, notifications, the starting quality,
+  and when the daily look runs (Scheduler). Server Settings → Radar; your own view in My Settings → Radar.
+
+<p align="center"><img src="docs/infographics/radar.svg" alt="How the Radar works: favourites, a daily look at PMVHaven, the Radar page, watch or keep" width="100%"></p>
 
 ### Performers (ThePornDB, FansDB, StashDB)
 - Every performer name is matched on **ThePornDB, FansDB and StashDB** — each site you have a key for, all the same
@@ -140,7 +188,12 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Duplicate detection:** compares the pictures (perceptual hashes), not just the files. It runs daily and after
   downloads, and you review the pairs side by side. A copy removed as a duplicate can be brought back, or swapped
   with the one that was kept.
-- **Shared scenes:** finds videos that use the same footage by comparing their frames, and shows where.
+- **Shared scenes:** finds videos that use the same footage by comparing their frames, and shows where. A
+  comparison can be stopped partway (Tasks → Stop).
+- **Details in the video files** (4.0): title, performers, creators, date, tags, music, description and the video's
+  link are written into each file (MP4, MKV, MOV, WebM), so other players, file managers and media servers show
+  them. Nothing is re-encoded. New downloads and uploads get them right away; the rest with one button (Maintenance)
+  or a Scheduler job, and a file is written again when its details change. You choose which details.
 - **Re-encoding:** HEVC, AV1 or AVC (H.264), from any codec to any other. Downscale to 1080p, even keeping the same
   codec (e.g. 8K HEVC → 1080p HEVC). Choose quality and preset, limit CPU use, keep the original if you like.
   A reorderable queue shows live progress, ETA and speed. Each file is checked for damage before it's re-encoded.
@@ -159,6 +212,11 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   CPU share you set, and give way while someone watches a converted video.
 - **Safe upgrades:** a new version changes the library in recorded steps after copying the database; the installers
   say beforehand what an update changes and how long it takes, and an older version never opens a newer library.
+- **Going back a version** (4.0): if an update doesn't suit you, **Roll back PMV Nexus** (Start menu) or
+  `./install.sh --rollback` puts back the backup made just before that update and installs that version again —
+  it works even when the app itself doesn't start. The newest 3 such backups are always kept.
+- **Light when idle** (4.0): the library and the performer tables are read when something needs them, not at start;
+  after a quiet while they leave memory, and an idle app that has grown restarts itself (above 400 MB by default).
 - **Scheduler** (daily, weekly, every few hours, one time or cron) for syncs, scans, backups, song finding and more.
 - **Notifications** (bell, plus pop-ups) for finished and failed downloads, re-encodes, uploads and jobs.
 - **Languages:** the interface and the server's messages in any language that has a file in
@@ -205,7 +263,7 @@ the forms it describes. See [Extensions](#extensions-1) below and the comments a
 | Logging | loguru, with stdlib logging (uvicorn/fastapi/httpx) redirected into it |
 | Song recognition | shazamio (Shazam); optional Google Gemini API (AI) |
 | Images | Pillow (performer photos stored as WebP) |
-| Frontend | Vue 3 + Vite, hand-written CSS, Video.js 10 for video playback, hls.js for converted (720p) streams, three.js with 3d-force-graph / force-graph for the performers' wall |
+| Frontend | Vue 3 + Vite, hand-written CSS, Video.js 10 for video playback, hls.js for converted (720p) streams and the Radar's PMVHaven streams, three.js with 3d-force-graph / force-graph for the performers' wall |
 | Auth | Signed session cookies (itsdangerous) for the web UI; a static API key for external tools |
 | Encryption | cryptography (Fernet) for stored credentials, pyzipper (AES-256 zips) for password-protected backups |
 
@@ -238,7 +296,8 @@ project-root/
 ├── start.bat / install.bat   # Windows: start the app / console install (optionally from a backup)
 ├── install.sh                # Linux / macOS install (optionally from a backup, optional systemd user service)
 ├── installer/windows/        # Setup.exe (Inno Setup script, Windows service definition, icon)
-├── .github/workflows/        # release.yml: Setup.exe + GitHub Release per vX.Y.Z tag; translations.yml: checks texts
+├── .github/workflows/        # release.yml: Setup.exe + GitHub Release per vX.Y.Z tag; translations.yml: checks texts;
+│                             # reddit-post.yml: the Reddit post for any version, on demand
 ├── languages/                # en.json (all texts, generated), other languages, manifest.json -- see TRANSLATING.md
 ├── Tools/                    # helper scripts (first_install, install_extensions, i18n: texts and languages, ...)
 ├── config.example.yaml       # settings template (committed); copied to config.yaml on first start
@@ -302,7 +361,7 @@ and run it. Windows may say it protected your PC — the installer isn't code-si
   so and closes it — work in progress stops safely and continues later — **backs up the library** (3.13.0; deleted
   after 90 days, Management → Backups) and starts it again afterwards. The app's
   code folders (`backend`, `frontend`, `Tools`, `userscript`, `docs`) are replaced as a whole, so nothing old stays
-  behind. Going back to an older version isn't supported (restore a backup instead).
+  behind. To go back to the version you had, see [Going back to an earlier version](#going-back-to-an-earlier-version).
 - **Uninstall** (Settings → Apps): removes the app, then asks what else to delete — ticked separately, each with
   its size and folder: the **library database and settings** (`data`, `config.yaml`), **thumbnails, previews and
   frames**, **backups**, and the **videos** (backups and videos are asked again). Nothing ticked keeps everything for
@@ -321,7 +380,8 @@ Get the code (download the release's source zip, or `git clone`), then run **`./
 command to install it if missing), `.venv` and packages, an ffmpeg check, on an update a backup of the library
 (3.13.0), then a new library
 (folders + port) or one from a backup zip, and — on Linux with systemd — optionally a **user service**
-(`systemctl --user status pmv-nexus`) that keeps it running and starts it with the computer.
+(`systemctl --user status pmv-nexus`) that keeps it running and starts it with the computer. `./install.sh --rollback`
+goes back to the version you had before an update.
 
 ### Windows without Setup: `install.bat`
 Get the code (`git clone`, or download the zip and extract it), then double-click **`install.bat`**. It checks for
@@ -392,6 +452,9 @@ Non-secret settings live in **`config.yaml`** (created from `config.example.yaml
 | | `save_metadata_json` | `true` | Write a `<name>.json` metadata file next to every video. |
 | `auth` | `session_ttl_hours` | `720` (30 days) | How long the web UI's login cookie stays valid. |
 | `logging` | `log_dir`, `rotation`, `retention`, `level` | `./data/logs`, `1 month`, `12 months`, `INFO` | loguru configuration. `rotation`/`retention` must be strings loguru understands (e.g. `"1 month"`, `"500 MB"`) — a plain word like `"monthly"` won't parse. |
+| `embed` | `new_videos`, `fields` | `true`, all | Details written into the video files (Server Settings → Download). `fields`: any of `title`, `performers`, `creators`, `date`, `tags`, `music`, `description`, `link`. |
+| `radar` | `enabled`, `days`, `keep_days`, `pages_per_performer`, `max_performers`, `other_names`, `min_minutes`, `in_library`, `notify`, `start_quality`, `save_media` | `true`, `7`, `30`, `2`, `300`, `true`, `0`, `mark`, `true`, `auto`, `true` | The Radar (Server Settings → Radar): days 1–30, kept 1–90 days, 1–5 search pages, 1–2000 performers per run, `in_library` `mark` / `hide`, `start_quality` `auto` / `highest` / `lowest`; `save_media`: keep thumbnails and hover previews in the generated files folder (`.radar`). When it runs: Management → Scheduler. |
+| `tasks` | `unload_idle_minutes`, `restart_idle_above_mb` | `10`, `400` | Idle this long: the library leaves memory. Idle and above this many MB: the app restarts itself (`0` = never; only when started by `run.py` or the tray). |
 | `reencode` | `codec` (`hevc` / `av1` / `h264`), `target_crf`, `preset`, `av1_crf`, `av1_preset`, `h264_crf`, `h264_preset`, `copy_audio`, `downscale`, `cpu_limit_mode`, `cpu_limit_cores`, `cpu_limit_percent`, `remove_chapters`, `keep_original_file` | `hevc`, `24`, `medium`, `32`, `8`, `20`, `medium`, `true`, `true`, `percent`, `4`, `70`, `false`, `false` | Editable under Server Settings → Re-encode (the old `limit_cpu_usage` is read as 70% / off). |
 
 Windows paths like `D:/PH_DATA` work fine — forward slashes are fine cross-platform since everything is read through `pathlib`.
@@ -456,7 +519,10 @@ is needed to run it. To change the interface itself, see `ui/README.md` (require
 ## Using the app
 
 - **Library vs. Tasks** — Library only ever shows finished downloads; anything still fetching, pending, downloading, or done-but-still-encoding/uploading lives in **Tasks** instead.
-- **Views** — admins can switch between Grid, List and Table from the toolbar; other users see the grid.
+- **Views** — admins can switch between Grid, List and Table from the toolbar; other users see the grid. The last
+  button there opens the **poster wall** with the same search, filters and sort.
+- **Radar** (sidebar) — new PMVHaven videos with your favourite performers (♥ on a performer's page); hover one for
+  its preview, **Add** puts it in the library, click it to watch it from PMVHaven or hide it.
 - **Filters & search** — the Filters panel has tags, performers, creators, codec, quality, orientation, a duration slider, rating, removed-from-site, only without music / performers, performer details and an Exclude box; the search box takes `title:`, `creator:`, `tag:`, `performer:`, `description:`, `music:` prefixes and `*` wildcards. Views can be kept as **saved searches** (🔖); ✕ next to the search box clears the search and the filters.
 - **Per-item actions** — from the ⋮ menu or the video page: Edit details, Rename, Change thumbnail, Find songs, Repair / update, Re-encode… (HEVC, AV1 or AVC, with this time's settings), Add to playlist, Remove (plus any extensions' actions).
 - **Playlists** — manual (ordered by hand) or smart (filled by a saved library filter), private or public to the app's other users; play in order or shuffled with next / previous, repeat and autoplay.
@@ -524,6 +590,22 @@ accounts from the backup.
 3. Check **Management → Tools** (ffmpeg and packages), and **Server Settings → Credentials** if the backup had no
    secrets.
 
+### Going back to an earlier version
+If an update doesn't work for you, go back to the version you had before it (4.0.0):
+
+- **Windows:** Start menu → PMV Nexus → **Roll back PMV Nexus**. **Linux / macOS:** `./install.sh --rollback` in the
+  app's folder. Management → Backups → *Go back to an earlier version* lists what you can go back to.
+- It lists the versions you updated from, asks which one, **closes the app**, puts back the **backup made right
+  before that update** (every replaced file is kept as `<name>.pre-restore`), then installs that version again: on
+  Windows its Setup from the GitHub release (checked against its SHA-256), on Linux by checking out that version's
+  tag and running `install.sh`.
+- It works when the app itself doesn't start, as it runs on its own. The newest 3 backups made before updates are
+  always kept for this, whatever the backup days say.
+- What changed after the update — videos added, ratings, playlists — isn't in that backup. New video files stay on
+  disk and can be added back with Maintenance → Untracked files.
+- `python -m Tools.rollback --list` shows the choices; `--to 3.17.16 --yes` goes back without asking;
+  `--no-install` only puts the backup back.
+
 ### Backups from other versions
 - **Older backups restore into newer versions.** Every backup since 1.2.0 can be restored as is: when the app
   starts after the restore it brings the database up to date (adds the tables and columns added since) and reads
@@ -566,7 +648,7 @@ extensions/
 ```
 data/
 ├── library.db                 # SQLite database — the source of truth for the library
-├── derived.db                 # rebuildable data: shared-scene fingerprints, faces found (3.12.0), photo-check memory (3.17.16)
+├── derived.db                 # rebuildable data: shared-scene fingerprints, faces found (3.12.0), photo-check memory (3.17.16), the Radar's finds (4.0.0)
 ├── backups/before-upgrade/    # a copy of library.db before each upgrade step (the last 3)
 ├── settings_overrides.json    # UI-changed settings, layered over config.yaml
 ├── logs/
@@ -646,6 +728,20 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) — nothi
    per channel; a post past that stays in your channel only). Posts made through `DISCORD_RELEASE_WEBHOOK` can't be
    published by the bot — use the bot (remove that secret) for an Announcement channel.
 
+6. If Telegram is set up, the bot posts the release notes to the channel (repository secret `TELEGRAM_BOT_TOKEN`, a
+   bot that's an admin of the channel with *Post messages*; repository variable `TELEGRAM_CHANNEL_ID`, `@name` or the
+   numeric id). Long notes are cut with a link to the full notes. Without them the step is skipped; a Telegram problem
+   never fails the release.
+7. A **Reddit post** is written for every release, to post by hand: it's on the run's summary page (ready to copy)
+   and attached to the run as the `reddit-post` artifact — the first line is a title, the rest the post (Markdown).
+   For an older version: **Actions → Reddit post → Run workflow** with its version (and optionally the version to
+   start from). It links to the [Telegram channel](https://t.me/PMV_Nexus) and r/PMV_Nexus (repository variables
+   `TELEGRAM_CHANNEL_URL` and `SUBREDDIT` change them).
+   Workflows can't be hidden in a public repository; the post is the release notes anyway.
+
+A CHANGELOG section can start with a hidden one-line summary, `<!-- summary: ... -->`: the Reddit title uses it, and
+the Discord and Telegram posts leave it out.
+
 The **Upgrades** workflow (`.github/workflows/upgrades.yml`, every push and pull request) makes a library with 3.6.0,
 the newest release tag and the previous commit — each with its own code and packages — and opens it with the new
 code (`Tools/upgrade_ci.py`): nothing may be lost. A change to how the library is stored is a new step in
@@ -670,7 +766,13 @@ page with their SHA-256 checksums.
   python.org (its signature and checksum are checked when the installer is built) and FFmpeg (gyan.dev, optional).
 - **Privacy:** PMV Nexus sends nothing to this project. It talks to the sites you add videos from (with your API
   key), and only when you use them: Shazam (sound samples), Google Gemini (sound clips, with your key), ThePornDB,
-  FansDB / StashDB (and each of these three sites once for its icon, shown on performer photos), VirusTotal, the proxy test (ipify, Cloudflare's speed test), and GitHub to check for a newer version.
+  FansDB / StashDB (and each of these three sites once for its icon, shown on performer photos), VirusTotal, the proxy test (ipify, Cloudflare's speed test), and GitHub to check for a newer version (and, when you roll back, to download that version's installer). The Radar asks PMVHaven's public API once a day about the favourite performers and saves the thumbnails and previews of what it finds (switch it off under Server Settings → Radar); its videos play in your browser straight from PMVHaven.
+
+## Future plan
+
+Ideas that are planned, without a date.
+
+- **A native Android app** — PMV Nexus on Android as a real app, not only the web page.
 
 ## License
 
