@@ -50,6 +50,9 @@
  "+{n} in this range": [
   "ui/src/views/admin/StatsView.vue"
  ],
+ "+{n} more": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  ", {n} more": [
   "ui/src/components/admin/FileCheckPanel.vue"
  ],
@@ -122,6 +125,9 @@
  "28–35 is typical": [
   "ui/src/lib/reencodeOptions.js"
  ],
+ "29, 30 and 31 run on the last day in shorter months.": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "2D view": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -167,8 +173,17 @@
  "A copy folder needs its full path (e.g. E:\\PMV backups): {folder}": [
   "backend/backup_jobs.py"
  ],
+ "A date to skip": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "A detail switched off is removed from the files the next time they're written.": [
   "ui/src/components/admin/EmbedSettings.vue"
+ ],
+ "A draft needs a title": [
+  "backend/library_mixins/scene_contrib.py"
+ ],
+ "A draft was already sent {time}:": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "A face counts for a performer when it's": [
   "ui/src/views/admin/FacesView.vue"
@@ -188,6 +203,9 @@
  "A group gives its permissions to everyone in it — e.g. {em1} with Names, or {em2} with Edit details.": [
   "ui/src/components/admin/AccessPanel.vue"
  ],
+ "A hint of the accent colour": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "A is {time} — click at the end of the part (B)": [
   "ui/src/components/VideoPlayer.vue"
  ],
@@ -196,6 +214,12 @@
  ],
  "A library video with this id uses another file of this kind — this is an older copy, left behind (for example by a renamed uploader or title)": [
   "ui/src/views/admin/MaintenanceView.vue"
+ ],
+ "A little darker": [
+  "ui/src/views/SettingsView.vue"
+ ],
+ "A little lighter": [
+  "ui/src/views/SettingsView.vue"
  ],
  "A match by either method counts. Finds the most, with a slightly higher risk of false matches.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -211,6 +235,9 @@
  ],
  "A picture shown bigger than the preview size plays its preview right on it, at its size.": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "A playlist": [
+  "ui/src/views/LibraryView.vue"
  ],
  "A position in the video is required": [
   "backend/library_mixins/item_extras.py"
@@ -385,6 +412,9 @@
  "Add a ThePornDB, StashDB, FansDB or PMVStash API key in Server Settings → Credentials to match performers to profiles.": [
   "ui/src/views/PerformerView.vue"
  ],
+ "Add a time": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "Add a video from this computer to the library. A file browsers can't play is re-packed into MP4, or converted if it has to be; then you choose its thumbnail and preview clip. With details typed here it isn't linked to PMVHaven, so it's never synced with it; with a PMVHaven link it becomes that PMVHaven video — for a video you downloaded before you had this app. A PMVStash scene (instead or as well) gives a PMV that isn't on PMVHaven its details, and matches the video with the scene.": [
   "ui/src/views/UploadView.vue"
  ],
@@ -396,6 +426,9 @@
  ],
  "Add all sure ones ({n})": [
   "ui/src/views/admin/SongsView.vue"
+ ],
+ "Add at least one time": [
+  "backend/schedules.py"
  ],
  "Add every video in this view to a playlist, or save it as a smart playlist": [
   "ui/src/views/LibraryView.vue"
@@ -572,11 +605,13 @@
  "Adding…": [
   "ui/src/components/AddVideoDialog.vue",
   "ui/src/components/PerformerPhotos.vue",
-  "ui/src/components/dialogs/PlaylistDialog.vue"
+  "ui/src/components/dialogs/PlaylistDialog.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Address": [
   "backend/secrets_store.py",
   "ui/src/components/admin/ProxyPanel.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/views/admin/LogsView.vue"
  ],
  "Address the sites see": [
@@ -590,6 +625,9 @@
  ],
  "Adds an A-B button to the player for playing one part of a video over and over: click once to mark the start (A), again to mark the end (B), and a third time to stop.": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Adds your file to the scene on PMVStash, so others with the same file can match it": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Adjust the part shown": [
   "ui/src/components/PhotoChooser.vue"
@@ -613,6 +651,9 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "After a repair / update": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "After sending a draft": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "After this many minutes without anyone using the app and with nothing running, the library and performer data leave memory; the first page after that takes a second longer. 0 = always keep them.": [
@@ -640,6 +681,7 @@
  ],
  "All": [
   "ui/src/components/NotificationBell.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/views/admin/LogsView.vue",
   "ui/src/views/admin/StatsView.vue"
  ],
@@ -676,6 +718,9 @@
  ],
  "All {n} in the library": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "Allow sending to PMVStash": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Almost everything here can be changed — speeds, zoom, sizes, lines, previews, what Random picks — in {settings}.": [
   "ui/src/views/WallView.vue"
@@ -750,6 +795,9 @@
  "Always": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Always by hand, by an admin: a video's PMVStash section (and the Not found list in Maintenance → PMVStash) offers Submit to PMVStash…, which shows the whole draft for you to check first. The draft then opens on PMVStash, where you finish and submit it. A matched video can also send its fingerprints to its scene. Uses the PMVStash API key (your account).": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Always included: the database ({size}) and your settings, installed languages, own performer photos and playlist covers ({n} files).": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -765,6 +813,9 @@
  "An encode uses {used} of {total} cores.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "and": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "Animated video (no faces looked for)": [
   "backend/library_mixins/faces.py"
  ],
@@ -777,9 +828,13 @@
  "another picked file is the same video": [
   "backend/library_mixins/adopt.py"
  ],
+ "Another reason…": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Any": [
   "ui/src/components/FilterPanel.vue",
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Any cup…": [
   "ui/src/components/FilterPanel.vue"
@@ -796,14 +851,30 @@
  "Any of them, at random": [
   "ui/src/lib/wallPick.js"
  ],
+ "Any quality": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Any quality or better": [
   "ui/src/components/FilterPanel.vue"
  ],
  "Any rating": [
-  "ui/src/components/FilterPanel.vue"
+  "ui/src/components/FilterPanel.vue",
+  "ui/src/views/RadarView.vue"
+ ],
+ "Any reason": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Any tag…": [
+  "ui/src/views/RadarView.vue"
  ],
  "Any text in the entry": [
   "ui/src/views/admin/LogsView.vue"
+ ],
+ "Any time in the Radar's days": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Any uploader…": [
+  "ui/src/views/RadarView.vue"
  ],
  "Any {field}": [
   "ui/src/views/PerformersView.vue"
@@ -974,8 +1045,14 @@
  "At most {n} copy folders": [
   "backend/backup_jobs.py"
  ],
+ "At most {n} dates to skip": [
+  "backend/schedules.py"
+ ],
  "At most {n} links": [
   "backend/library_mixins/performers.py"
+ ],
+ "At most {n} times a day": [
+  "backend/schedules.py"
  ],
  "At most. More shows everything but is heavier to turn.": [
   "ui/src/views/SettingsView.vue"
@@ -1344,6 +1421,9 @@
  "Cache folder": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Calendar": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "can be added": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -1395,6 +1475,7 @@
   "ui/src/components/dialogs/PlaylistEditDialog.vue",
   "ui/src/components/dialogs/ReencodeDialog.vue",
   "ui/src/components/dialogs/RenameDialog.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/stores/confirm.js",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
@@ -1445,6 +1526,11 @@
  ],
  "Capture stats snapshot": [
   "backend/library_mixins/scheduler_worker.py"
+ ],
+ "Cards": [
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue",
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Category": [
   "ui/src/views/admin/LogsView.vue"
@@ -1684,7 +1770,8 @@
  ],
  "Clear filters": [
   "ui/src/lib/i18n.js",
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Clear search and filters": [
   "ui/src/views/LibraryView.vue"
@@ -1721,6 +1808,7 @@
   "ui/src/components/dialogs/SongsDialog.vue",
   "ui/src/components/dialogs/ThumbnailDialog.vue",
   "ui/src/components/playlists/CoverDialog.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/lib/playlistNames.js",
   "ui/src/views/PlaylistView.vue",
   "ui/src/views/PosterWallView.vue",
@@ -1774,6 +1862,9 @@
  ],
  "Collect videos to play in a row. Add a video from its ⋮ menu, or everything in a library view with the {b1} button next to the filters — which can also keep the view as a {em1} playlist that fills itself.": [
   "ui/src/views/PlaylistsView.vue"
+ ],
+ "Colour": [
+  "ui/src/views/SettingsView.vue"
  ],
  "Coloured chips": [
   "ui/src/views/SettingsView.vue"
@@ -1877,6 +1968,9 @@
  "Continued at {time}": [
   "ui/src/components/PlayerHost.vue"
  ],
+ "Contributing to PMVStash is switched off (Server Settings → Performers → PMVStash)": [
+  "backend/library_mixins/scene_contrib.py"
+ ],
  "Convert": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
@@ -1957,7 +2051,8 @@
   "ui/src/components/admin/CredentialsPanel.vue"
  ],
  "Copy link": [
-  "ui/src/views/BlankView.vue"
+  "ui/src/views/BlankView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Copy only the error details (traceback)": [
   "ui/src/views/admin/LogsView.vue"
@@ -2072,6 +2167,9 @@
  ],
  "Could not load the backups": [
   "ui/src/views/admin/BackupsView.vue"
+ ],
+ "Could not load the calendar": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Could not load the faces": [
   "ui/src/views/admin/FacesView.vue"
@@ -2296,6 +2394,9 @@
  "Couldn't convert this video": [
   "ui/src/components/VideoPlayer.vue"
  ],
+ "Couldn't copy the link": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Couldn't get the details of {title}": [
   "backend/library_mixins/download_worker.py"
  ],
@@ -2332,6 +2433,12 @@
   "ui/src/components/admin/PmvStashPanel.vue",
   "ui/src/components/admin/SharedScenesPanel.vue",
   "ui/src/components/admin/StoryboardsPanel.vue"
+ ],
+ "Counted from the last run.": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Cover": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Cover saved": [
   "ui/src/components/playlists/CoverDialog.vue"
@@ -2511,6 +2618,9 @@
  "Database, settings + {parts}": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "Date": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Date acquired": [
   "ui/src/views/LibraryView.vue",
   "ui/src/views/SettingsView.vue"
@@ -2521,11 +2631,14 @@
  "Date and time": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
- "Day": [
+ "Day {days} of each month at {times}": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "Daylight": [
   "ui/src/views/SettingsView.vue"
+ ],
+ "Days": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "days": [
   "ui/src/components/admin/RadarSettings.vue",
@@ -2534,6 +2647,12 @@
  ],
  "days (0 = never)": [
   "ui/src/views/admin/SongsView.vue"
+ ],
+ "Days of the month": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Days of the month are 1 to 31": [
+  "backend/schedules.py"
  ],
  "days old or newer": [
   "ui/src/components/admin/RadarSettings.vue"
@@ -2648,6 +2767,7 @@
   "ui/src/components/admin/EmbedSettings.vue",
   "ui/src/components/dialogs/EditDetailsDialog.vue",
   "ui/src/components/dialogs/PlaylistEditDialog.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/upload/ConflictReview.vue",
   "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue",
@@ -2664,6 +2784,7 @@
  ],
  "Details": [
   "ui/src/components/PerformerDetailsForm.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/views/UploadView.vue"
  ],
  "Details come from ThePornDB; performers without a detail are hidden while it's filtered on.": [
@@ -2875,6 +2996,12 @@
   "ui/src/components/ReencodeOptions.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "draft sent": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "Draft sent {time} by {name}.": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Drag the frame; the slider or the mouse wheel changes its size. Arrow keys move it, + and − resize.": [
   "ui/src/components/PhotoChooser.vue"
  ],
@@ -2905,6 +3032,12 @@
  ],
  "Drop your edit and use what PMVHaven has": [
   "ui/src/components/dialogs/EditDetailsDialog.vue"
+ ],
+ "due": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Duplicate": [
+  "ui/src/views/RadarView.vue"
  ],
  "Duplicate (already downloaded)": [
   "backend/routers/library.py"
@@ -2976,6 +3109,9 @@
  ],
  "e.g. socks5://192.168.1.10:1080 or http://proxy.example:8080; username/password only if it needs them. Where it's used, and a speed test: Server Settings → Proxy.": [
   "backend/secrets_store.py"
+ ],
+ "e.g. wrong performer": [
+  "ui/src/views/RadarView.vue"
  ],
  "e.g. {code1} (a Firefox profile) or {code2}.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -3128,6 +3264,9 @@
  "every": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "Every 1 to 168 hours": [
+  "backend/schedules.py"
+ ],
  "Every action and everything the app's background jobs record, newest first. Click a row for the full entry.": [
   "ui/src/views/admin/LogsView.vue"
  ],
@@ -3135,6 +3274,9 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Every day": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "every day": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "every drive with a folder of the app on it": [
@@ -3171,14 +3313,8 @@
  "Every video with “{name}” gets “{into}” instead, and videos that come later too. This can't be undone from here (Management → Names → remembered fixes stops it for later videos).": [
   "ui/src/components/PerformerMerge.vue"
  ],
- "Every week": [
-  "ui/src/views/admin/SchedulerView.vue"
- ],
  "Every word, in any order": [
   "ui/src/components/SearchHelp.vue"
- ],
- "Every {day} at {time}": [
-  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Every {n} hours": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -3351,6 +3487,9 @@
  "Favorite": [
   "ui/src/components/FavoriteButton.vue"
  ],
+ "Favorites": [
+  "ui/src/lib/playlistFilter.js"
+ ],
  "Favorites are always private": [
   "backend/library_mixins/playlists.py"
  ],
@@ -3376,7 +3515,8 @@
   "ui/src/views/LibraryView.vue"
  ],
  "Favourites": [
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Favourites first": [
   "ui/src/views/PerformersView.vue"
@@ -3514,10 +3654,14 @@
   "ui/src/components/SearchHelp.vue",
   "ui/src/views/LibraryView.vue",
   "ui/src/views/PerformersView.vue",
-  "ui/src/views/PosterWallView.vue"
+  "ui/src/views/PosterWallView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Filters (tags, performers, length, quality…) are under {b1}; press {key1} to jump to the search box.": [
   "ui/src/components/SearchHelp.vue"
+ ],
+ "Filters background": [
+  "ui/src/views/SettingsView.vue"
  ],
  "Find a music name": [
   "ui/src/views/admin/NamesView.vue"
@@ -3618,6 +3762,15 @@
  "Fingerprint check (VirusTotal)": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Fingerprints": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "Fingerprints:": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Finish it there: check the performers and tags it couldn't match, then submit it. Unfinished drafts expire (on StashDB after 24 hours). Once the scene is approved, the daily match links this video.": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Finished in the last day": [
   "ui/src/views/TasksView.vue"
  ],
@@ -3708,6 +3861,13 @@
  "found elsewhere": [
   "backend/activity.py"
  ],
+ "Found most recently": [
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue"
+ ],
+ "found on PMVStash by name": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Found on the server: {scanner}.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -3755,6 +3915,9 @@
  "Friday": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "From": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "from a file": [
   "ui/src/components/LanguageSettings.vue"
  ],
@@ -3773,6 +3936,9 @@
  "From {site}": [
   "ui/src/components/PhotoChooser.vue",
   "ui/src/components/PhotoSlideshow.vue"
+ ],
+ "from {start} to {end}": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "from {time}": [
   "ui/src/views/admin/LogsView.vue"
@@ -4005,7 +4171,14 @@
   "ui/src/components/PanicKeysSetting.vue"
  ],
  "Hidden": [
+  "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue"
+ ],
+ "Hidden because": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Hidden: {title}": [
+  "ui/src/views/RadarView.vue"
  ],
  "Hide": [
   "ui/src/components/admin/CredentialsPanel.vue",
@@ -4019,6 +4192,9 @@
  ],
  "Hide history": [
   "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Hide it, because…": [
+  "ui/src/views/RadarView.vue"
  ],
  "Hide matches below this score": [
   "ui/src/views/SettingsView.vue",
@@ -4054,6 +4230,9 @@
  ],
  "hours": [
   "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Hours must be a number": [
+  "backend/schedules.py"
  ],
  "How": [
   "ui/src/components/songs/SongMethodPicker.vue"
@@ -4091,6 +4270,9 @@
  "How much one mouse-wheel step zooms in or out. Hold Shift for five times as much; + and − on the keyboard zoom five steps.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "How much tighter the menu on the left is: its rows, gaps and text. 0% is as roomy as before 4.2.0.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "How often": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -4124,6 +4306,9 @@
  "in": [
   "ui/src/views/admin/FacesView.vue"
  ],
+ "in a playlist": [
+  "ui/src/lib/libraryQuery.js"
+ ],
  "In Connections": [
   "ui/src/views/PerformerView.vue"
  ],
@@ -4138,6 +4323,15 @@
  ],
  "in memory": [
   "ui/src/views/admin/MonitoringView.vue"
+ ],
+ "in one of {n} playlists": [
+  "ui/src/lib/libraryQuery.js"
+ ],
+ "In playlist": [
+  "ui/src/components/FilterPanel.vue"
+ ],
+ "In the last {n} days": [
+  "ui/src/views/RadarView.vue"
  ],
  "In the library": [
   "ui/src/views/WallView.vue"
@@ -4187,6 +4381,12 @@
  ],
  "Include all {n} videos ({size})? The backup needs that much free space, takes a long time to make, and stays as big as long as it's kept.": [
   "ui/src/views/admin/BackupsView.vue"
+ ],
+ "Include the address": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "Include the studio": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Include the videos": [
   "ui/src/views/admin/BackupsView.vue"
@@ -4257,8 +4457,15 @@
  "Invalid backup name": [
   "backend/backup.py"
  ],
+ "Invalid cron expression '{value}'": [
+  "backend/schedules.py"
+ ],
+ "Invalid date '{value}' -- expected YYYY-MM-DD": [
+  "backend/library_mixins/scene_contrib.py",
+  "backend/schedules.py"
+ ],
  "Invalid date and time '{value}' -- expected YYYY-MM-DDTHH:MM": [
-  "backend/library_mixins/scheduler_worker.py"
+  "backend/schedules.py"
  ],
  "Invalid parent path: {error}": [
   "backend/routers/settings.py"
@@ -4267,7 +4474,7 @@
   "backend/routers/settings.py"
  ],
  "Invalid time '{time}' -- expected HH:MM": [
-  "backend/library_mixins/scheduler_worker.py"
+  "backend/schedules.py"
  ],
  "Invalid username or password": [
   "backend/routers/auth.py"
@@ -4289,6 +4496,12 @@
  ],
  "It needs a free API key in Server Settings → Credentials (saved); the free tier allows a limited number of requests a day, and Google may use free-tier requests to improve its products.": [
   "ui/src/views/admin/SongsView.vue"
+ ],
+ "It runs at each of these times (the server's clock).": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "It runs at the start of the window and every few hours after it, up to the end (an end before the start goes past midnight).": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "It works even when the app itself doesn't start. All releases:": [
   "ui/src/components/admin/RollbackPanel.vue"
@@ -4380,6 +4593,9 @@
  "Jump to {time}": [
   "ui/src/components/VideoFrames.vue"
  ],
+ "Just hide it": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Keep": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -4460,6 +4676,9 @@
  "Kind": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
+ "Known on {site}": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Landscape": [
   "ui/src/components/PhotoChooser.vue"
  ],
@@ -4488,7 +4707,8 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Last": [
-  "ui/src/views/TasksView.vue"
+  "ui/src/views/TasksView.vue",
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Last check failed: {error}": [
   "ui/src/views/HelpView.vue"
@@ -4593,12 +4813,17 @@
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue"
  ],
+ "Length (minutes)": [
+  "ui/src/views/RadarView.vue"
+ ],
  "length differs by {s} s": [
   "ui/src/components/admin/PmvStashPanel.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/scenes/ScenePanel.vue"
  ],
  "length unknown": [
-  "ui/src/components/admin/PmvStashPanel.vue"
+  "ui/src/components/admin/PmvStashPanel.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Level": [
   "ui/src/views/admin/LogsView.vue",
@@ -4625,6 +4850,9 @@
  "Library videos that lack these files (or whose own file is missing): use these instead": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
+ "Library · {host}": [
+  "ui/src/components/AppSidebar.vue"
+ ],
  "Library-wide jobs. Duplicate detection has its own {link1} page.": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -4641,6 +4869,9 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Light preset": [
+  "ui/src/views/SettingsView.vue"
+ ],
+ "Like the other panels": [
   "ui/src/views/SettingsView.vue"
  ],
  "Likes": [
@@ -4672,6 +4903,9 @@
  "Link back ({n})": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
+ "Link copied": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Link FansDB, StashDB, ThePornDB and Babepedia pages that the linked sites list, then read and check their photos (on Tasks)": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
@@ -4695,6 +4929,9 @@
  ],
  "linked by hand": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "linked on PMVStash": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Linked to": [
   "ui/src/views/admin/StatsView.vue"
@@ -4720,10 +4957,14 @@
  "Linking…": [
   "ui/src/components/BabepediaPanel.vue",
   "ui/src/components/SitePicker.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Links": [
   "ui/src/components/PerformerDetailsForm.vue"
+ ],
+ "links this PMVHaven video": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Linux: in the app's folder, run ./install.sh --rollback": [
   "ui/src/components/admin/RollbackPanel.vue"
@@ -4815,6 +5056,9 @@
   "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue"
  ],
+ "Longest, in minutes": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Longest: minutes or minutes:seconds; empty = no limit": [
   "ui/src/components/DurationRange.vue"
  ],
@@ -4851,7 +5095,13 @@
  "Looked in {n} folders": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
+ "looked {time}": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "Looking for new videos — this page fills in when it's done (see Tasks)": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Looking for new videos…": [
   "ui/src/views/RadarView.vue"
  ],
  "Looking for placeholder video frames": [
@@ -4860,7 +5110,7 @@
  "Looking for untracked files": [
   "backend/library_mixins/untracked_files.py"
  ],
- "Looking now…": [
+ "Looking for {name}…": [
   "ui/src/views/RadarView.vue"
  ],
  "Looking up new names on ThePornDB": [
@@ -4877,6 +5127,9 @@
  ],
  "Looking up…": [
   "ui/src/views/UploadView.vue"
+ ],
+ "Looking {site} up again first…": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Looking…": [
   "ui/src/components/scenes/ScenePanel.vue",
@@ -4945,6 +5198,9 @@
  ],
  "Make a backup before installing an update": [
   "ui/src/views/admin/BackupsView.vue"
+ ],
+ "Make a new scene on PMVStash from this video — you check the draft first, and finish it on PMVStash": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Make audio playable (convert audio browsers can't play to AAC)": [
   "backend/library_mixins/scheduler_worker.py"
@@ -5117,6 +5373,7 @@
   "ui/src/views/UploadView.vue"
  ],
  "Matched with “{title}”": [
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Matched: {sites}": [
@@ -5150,13 +5407,20 @@
  ],
  "Max": [
   "ui/src/components/FilterPanel.vue",
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Maximum entries": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "MB": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "MD5 (reads the whole file — slow for big files)": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "MD5 (worked out when sent — reads the whole file)": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Measurements": [
   "ui/src/components/PerformerDetailsForm.vue",
@@ -5234,7 +5498,8 @@
  ],
  "Min": [
   "ui/src/components/FilterPanel.vue",
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Mine": [
   "ui/src/components/upload/ConflictReview.vue"
@@ -5252,7 +5517,8 @@
   "ui/src/components/FilterPanel.vue"
  ],
  "Minimum rating": [
-  "ui/src/components/FilterPanel.vue"
+  "ui/src/components/FilterPanel.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "minute hour day-of-month month day-of-week, server time — “0 3 * * *” is every day at 03:00, “0 */6 * * *” every 6 hours.": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -5288,6 +5554,9 @@
  ],
  "Monitoring": [
   "ui/src/lib/portalTabs.js"
+ ],
+ "More": [
+  "ui/src/views/RadarView.vue"
  ],
  "More data arrived than the file's size — upload refused": [
   "backend/library_mixins/local_upload.py"
@@ -5438,6 +5707,7 @@
   "ui/src/components/admin/SpellingsPanel.vue",
   "ui/src/components/dialogs/BulkEditDialog.vue",
   "ui/src/components/dialogs/EditDetailsDialog.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
@@ -5447,6 +5717,9 @@
  ],
  "music": [
   "ui/src/components/admin/SiteSyncPanel.vue"
+ ],
+ "Music ({n} songs)": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Music credits": [
   "ui/src/components/SearchHelp.vue"
@@ -5462,6 +5735,9 @@
  ],
  "Muted": [
   "ui/src/components/VideoPlayer.vue"
+ ],
+ "My own colour": [
+  "ui/src/views/SettingsView.vue"
  ],
  "My Settings": [
   "ui/src/components/AppSidebar.vue",
@@ -5558,6 +5834,9 @@
  "NEW": [
   "ui/src/views/RadarView.vue"
  ],
+ "New (last 24 hours)": [
+  "ui/src/views/RadarView.vue"
+ ],
  "New backup": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -5640,7 +5919,11 @@
  "Next": [
   "ui/src/components/PlayQueue.vue",
   "ui/src/components/PlayerHost.vue",
-  "ui/src/views/admin/FacesView.vue"
+  "ui/src/views/admin/FacesView.vue",
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "Next month": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Next page": [
   "ui/src/components/PageNav.vue"
@@ -5739,6 +6022,9 @@
  "No filters on": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "No fingerprint is ticked in Server Settings → Performers → Sending to PMVStash": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "No groups yet": [
   "ui/src/components/admin/AccessPanel.vue"
  ],
@@ -5813,6 +6099,9 @@
  "No proxy address set": [
   "backend/proxy.py"
  ],
+ "No reason": [
+  "ui/src/views/RadarView.vue"
+ ],
  "No related videos yet — they're matched by shared performers, creator and tags.": [
   "ui/src/views/VideoView.vue"
  ],
@@ -5824,6 +6113,9 @@
  ],
  "No room for another clip": [
   "ui/src/components/upload/PreviewStep.vue"
+ ],
+ "No runs on these days, e.g. while you're away.": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "No runs yet.": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -5888,6 +6180,9 @@
  "no video id in its name": [
   "backend/library_mixins/adopt.py"
  ],
+ "No video matches these filters.": [
+  "ui/src/views/RadarView.vue"
+ ],
  "No videos match": [
   "ui/src/views/LibraryView.vue"
  ],
@@ -5936,11 +6231,17 @@
  "Nobody to suggest: no face looks enough like a performer who isn't on the video already.": [
   "ui/src/components/faces/FacesOnVideo.vue"
  ],
+ "None": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "none": [
   "ui/src/components/upload/ConvertStep.vue"
  ],
  "None fits “{how}” — this one is picked at random": [
   "ui/src/views/WallView.vue"
+ ],
+ "None listed": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "None missing": [
   "ui/src/components/admin/FramesPanel.vue",
@@ -5957,6 +6258,12 @@
  ],
  "None of these videos is downloaded": [
   "ui/src/views/LibraryView.vue"
+ ],
+ "None of these — make a draft": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "None picked: every day.": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "None yet.": [
   "ui/src/views/admin/FacesView.vue"
@@ -5979,6 +6286,9 @@
  ],
  "Not a performer?": [
   "ui/src/views/PerformersView.vue"
+ ],
+ "Not a PMV": [
+  "ui/src/views/RadarView.vue"
  ],
  "Not a usable crop": [
   "backend/images.py"
@@ -6058,6 +6368,9 @@
  "not found": [
   "ui/src/views/HelpView.vue"
  ],
+ "Not found ({n})": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "not found on GitHub": [
   "ui/src/components/admin/RollbackPanel.vue"
  ],
@@ -6089,8 +6402,14 @@
  "Not in the list": [
   "backend/library_mixins/names.py"
  ],
+ "Not in your library": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Not installed": [
   "ui/src/components/LanguageSettings.vue"
+ ],
+ "Not interested": [
+  "ui/src/views/RadarView.vue"
  ],
  "Not known": [
   "ui/src/components/PerformerDetailsForm.vue"
@@ -6138,6 +6457,12 @@
  ],
  "Not on PMVHaven: added as your own video with these details, matched with the PMVStash scene.": [
   "ui/src/views/UploadView.vue"
+ ],
+ "not on PMVStash": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "not on PMVStash — on ThePornDB": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "not on the site any more": [
   "ui/src/components/admin/FileCheckPanel.vue"
@@ -6245,6 +6570,9 @@
  "Nothing is playing right now. Videos show up here as soon as someone plays one.": [
   "ui/src/views/NowPlayingView.vue"
  ],
+ "Nothing is sent until you press Submit draft. Untick anything you don't want in the draft.": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Nothing marked as not duplicates.": [
   "ui/src/components/admin/DuplicateHistory.vue"
  ],
@@ -6265,6 +6593,9 @@
  ],
  "Nothing of theirs on PMVHaven in the Radar's days": [
   "ui/src/views/PerformerView.vue"
+ ],
+ "Nothing ran or is due this day.": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Nothing removed.": [
   "ui/src/views/admin/NamesView.vue"
@@ -6348,10 +6679,20 @@
  "Oldest age": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "Oldest first": [
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue"
+ ],
  "On": [
   "ui/src/components/VideoPlayer.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "On days of the month": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
+ "On days of the week": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "on its way already — see Tasks": [
   "ui/src/components/AddVideoDialog.vue"
@@ -6364,6 +6705,9 @@
  ],
  "On PMVStash": [
   "ui/src/components/FilterPanel.vue"
+ ],
+ "on schedule": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "On the site": [
   "ui/src/views/admin/DuplicatesView.vue"
@@ -6412,6 +6756,9 @@
  ],
  "Only a smart playlist has a filter": [
   "backend/library_mixins/playlists.py"
+ ],
+ "Only between": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Only completed downloads can be re-encoded": [
   "backend/library_mixins/reencode_worker.py"
@@ -6464,6 +6811,9 @@
  "Only lines between tags that are on at least this many of the same videos": [
   "ui/src/views/WallView.vue"
  ],
+ "Only on these days": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "Only one admin account is allowed at a time": [
   "backend/routers/users.py"
  ],
@@ -6477,6 +6827,9 @@
   "ui/src/components/PanicKeysSetting.vue"
  ],
  "Only problems and things that need attention.": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Only show its link": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Only straight from PMVHaven": [
@@ -6499,6 +6852,9 @@
  ],
  "Only these video files can be uploaded: {formats}": [
   "backend/library_mixins/local_upload.py"
+ ],
+ "Only those with a favourite named in the title or description": [
+  "ui/src/views/RadarView.vue"
  ],
  "Only videos with no music listed (e.g. to run Find songs on them)": [
   "ui/src/components/FilterPanel.vue"
@@ -6555,6 +6911,9 @@
   "ui/src/lib/playlistNames.js",
   "ui/src/views/UploadView.vue"
  ],
+ "open it": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Open it in a new tab": [
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue"
@@ -6568,6 +6927,12 @@
  "Open it like a restore would, without changing anything": [
   "ui/src/views/admin/BackupsView.vue"
  ],
+ "Open it on PMVStash in a new tab": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Open it on {site}": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Open Logs": [
   "ui/src/components/NotificationBell.vue"
  ],
@@ -6577,6 +6942,7 @@
  "Open on {site}": [
   "ui/src/components/SitePicker.vue",
   "ui/src/components/SitesPanel.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/scenes/ScenePanel.vue",
   "ui/src/lib/actions.js"
  ],
@@ -6588,6 +6954,9 @@
  ],
  "Open the app in the browser. Off: it only starts — its icon appears by the clock (click it to open the app).": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Open the draft on {site}": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Open the playlist": [
   "ui/src/views/PlaylistsView.vue"
@@ -6674,6 +7043,12 @@
  ],
  "Original file": [
   "ui/src/components/radar/RadarPlayer.vue"
+ ],
+ "OSHash (reads 128 KB of the file)": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "OSHash (worked out when sent)": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Other": [
   "ui/src/views/VideoView.vue"
@@ -6827,8 +7202,14 @@
  "Perceptual hash": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "perceptual hash": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Perceptual hash quorum": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Perceptual hashes ({n})": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Performer": [
   "ui/src/views/SettingsView.vue",
@@ -6877,6 +7258,7 @@
   "ui/src/components/admin/SpellingsPanel.vue",
   "ui/src/components/dialogs/BulkEditDialog.vue",
   "ui/src/components/dialogs/EditDetailsDialog.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/router.js",
   "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue",
@@ -6902,6 +7284,9 @@
  "Performers or Tags at the top: what the dots are.": [
   "ui/src/views/WallView.vue"
  ],
+ "Performers PMVStash doesn't know (by name)": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Performers recognised in videos by their face: the faces in each video's seekbar previews, thumbnail and frames are compared with the photos of the performers in your library. Everything happens on this computer; nothing is sent anywhere. Approving a match adds the performer to the video's performers; Undo or Not them takes them off again.": [
   "ui/src/views/admin/FacesView.vue"
  ],
@@ -6910,6 +7295,9 @@
  ],
  "performers with a usable photo": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Performers without a {site} id go by name: you pick or add them on {site} when you finish the draft.": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Performers, tags and music on the video page and in the list view; performer and uploader names in related videos.": [
   "ui/src/views/SettingsView.vue"
@@ -6981,8 +7369,17 @@
  "Pick a profile": [
   "backend/routers/performers.py"
  ],
+ "Pick a range of up to {n} days": [
+  "backend/library_mixins/scheduler_worker.py"
+ ],
  "Pick another name": [
   "ui/src/lib/playlistNames.js"
+ ],
+ "Pick at least one day": [
+  "backend/schedules.py"
+ ],
+ "Pick at least one day of the month": [
+  "backend/schedules.py"
  ],
  "Pick one of the playlist's videos": [
   "backend/library_mixins/playlists.py"
@@ -7233,6 +7630,9 @@
  "PMVStash": [
   "backend/secrets_store.py"
  ],
+ "PMVStash didn't take the draft": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "PMVStash scene": [
   "ui/src/views/UploadView.vue"
  ],
@@ -7317,6 +7717,9 @@
   "ui/src/components/PlayQueue.vue",
   "ui/src/components/PlayerHost.vue",
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "Previous month": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Previous page": [
   "ui/src/components/PageNav.vue"
@@ -7468,6 +7871,9 @@
  ],
  "Radar: new videos with favourite performers": [
   "backend/library_mixins/system_worker.py"
+ ],
+ "ran": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Ran once (switch it on to run it again)": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -8085,6 +8491,9 @@
  "Required — refuse uploads without one": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Reset": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Reset this tab": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -8187,9 +8596,6 @@
  "Roles": [
   "ui/src/components/admin/AccessPanel.vue"
  ],
- "RSS feed update (placeholder)": [
-  "backend/library_mixins/scheduler_worker.py"
- ],
  "Run now": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -8245,7 +8651,11 @@
   "ui/src/components/scenes/ScenePanel.vue"
  ],
  "same length": [
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "same perceptual hash": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Same quality, codec, size and duration": [
   "ui/src/views/admin/DuplicatesView.vue"
@@ -8457,6 +8867,9 @@
  "Search performers…": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "Search playlists…": [
+  "ui/src/components/FilterPanel.vue"
+ ],
  "Search tags…": [
   "ui/src/components/FilterPanel.vue"
  ],
@@ -8468,6 +8881,12 @@
  ],
  "Search the library… (try performer:, tag:, creator:, title:)": [
   "ui/src/views/PlaylistView.vue"
+ ],
+ "Search the Radar": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Search the Radar…": [
+  "ui/src/views/RadarView.vue"
  ],
  "Search this frame": [
   "ui/src/views/SettingsView.vue"
@@ -8588,6 +9007,9 @@
  "Selecting…": [
   "ui/src/views/LibraryView.vue"
  ],
+ "Send": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Send a JPEG, PNG or WebP image": [
   "backend/library_mixins/item_extras.py",
   "backend/routers/library.py"
@@ -8602,11 +9024,27 @@
  "Send item_ids or a query": [
   "backend/routers/playlists.py"
  ],
+ "Send my fingerprints…": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "send one to {site} as a draft": [
+  "ui/src/components/admin/PmvStashPanel.vue"
+ ],
  "Send the app's connections through a proxy: downloads from PMVHaven / HMVHaven / PornTubeAI, and uploads made by extensions if you want. Test it first — a slow proxy holds everything sent through it up.": [
   "ui/src/components/admin/ProxyPanel.vue"
  ],
  "Send the app's connections through a proxy: downloads from PMVHaven / HMVHaven / PornTubeAI. Test it first — a slow proxy holds everything sent through it up.": [
   "ui/src/components/admin/ProxyPanel.vue"
+ ],
+ "Send this video's fingerprints ({which}) and its length to its PMVStash scene, from your PMVStash account?": [
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
+ "Sending to PMVStash": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "Sending…": [
+  "ui/src/components/scenes/SceneDraftDialog.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "Separated by commas": [
   "ui/src/components/PerformerDetailsForm.vue"
@@ -8690,6 +9128,9 @@
  "Setup.exe, install.sh and install.bat make a backup of the database, the settings, your own performer photos and the playlist covers before they install an update — so if an update goes wrong, the library can be put back as it was (Restore), and the rest (thumbnails, previews, frames) made again by Repair / update. It's encrypted when a backup password is set, and listed here as “before installing an update”.": [
   "ui/src/views/admin/BackupsView.vue"
  ],
+ "several on PMVStash with this name — pick on the site": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Shape": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -8746,15 +9187,23 @@
  "Shortest (minutes:seconds)": [
   "ui/src/components/DurationRange.vue"
  ],
+ "Shortest first": [
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue"
+ ],
  "Shortest video": [
   "ui/src/components/admin/RadarSettings.vue"
+ ],
+ "Shortest, in minutes": [
+  "ui/src/views/RadarView.vue"
  ],
  "Shortest: minutes or minutes:seconds (e.g. 3 or 3:30)": [
   "ui/src/components/DurationRange.vue"
  ],
  "Show": [
   "ui/src/components/admin/CredentialsPanel.vue",
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "Show a performer's aliases as their main name everywhere (filters, chips, suggestions, related videos). A wrong merge can be split on the profile page.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -8880,6 +9329,9 @@
  "Side panel open": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Sidebar density": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "Sides of the video in fullscreen": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -8908,6 +9360,9 @@
  "Similar performers you have": [
   "ui/src/views/PerformerView.vue"
  ],
+ "similar title": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "Simple": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -8935,13 +9390,17 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Skip": [
-  "ui/src/views/WallView.vue"
+  "ui/src/views/WallView.vue",
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "skip back": [
   "ui/src/lib/panic.js"
  ],
  "skip forward": [
   "ui/src/lib/panic.js"
+ ],
+ "Skip these dates": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "skipped": [
   "backend/activity.py"
@@ -8951,6 +9410,9 @@
  ],
  "skipped:": [
   "ui/src/components/dialogs/BulkActionDialog.vue"
+ ],
+ "skips {n} dates": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "Sky Rivera": [
   "ui/src/views/SettingsView.vue"
@@ -9135,6 +9597,9 @@
  "Started by hand": [
   "ui/src/components/JobList.vue"
  ],
+ "started by hand": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "Started from a shortcut. Clicking a shortcut while it's already running always opens it.": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -9279,6 +9744,19 @@
  "Streaming from PMVHaven, through this server": [
   "ui/src/components/radar/RadarPlayer.vue"
  ],
+ "Studio (the creator)": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "Submit draft": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "Submit to {site}": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "Submit to {site}…": [
+  "ui/src/components/admin/PmvStashPanel.vue",
+  "ui/src/components/scenes/ScenePanel.vue"
+ ],
  "Subscribe": [
   "ui/src/views/BlankView.vue"
  ],
@@ -9360,6 +9838,11 @@
  "System": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "Table": [
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue",
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "Table hover preview": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -9389,6 +9872,9 @@
  ],
  "tags": [
   "ui/src/components/admin/SiteSyncPanel.vue"
+ ],
+ "Tags ({n})": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Tags containing \"avc\" anywhere": [
   "ui/src/components/SearchHelp.vue"
@@ -9501,6 +9987,7 @@
   "ui/src/components/dialogs/PlaylistDialog.vue",
   "ui/src/components/dialogs/ReencodeDialog.vue",
   "ui/src/components/playlists/CoverDialog.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/scenes/ScenePanel.vue",
   "ui/src/components/songs/SongSuggestion.vue",
   "ui/src/lib/actions.js",
@@ -9685,6 +10172,9 @@
  "The check is running already -- see Tasks": [
   "backend/routers/library.py"
  ],
+ "The colour of the Filters panel, so it stands apart from the videos.": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "The connection was lost during the upload": [
   "ui/src/views/UploadView.vue"
  ],
@@ -9709,6 +10199,9 @@
  "The copy that was brought back doesn't match the one it would replace (length, picture or sound), so both videos stay in the library.": [
   "backend/library_mixins/dup_manager.py"
  ],
+ "The cover (the video's thumbnail)": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "the CPU": [
   "ui/src/lib/turns.js"
  ],
@@ -9724,6 +10217,9 @@
  "The database and settings always; tick what else.": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "The description": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "the disk": [
   "ui/src/lib/turns.js"
  ],
@@ -9732,6 +10228,9 @@
  ],
  "The downloaded file doesn't match GitHub's list (size or SHA-256) — not installed. Try again later.": [
   "backend/routers/i18n.py"
+ ],
+ "The draft is on {site}.": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "The end of its video id was cut off with a long title (before 3.11.2), and no library video has an id starting that way — it cannot be looked up on the site": [
   "ui/src/views/admin/MaintenanceView.vue"
@@ -9768,6 +10267,9 @@
  ],
  "The fingerprint couldn't be checked ({detail}), so it wasn't accepted.": [
   "backend/library_mixins/local_upload.py"
+ ],
+ "The first {n} are shown.": [
+  "ui/src/components/admin/PmvStashPanel.vue"
  ],
  "the first {n} shown": [
   "ui/src/views/PosterWallView.vue"
@@ -9846,6 +10348,9 @@
  "The mosaic repeats endlessly in every direction; more videos means fewer repeats but takes longer to open.": [
   "ui/src/views/SettingsView.vue"
  ],
+ "The music list (added to the description)": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "The new folder can't be inside the old one, or the other way round": [
   "backend/library_mixins/app_folders.py"
  ],
@@ -9908,6 +10413,9 @@
  ],
  "The playlist has no videos yet.": [
   "ui/src/components/playlists/CoverDialog.vue"
+ ],
+ "The PMVHaven address": [
+  "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "The PMVStash cover couldn't be fetched: {why}": [
   "backend/library_mixins/item_extras.py"
@@ -10017,6 +10525,9 @@
  "The suggested codec (and the one used automatically).": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "The tags": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "The task can't be changed; add a new job instead.": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
@@ -10111,6 +10622,9 @@
  "The volume a video starts at on a computer (phones use their own volume buttons).": [
   "ui/src/views/SettingsView.vue"
  ],
+ "The window's start and end must differ": [
+  "backend/schedules.py"
+ ],
  "The worker process couldn't be started ({error}): heavy jobs run inside the app for now, using more of its memory. It's tried again every 10 minutes.": [
   "ui/src/views/admin/MonitoringView.vue"
  ],
@@ -10204,6 +10718,9 @@
  "these {n} keys": [
   "ui/src/components/PanicKeysSetting.vue"
  ],
+ "These {site} scenes have a similar title — is one of them this video?": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "This account has been disabled. Contact an administrator.": [
   "backend/routers/auth.py"
  ],
@@ -10266,6 +10783,7 @@
  ],
  "This is the one": [
   "ui/src/components/SitePicker.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/scenes/ScenePanel.vue"
  ],
  "This isn't a supported video file (it's {format})": [
@@ -10311,8 +10829,14 @@
  "This playlist is empty": [
   "ui/src/views/PlaylistsView.vue"
  ],
+ "This PMV Nexus runs on {host}": [
+  "ui/src/components/AppSidebar.vue"
+ ],
  "This profile already has {n} of your photos (from before it was linked to ThePornDB) -- remove all but one first": [
   "backend/library_mixins/performers.py"
+ ],
+ "This schedule never runs -- every day it could run on is skipped": [
+  "backend/library_mixins/scheduler_worker.py"
  ],
  "This server has {n} cores.": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -10329,11 +10853,20 @@
  "This video has no file to play": [
   "backend/routers/radar.py"
  ],
+ "This video has no fingerprint to send (no hash or no length)": [
+  "backend/library_mixins/scene_contrib.py"
+ ],
  "This video has no streams": [
   "backend/routers/radar.py"
  ],
+ "This video has no thumbnail": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
  "This video is already in the library: “{title}”": [
   "backend/library_mixins/upload_link.py"
+ ],
+ "This video is already matched with a PMVStash scene": [
+  "backend/library_mixins/scene_contrib.py"
  ],
  "This video is already on its way into the library (queued to download) -- remove it there first to upload your file instead": [
   "backend/library_mixins/upload_link.py"
@@ -10346,6 +10879,9 @@
  ],
  "This video is not in the library.": [
   "ui/src/views/VideoView.vue"
+ ],
+ "This video isn't matched with a PMVStash scene": [
+  "backend/library_mixins/scene_contrib.py"
  ],
  "This video isn't matched with a PMVStash scene that has a cover": [
   "backend/library_mixins/item_extras.py"
@@ -10373,6 +10909,9 @@
  ],
  "This video's file isn't available": [
   "backend/library_mixins/songs.py"
+ ],
+ "This video's length isn't known, so no fingerprint can go with the draft (Repair the video to read its length).": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "This video's source ({key}) isn't available -- its extension may be missing": [
   "backend/sources/__init__.py"
@@ -10426,6 +10965,9 @@
  "Ticked and greyed: already given by the role or a group. Tick more to give them to {name} only.": [
   "ui/src/components/admin/AccessPanel.vue"
  ],
+ "Ticked to start with in the review (you can still change each one there):": [
+  "ui/src/views/admin/ServerSettingsView.vue"
+ ],
  "Ticked to start with: a performer comes with the other performers of their videos.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -10440,11 +10982,16 @@
   "ui/src/views/SettingsView.vue",
   "ui/src/views/admin/FacesView.vue"
  ],
+ "Times": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "Title": [
   "ui/src/components/VideoTable.vue",
   "ui/src/components/admin/EmbedSettings.vue",
+  "ui/src/components/scenes/SceneDraftDialog.vue",
   "ui/src/components/upload/ConflictReview.vue",
   "ui/src/views/LibraryView.vue",
+  "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/UploadView.vue",
   "ui/src/views/VideoView.vue",
@@ -10453,6 +11000,10 @@
  "title": [
   "ui/src/components/admin/SiteSyncPanel.vue",
   "ui/src/lib/libraryQuery.js"
+ ],
+ "Title A–Z": [
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue"
  ],
  "title on site": [
   "ui/src/components/admin/SiteSyncPanel.vue"
@@ -10463,10 +11014,14 @@
  "Titles under the posters": [
   "ui/src/views/SettingsView.vue"
  ],
+ "To": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "to": [
   "ui/src/components/DurationRange.vue",
   "ui/src/components/FilterPanel.vue",
-  "ui/src/views/PerformersView.vue"
+  "ui/src/views/PerformersView.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "To do this regularly: Management → Scheduler → new job {job} (it listens to {n} videos per run, newest first). Uses the way set below.": [
   "ui/src/views/admin/SongsView.vue"
@@ -10485,6 +11040,9 @@
  ],
  "To review on {site} ({n})": [
   "ui/src/components/admin/PerformersPanel.vue"
+ ],
+ "Today": [
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "too long": [
   "backend/i18n.py"
@@ -10659,7 +11217,10 @@
   "backend/routers/users.py"
  ],
  "Unknown schedule kind: {kind}": [
-  "backend/library_mixins/scheduler_worker.py"
+  "backend/schedules.py"
+ ],
+ "Unknown schedule mode: {mode}": [
+  "backend/schedules.py"
  ],
  "Unknown site": [
   "backend/library_mixins/performers.py",
@@ -10679,7 +11240,7 @@
   "backend/library_mixins/dup_manager.py"
  ],
  "Unknown weekday: {day}": [
-  "backend/library_mixins/scheduler_worker.py"
+  "backend/schedules.py"
  ],
  "Unknown {name} preset '{preset}'": [
   "backend/library_mixins/reencode_worker.py"
@@ -10831,6 +11392,7 @@
  ],
  "Uploaded": [
   "ui/src/components/VideoTable.vue",
+  "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue",
   "ui/src/views/admin/BackupsView.vue",
@@ -10869,7 +11431,15 @@
   "backend/library_mixins/local_upload.py"
  ],
  "Uploader": [
+  "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue"
+ ],
+ "Uploader A–Z": [
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue"
+ ],
+ "Uploaders": [
+  "ui/src/views/RadarView.vue"
  ],
  "Uploading to Filester": [
   "backend/library_mixins/system_worker.py"
@@ -11117,6 +11687,9 @@
  "Videos converted at once (one per person).": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Videos in any of the picked playlists — yours and the shared ones you can see": [
+  "ui/src/components/FilterPanel.vue"
+ ],
  "Videos in the library": [
   "ui/src/views/PerformerView.vue"
  ],
@@ -11166,7 +11739,10 @@
   "ui/src/views/admin/SongsView.vue"
  ],
  "View": [
-  "ui/src/views/WallView.vue"
+  "ui/src/views/RadarView.vue",
+  "ui/src/views/SettingsView.vue",
+  "ui/src/views/WallView.vue",
+  "ui/src/views/admin/SchedulerView.vue"
  ],
  "View all": [
   "ui/src/views/VideoView.vue"
@@ -11298,6 +11874,9 @@
  "Week of {date}": [
   "ui/src/views/admin/StatsView.vue"
  ],
+ "weekdays": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "Weekly backup": [
   "backend/library_mixins/system_worker.py"
  ],
@@ -11401,6 +11980,9 @@
  "whole machine {usage}": [
   "ui/src/views/admin/MonitoringView.vue"
  ],
+ "Why hide it?": [
+  "ui/src/views/RadarView.vue"
+ ],
  "Wide (16 : 9), the whole picture": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -11427,6 +12009,9 @@
  ],
  "With {remember}, the same misspelling is shown fixed on videos added later too.": [
   "ui/src/views/admin/NamesView.vue"
+ ],
+ "Without a fingerprint, nobody can match their copy to this scene.": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "Without asking": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -11702,6 +12287,9 @@
  "{count} videos without one": [
   "backend/library_mixins/core.py"
  ],
+ "{days} at {times}": [
+  "ui/src/views/admin/SchedulerView.vue"
+ ],
  "{done} of {total}": [
   "ui/src/views/UploadView.vue",
   "ui/src/views/admin/MonitoringView.vue"
@@ -11854,6 +12442,9 @@
  "{names} names in the library": [
   "ui/src/components/admin/PerformersPanel.vue"
  ],
+ "{name} (by {owner})": [
+  "ui/src/lib/playlistFilter.js"
+ ],
  "{name} added to the video's performers": [
   "ui/src/components/faces/FacesOnVideo.vue"
  ],
@@ -11937,6 +12528,9 @@
  ],
  "{n} filters on — ✕ next to the search box clears them": [
   "ui/src/components/FilterPanel.vue"
+ ],
+ "{n} fingerprints sent": [
+  "ui/src/components/scenes/ScenePanel.vue"
  ],
  "{n} fixes": [
   "ui/src/views/admin/StatsView.vue"
@@ -12154,6 +12748,7 @@
   "ui/src/views/PlaylistView.vue",
   "ui/src/views/PlaylistsView.vue",
   "ui/src/views/PosterWallView.vue",
+  "ui/src/views/RadarView.vue",
   "ui/src/views/WallView.vue",
   "ui/src/views/admin/DuplicatesView.vue",
   "ui/src/views/admin/NamesView.vue"
@@ -12193,6 +12788,9 @@
  "{n} — very slow": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "{n}% tighter": [
+  "ui/src/views/SettingsView.vue"
+ ],
  "{part}: {n} files, {size}": [
   "ui/src/views/admin/BackupsView.vue"
  ],
@@ -12209,7 +12807,8 @@
   "ui/src/views/admin/DuplicatesView.vue"
  ],
  "{percent}% or higher": [
-  "ui/src/components/FilterPanel.vue"
+  "ui/src/components/FilterPanel.vue",
+  "ui/src/views/RadarView.vue"
  ],
  "{percent}% translated": [
   "ui/src/components/LanguageSettings.vue"
@@ -12263,6 +12862,9 @@
  "{site} didn't send that picture: {problem}": [
   "backend/library_mixins/photo_picks.py"
  ],
+ "{site} didn't take the draft": [
+  "backend/stashbox.py"
+ ],
  "{site} doesn't have this video any more (it answered \"not found\").": [
   "backend/sources/pmv_platform.py"
  ],
@@ -12271,6 +12873,12 @@
  ],
  "{site} has no title for this video -- add one with your details": [
   "backend/library_mixins/upload_link.py"
+ ],
+ "{site} matches tags by name; ones it doesn't know show on the draft.": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
+ ],
+ "{site} may already have this video — please check before making a new scene:": [
+  "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
  "{site} profile read again": [
   "ui/src/components/SitesPanel.vue"

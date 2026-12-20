@@ -10,8 +10,15 @@ PMVStash scenes (3.17.7, library_mixins/scene_matching.py):
   GET  /api/maintenance/scenes              counts, to review, not exact (maintenance.run)
   POST /api/maintenance/scenes/match        {"again"?} the Scheduler job's work, now, in the background
 Changing a match needs videos.edit.
+
+4.2.0, sending to PMVStash -- by hand, admins only, when switched on (library_mixins/scene_contrib.py):
+  GET  /api/library/{id}/scene/draft        look PMVStash up again + the draft to review
+  POST /api/library/{id}/scene/draft        send the reviewed draft -> {draft_id, url} (opened on PMVStash)
+  POST /api/library/{id}/scene/fingerprints {"phash", "oshash", "md5"} a matched video's fingerprints
 """
 from __future__ import annotations
+
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -20,7 +27,7 @@ from ..i18n import L
 from .. import activity, stashbox
 from ..library_manager import library_manager
 from ..library_mixins.scene_matching import SceneError
-from ..security import AuthContext, require_permission
+from ..security import AuthContext, require_admin, require_permission
 
 router = APIRouter()
 _viewer = require_permission("library.view")
@@ -34,6 +41,32 @@ class SceneBody(BaseModel):
 
 class MatchBody(BaseModel):
     again: bool = False
+
+
+class DraftEntity(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    id: Optional[str] = Field(default=None, max_length=64)
+
+
+class DraftBody(BaseModel):
+    """4.2.0: the reviewed scene draft (what the admin left ticked)."""
+    title: str = Field(..., min_length=1, max_length=500)
+    date: str = Field(default="", max_length=10)
+    details: str = Field(default="", max_length=20000)
+    url: str = Field(default="", max_length=1000)
+    studio: Optional[DraftEntity] = None
+    performers: list[DraftEntity] = Field(default_factory=list, max_length=40)
+    tags: list[str] = Field(default_factory=list, max_length=200)
+    cover: bool = False
+    phash: bool = True
+    oshash: bool = False
+    md5: bool = False
+
+
+class FingerprintsBody(BaseModel):
+    phash: bool = True
+    oshash: bool = False
+    md5: bool = False
 
 
 async def _run(coro_or_value):
@@ -98,3 +131,19 @@ async def match_scenes_now(body: MatchBody = MatchBody(), user: AuthContext = De
         raise HTTPException(status_code=409, detail=L("Matching with PMVStash is already running"))
     activity.spawn(library_manager.run_scene_match(source="manual", again=body.again), name="scene_match")
     return {"ok": True}
+
+
+# ---- 4.2.0: sending to PMVStash (by hand, admins only) ----
+@router.get("/api/library/{video_id}/scene/draft")
+async def video_scene_draft(video_id: str, user: AuthContext = Depends(require_admin)):
+    return await _run(library_manager.scene_draft_preview(video_id))
+
+
+@router.post("/api/library/{video_id}/scene/draft")
+async def video_scene_draft_send(video_id: str, body: DraftBody, user: AuthContext = Depends(require_admin)):
+    return await _run(library_manager.scene_draft_submit(video_id, body.model_dump(), user.username))
+
+
+@router.post("/api/library/{video_id}/scene/fingerprints")
+async def video_scene_fingerprints(video_id: str, body: FingerprintsBody, user: AuthContext = Depends(require_admin)):
+    return await _run(library_manager.scene_fingerprints_submit(video_id, body.model_dump(), user.username))

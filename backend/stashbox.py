@@ -20,6 +20,7 @@ findScenes(ids), searchScenes (older servers: searchScene).
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import time
 from typing import Optional
@@ -103,7 +104,9 @@ def site_url(box: str, sb_id: str, kind: str = "performers") -> str:
     return f"{base}/{kind}/{sb_id}"
 
 
-async def _query(box: str, query: str, variables: dict) -> dict:
+async def _query(box: str, query: str, variables: dict, upload: Optional[tuple] = None) -> dict:
+    """upload (4.2.0): (variable path, file name, bytes, type) -- sent as a GraphQL multipart request
+    (the scene draft's cover)."""
     if box not in BOXES:
         raise StashBoxError(L("Unknown site"))
     label = BOXES[box]["label"]
@@ -119,8 +122,13 @@ async def _query(box: str, query: str, variables: dict) -> dict:
             await asyncio.sleep(wait)
         _last[box] = time.monotonic()
     try:
-        r = await _client(box, timeout).post(url, json={"query": query, "variables": variables},
-                                             headers={"ApiKey": key, "Accept": "application/json", "User-Agent": "PMV-Nexus"})
+        headers = {"ApiKey": key, "Accept": "application/json", "User-Agent": "PMV-Nexus"}
+        if upload:
+            path, name, data, mime = upload
+            r = await _client(box, timeout).post(url, headers=headers, files={"0": (name, data, mime)}, data={
+                "operations": json.dumps({"query": query, "variables": variables}), "map": json.dumps({"0": [path]})})
+        else:
+            r = await _client(box, timeout).post(url, json={"query": query, "variables": variables}, headers=headers)
     except httpx.TimeoutException:
         logger.warning("{}: no answer within {}s", label, timeout)
         raise StashBoxError(L("{site} didn't answer within {s} seconds", site=label, s=int(timeout))) from None
@@ -400,3 +408,47 @@ def scene_slim(box: str, s: dict) -> dict:
                            if isinstance(a, dict) and isinstance(a.get("performer"), dict) and a["performer"].get("id")
                            and a["performer"].get("name") and not a["performer"].get("deleted")][:100],
             "phashes": scene_phashes(s)[:20], "urls": scene_urls(s)[:20], "image": imgs[0] if imgs else None, "url": url}
+
+
+# ------------------------------------------------------------------ contributing (4.2.0, PMVStash)
+# By hand only (library_mixins/scene_contrib.py): a scene draft, which the user finishes and submits
+# on the site (it opens at <site>/drafts/<id>), and a matched video's fingerprints.
+async def submit_scene_draft(box: str, draft: dict, image: Optional[tuple] = None) -> str:
+    """The draft's id. draft: SceneDraftInput (title, details, url, date, studio {name, id?},
+    performers [{name, id?}], tags [{name, id?}], fingerprints [{hash, algorithm, duration}]);
+    image: (file name, bytes, type) of the cover."""
+    query = "mutation($input: SceneDraftInput!) { submitSceneDraft(input: $input) { id } }"
+
+    async def send(d: dict) -> dict:
+        variables = {"input": {**d, "image": None} if image else d}
+        return await _query(box, query, variables, upload=("variables.input.image", *image) if image else None)
+    try:
+        data = await send(draft)
+    except StashBoxError as exc:
+        # newer stash-box servers take a list of addresses ("urls") instead of one ("url")
+        if "url" not in draft or not re.search(r"\burls?\b", str(exc), re.I):
+            raise
+        logger.info("{}: the draft's address sent as a list (urls)", BOXES[box]["label"])
+        data = await send({**{k: v for k, v in draft.items() if k != "url"}, "urls": [draft["url"]]})
+    draft_id = (data.get("submitSceneDraft") or {}).get("id")
+    if not draft_id:
+        raise StashBoxError(L("{site} didn't take the draft", site=BOXES[box]["label"]))
+    return str(draft_id)
+
+
+async def submit_fingerprint(box: str, scene_id: str, hash_: str, algorithm: str, duration: int) -> bool:
+    data = await _query(box, "mutation($input: FingerprintSubmission!) { submitFingerprint(input: $input) }",
+                        {"input": {"scene_id": scene_id, "fingerprint": {"hash": hash_, "algorithm": algorithm, "duration": int(duration)}}})
+    return bool(data.get("submitFingerprint"))
+
+
+async def studio_by_name(box: str, name: str) -> Optional[dict]:
+    """A studio with exactly this name (None: none, or the site doesn't say)."""
+    try:
+        data = await _query(box, "query($name: String!) { findStudio(name: $name) { id name deleted } }", {"name": name.strip()[:200]})
+    except StashBoxError:
+        return None
+    s = data.get("findStudio")
+    if isinstance(s, dict) and s.get("id") and not s.get("deleted"):
+        return {"id": str(s["id"]), "name": s.get("name") or name, "url": site_url(box, str(s["id"]), "studios")}
+    return None

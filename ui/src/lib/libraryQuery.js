@@ -28,6 +28,7 @@ export function libraryState(q, prefs, visitSeed) {
     // Performer details (2.19.0): cup sizes, hair, eyes, age range, enhanced ("1"/"0").
     pcup: arr(q.pcup), phair: arr(q.phair), peyes: arr(q.peyes), pamin: num(q.pamin), pamax: num(q.pamax),
     penh: q.penh === "1" ? true : q.penh === "0" ? false : null,
+    pl: arr(q.pl),   // 4.2.0: in any of these playlists (ids)
     // Without an explicit sort in the URL the user's default (Settings) applies.
     // "created_at" (Date added) was merged into Date acquired in 2.4.0; old links still work.
     sort: (q.sort === "created_at" ? "download_datetime" : q.sort) || prefs.defaultSort,
@@ -42,7 +43,8 @@ export function filterCount(s) {
   return s.tags.length + s.performers.length + s.creators.length + s.codecs.length
     + (s.dsmin != null || s.dsmax != null) + (s.rating != null) + (s.gone !== null) + (s.stash !== null) + !!s.x.trim() + s.nomusic + s.noperf
     + s.quality.length + (s.qmin !== null) + (s.orient !== null)
-    + s.pcup.length + s.phair.length + s.peyes.length + (s.pamin != null || s.pamax != null) + (s.penh !== null);
+    + s.pcup.length + s.phair.length + s.peyes.length + (s.pamin != null || s.pamax != null) + (s.penh !== null)
+    + (s.pl?.length || 0);
 }
 
 /** Library state (see LibraryView) -> API filter/sort parameters (no paging). */
@@ -56,6 +58,7 @@ export function toApiParams(s) {
     // performer details (2.19.0): one of the video's performers has them all
     p_cups: s.pcup, p_hair: s.phair, p_eyes: s.peyes, p_age_min: s.pamin ?? undefined, p_age_max: s.pamax ?? undefined,
     p_enhanced: s.penh ?? undefined,
+    playlists: s.pl,
     sort_key: s.sort, sort_dir: s.sort === "random" ? undefined : s.dir,
     sort_seed: s.sort === "random" ? s.seed : undefined,  // Random (3.4.1): the same seed, the same order
   };
@@ -93,6 +96,7 @@ export function toLibraryQuery(p = {}) {
   if (p.p_age_min != null) q.pamin = String(p.p_age_min);
   if (p.p_age_max != null) q.pamax = String(p.p_age_max);
   if (p.p_enhanced != null) q.penh = p.p_enhanced ? "1" : "0";
+  if (p.playlists?.length) q.pl = p.playlists;
   if (p.sort_key) q.sort = p.sort_key;
   if (p.sort_dir) q.dir = p.sort_dir;
   if (p.sort_seed != null) q.seed = String(p.sort_seed);
@@ -137,6 +141,7 @@ export function describeQuery(p = {}) {
   if (p.p_eyes?.length) who.push(t("{colours} eyes", { colours: p.p_eyes.join("/") }));
   if (p.p_enhanced != null) who.push(p.p_enhanced ? t("enhanced") : t("natural"));
   if (who.length) parts.push(t("a performer with {details}", { details: who.join(", ") }));
+  if (p.playlists?.length) parts.push(p.playlists.length > 1 ? t("in one of {n} playlists", { n: p.playlists.length }) : t("in a playlist"));
   if (p.gone === true) parts.push(t("💀 gone from the site"));
   if (p.gone === false) parts.push(t("still on the site"));
   if (p.stash === true) parts.push(t("matched on PMVStash"));

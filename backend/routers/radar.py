@@ -6,7 +6,7 @@ library_mixins/embed_meta.py).
   GET  /api/radar/{video_id}/thumb|preview  its saved thumbnail / hover preview (radar.view)
   GET  /api/radar/{video_id}/via/hls/<file>  its PMVHaven streams relayed by the app (radar.view, 4.0.2)
   GET  /api/radar/{video_id}/via/file       its original file relayed by the app, with Range (radar.view, 4.0.2)
-  POST /api/radar/{video_id}/hide         {"on": bool} (radar.view)
+  POST /api/radar/{video_id}/hide         {"on": bool, "reason"?: str} (radar.view; 4.2.0: why)
   POST /api/radar/{video_id}/add          into the library (videos.add)
   POST /api/radar/run                     the Radar job now (settings.manage)
   POST /api/radar/performer               {"name"}: look for one of your favourites now (radar.view, 4.1.0)
@@ -18,6 +18,7 @@ library_mixins/embed_meta.py).
 from __future__ import annotations
 
 import re
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
@@ -43,6 +44,8 @@ def _video_id(video_id: str) -> str:
 
 class HideBody(BaseModel):
     on: bool = True
+    # 4.2.0: why ("duplicate", "not_pmv", "not_interested" or the user's own words)
+    reason: Optional[str] = Field(default=None, max_length=100)
 
 
 @router.get("/api/radar")
@@ -139,7 +142,8 @@ async def radar_via_file(video_id: str, request: Request, user: AuthContext = De
 
 @router.post("/api/radar/{video_id}/hide")
 def radar_hide(video_id: str, body: HideBody, user: AuthContext = Depends(require_permission("radar.view"))):
-    library_manager.db.set_radar_hidden(user.id, _video_id(video_id), body.on)
+    reason = " ".join((body.reason or "").split())[:100] or None
+    library_manager.db.set_radar_hidden(user.id, _video_id(video_id), body.on, reason)
     library_manager.db._note_change(["radar"])
     return {"ok": True, "hidden": body.on}
 

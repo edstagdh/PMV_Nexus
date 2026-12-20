@@ -2,7 +2,7 @@
 // Admin -> Scheduler: background jobs (duplicate scan, repair, site sync,
 // backups, ...) on a schedule or on demand. The job types come from the
 // server's JOB_REGISTRY (GET /api/scheduler/job-types).
-import { t, tn, formatNumber } from "../../lib/i18n.js";
+import { t, tn, formatNumber, locale } from "../../lib/i18n.js";
 import { askConfirm } from "../../stores/confirm.js";
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import Icon from "../../components/Icon.vue";
@@ -11,11 +11,17 @@ import FolderPicker from "../../components/admin/FolderPicker.vue";
 import { api } from "../../lib/api.js";
 import { formatDateTime } from "../../lib/format.js";
 import { toast } from "../../stores/toast.js";
+import { session, savePref } from "../../stores/session.js";
 
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 const DAY_NAMES = { monday: t("Monday"), tuesday: t("Tuesday"), wednesday: t("Wednesday"), thursday: t("Thursday"),
   friday: t("Friday"), saturday: t("Saturday"), sunday: t("Sunday") };
+// short weekday names in the reader's language (2026-12-21 is a Monday)
+const DAY_SHORT = Object.fromEntries(DAYS.map((d, i) => [d, new Date(2026, 11, 21 + i).toLocaleDateString(locale(), { weekday: "short" })]));
+const listOf = (items) => { try { return new Intl.ListFormat(locale(), { style: "short", type: "conjunction" }).format(items); } catch { return items.join(", "); } };
+const dayList = (days) => (days?.length === 7 ? t("every day") : days?.length === 5 && !days.includes("saturday") && !days.includes("sunday")
+  ? t("weekdays") : listOf((days || []).map((d) => DAY_SHORT[d] || cap(d))));
 
 const types = ref([]);
 const jobs = ref(null);
@@ -58,13 +64,22 @@ function tomorrowAt(hhmm) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${hhmm}`;
 }
+// 4.2.0: several times a day, days of the week / month, a window for "every few hours", skipped dates
 function describe(job) {
-  if (job.schedule_mode === "advanced") return t("Cron: {expression}", { expression: job.schedule_config?.expression || "?" });
   const c = job.schedule_config || {};
-  if (c.kind === "interval_hours") return tn("Every hour", "Every {n} hours", c.hours || 0);
-  if (c.kind === "weekly") return t("Every {day} at {time}", { day: DAY_NAMES[c.day] || cap(c.day), time: c.time || "?" });
+  const skip = c.skip_dates?.length ? ` · ${tn("skips 1 date", "skips {n} dates", c.skip_dates.length)}` : "";
+  if (job.schedule_mode === "advanced") return t("Cron: {expression}", { expression: c.expression || "?" }) + skip;
+  const times = listOf(c.times || [c.time || "?"]);
+  if (c.kind === "interval_hours") {
+    let text = tn("Every hour", "Every {n} hours", c.hours || 0);
+    if (c.window) text += ` ${t("from {start} to {end}", c.window)}`;
+    if (c.days?.length) text += ` · ${dayList(c.days)}`;
+    return text + skip;
+  }
+  if (c.kind === "weekly") return t("{days} at {times}", { days: cap(dayList(c.days || [c.day])), times }) + skip;
+  if (c.kind === "monthly") return t("Day {days} of each month at {times}", { days: listOf((c.days_of_month || []).map(String)), times }) + skip;
   if (c.kind === "once") return t("Once, {when}", { when: onceText(c.at) });
-  return t("Daily at {time}", { time: c.time || "?" });
+  return t("Daily at {time}", { time: times }) + skip;
 }
 const RUN_STATUS = { success: t("success"), failed: t("failed"), interrupted: t("interrupted"), blocked: t("blocked"),
   cancelled: t("cancelled"), running: t("running") };
@@ -140,9 +155,16 @@ function openDialog(job = null) {
     enabled: job ? job.enabled : true,
     mode: job?.schedule_mode || "simple",
     kind: c.kind || "daily",
-    time: c.time || "03:00",
+    times: [...(c.times || [c.time || "03:00"])],
     hours: c.hours || 6,
-    day: c.day || "monday",
+    days: [...(c.days || (c.day ? [c.day] : ["monday"]))],
+    dom: [...(c.days_of_month || [1])],
+    window: !!c.window,
+    winStart: c.window?.start || "08:00",
+    winEnd: c.window?.end || "23:00",
+    idays: [...(c.kind === "interval_hours" ? c.days || [] : [])],
+    skip: [...(c.skip_dates || [])],
+    skipAdd: "",
     expression: c.expression || "0 3 * * *",
     at: c.at || tomorrowAt("03:00"),
     verbose: !!job?.job_config?.verbose_logging,
@@ -185,13 +207,24 @@ function backupText(job) {
 }
 const defaultName = computed(() => typeOf(form.value.job_type)?.label || "");
 
+// the dialog's lists (4.2.0)
+function toggleIn(list, value) { const i = list.indexOf(value); i < 0 ? list.push(value) : list.splice(i, 1); }
+function addTime() { const f = form.value; const last = f.times[f.times.length - 1] || "03:00"; const h = (Number(last.slice(0, 2)) + 6) % 24;
+  f.times.push(`${String(h).padStart(2, "0")}${last.slice(2)}`); }
+function addSkip() { const f = form.value; if (f.skipAdd && !f.skip.includes(f.skipAdd)) { f.skip.push(f.skipAdd); f.skip.sort(); } f.skipAdd = ""; }
+const skipText = (d) => new Date(`${d}T12:00`).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
 async function save() {
   const f = form.value;
-  const schedule_config = f.mode === "advanced" ? { expression: f.expression.trim() }
-    : f.kind === "interval_hours" ? { kind: f.kind, hours: Math.max(1, Math.round(Number(f.hours) || 6)) }
-    : f.kind === "weekly" ? { kind: f.kind, day: f.day, time: f.time || "03:00" }
+  const times = [...new Set(f.times.filter(Boolean))];
+  const skip = f.kind === "once" && f.mode === "simple" ? {} : f.skip.length ? { skip_dates: [...f.skip] } : {};
+  const schedule_config = f.mode === "advanced" ? { expression: f.expression.trim(), ...skip }
+    : f.kind === "interval_hours" ? { kind: f.kind, hours: Math.max(1, Math.round(Number(f.hours) || 6)),
+      ...(f.window ? { window: { start: f.winStart, end: f.winEnd } } : {}), ...(f.idays.length ? { days: [...f.idays] } : {}), ...skip }
+    : f.kind === "weekly" ? { kind: f.kind, days: [...f.days], times, ...skip }
+    : f.kind === "monthly" ? { kind: f.kind, days_of_month: [...f.dom], times, ...skip }
     : f.kind === "once" ? { kind: "once", at: f.at || tomorrowAt("03:00") }
-    : { kind: "daily", time: f.time || "03:00" };
+    : { kind: "daily", times, ...skip };
   const body = {
     name: f.name.trim() || defaultName.value,
     enabled: f.enabled,
@@ -217,6 +250,66 @@ async function save() {
     busy.value = false;
   }
 }
+
+// ---- 4.2.0: views (cards / table / calendar) ----
+const view = computed(() => session.prefs.schedulerView);
+function setView(v) { savePref("schedulerView", v); if (v === "calendar") loadCal(); }
+const VIEWS = [["cards", t("Cards"), "grid"], ["table", t("Table"), "table"], ["calendar", t("Calendar"), "calendar"]];
+
+// One colour per kind of job (its place in the job types): the calendar and the table's dot.
+const HUES = [205, 150, 30, 280, 340, 95, 185, 255, 0, 55, 310, 120, 230, 15, 170];
+function hue(jobType) { const i = types.value.findIndex((ty) => ty.job_type === jobType); return HUES[(i < 0 ? 0 : i) % HUES.length]; }
+const swatch = (jobType) => ({ "--hue": hue(jobType) });
+
+const month = ref((() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })());
+const cal = ref(null);
+const calError = ref("");
+const pickedDay = ref("");
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const todayKey = dayKey(new Date());
+// six weeks from the Monday on or before the 1st
+const gridDays = computed(() => {
+  const first = month.value;
+  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  return Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+});
+const monthTitle = computed(() => month.value.toLocaleDateString(locale(), { month: "long", year: "numeric" }));
+const weekHead = DAYS.map((d) => DAY_SHORT[d]);
+async function loadCal() {
+  const days = gridDays.value;
+  const start = new Date(days[0]).getTime() / 1000;
+  const endDay = new Date(days[days.length - 1]); endDay.setHours(23, 59, 59);
+  try {
+    cal.value = await api(`/api/scheduler/calendar?start=${start}&end=${endDay.getTime() / 1000}`);
+    calError.value = "";
+  } catch (err) { calError.value = err.message || t("Could not load the calendar"); }
+}
+function moveMonth(n) {
+  if (n === 0) { const d = new Date(); month.value = new Date(d.getFullYear(), d.getMonth(), 1); pickedDay.value = todayKey; }
+  else month.value = new Date(month.value.getFullYear(), month.value.getMonth() + n, 1);
+  loadCal();
+}
+// date -> [{ at, job, planned, status, trigger }] (runs that happened, then the ones due)
+const entries = computed(() => {
+  const out = {};
+  if (!cal.value) return out;
+  const jobs = Object.fromEntries(cal.value.jobs.map((j) => [j.id, j]));
+  const add = (at, e) => { const k = dayKey(new Date(at * 1000)); (out[k] ||= []).push({ at, ...e }); };
+  for (const r of cal.value.runs) if (jobs[r.job_id]) add(r.started_at, { job: jobs[r.job_id], planned: false, status: r.status, trigger: r.trigger, ended: r.finished_at });
+  for (const p of cal.value.planned) if (jobs[p.job_id]) add(p.at, { job: jobs[p.job_id], planned: true });
+  for (const k of Object.keys(out)) out[k].sort((a, b) => a.at - b.at);
+  return out;
+});
+const legend = computed(() => {
+  const seen = new Map();
+  for (const list of Object.values(entries.value)) for (const e of list) seen.set(e.job.job_type, typeOf(e.job.job_type)?.label || e.job.job_type);
+  return [...seen.entries()];
+});
+const CELL_MAX = 3;
+const STATUS_MARK = { success: "✓", failed: "✕", interrupted: "!", blocked: "!", cancelled: "■", running: "●" };
+const timeOf = (at) => new Date(at * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+const pickedTitle = computed(() => (pickedDay.value ? new Date(`${pickedDay.value}T12:00`).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }) : ""));
+onMounted(() => { if (view.value === "calendar") loadCal(); });
 </script>
 
 <template>
@@ -226,14 +319,87 @@ async function save() {
         <h1>{{ $t("Scheduler") }}</h1>
         <p><Tx msg="Runs background jobs on a schedule — or right away with “Run now”. Jobs that change files never run at the same time as each other. {b1} jobs are built in: change or disable them, they can't be deleted."><template #b1><strong>{{ $t("System") }}</strong></template></Tx></p>
       </div>
-      <button class="btn btn-primary btn-sm" :disabled="!types.length" @click="openDialog()"><Icon name="plus" />{{ $t("Add job") }}</button>
+      <div class="head-acts">
+        <div class="seg views" role="group" :aria-label="$t('View')">
+          <button v-for="[key, label, icon] in VIEWS" :key="key" type="button" class="btn btn-sm" :class="{ 'btn-primary': view === key }"
+                  :aria-pressed="view === key" :title="label" @click="setView(key)"><Icon :name="icon" :size="15" />{{ label }}</button>
+        </div>
+        <button class="btn btn-primary btn-sm" :disabled="!types.length" @click="openDialog()"><Icon name="plus" />{{ $t("Add job") }}</button>
+      </div>
     </header>
 
     <p v-if="error" class="error-text">{{ error }}</p>
     <div v-else-if="!jobs" class="skeleton" style="height: 10rem; border-radius: var(--radius-lg)" />
     <div v-else-if="!jobs.length" class="card empty"><div class="empty-icon">🗓️</div><p>{{ $t("No jobs yet. Add one to run a task regularly.") }}</p></div>
 
-    <section v-for="job in jobs || []" :key="job.id" class="card panel job">
+    <!-- 4.2.0: the table -->
+    <div v-if="view === 'table' && jobs?.length" class="card table-wrap">
+      <table class="data-table jobs-table">
+        <thead><tr><th>{{ $t("Name") }}</th><th>{{ $t("Task") }}</th><th>{{ $t("Schedule") }}</th><th>{{ $t("Next") }}</th>
+          <th>{{ $t("Last") }}</th><th>{{ $t("Enabled") }}</th><th /></tr></thead>
+        <tbody>
+          <tr v-for="job in jobs" :key="job.id" :class="{ off: !job.enabled }">
+            <td><span class="dot" :style="swatch(job.job_type)" />{{ job.name }}
+              <span v-if="job.system" class="pill">{{ $t("System") }}</span>
+              <span v-if="job.running" class="pill pill-accent">{{ job.progress?.percent != null ? `${Math.round(job.progress.percent)}%` : $t("Running…") }}</span></td>
+            <td class="muted">{{ typeOf(job.job_type)?.label || job.job_type }}</td>
+            <td>{{ job.enabled ? describe(job) : $t("Disabled") }}</td>
+            <td class="nowrap">{{ job.enabled && job.next_run_at ? formatDateTime(job.next_run_at) : "—" }}</td>
+            <td class="nowrap"><template v-if="job.last_run_at">{{ formatDateTime(job.last_run_at) }}
+              <span class="pill" :class="STATUS_PILL[job.last_run_status]">{{ RUN_STATUS[job.last_run_status] || job.last_run_status }}</span></template>
+              <template v-else>—</template></td>
+            <td><label class="switch" :aria-label="$t('Enabled')"><input type="checkbox" :checked="job.enabled" @change="setEnabled(job, $event.target.checked)"></label></td>
+            <td class="row-acts">
+              <button class="btn btn-ghost btn-sm" :disabled="job.running" :title="$t('Run now')" :aria-label="$t('Run now')" @click="runNow(job)"><Icon name="play" :size="15" /></button>
+              <button class="btn btn-ghost btn-sm" :title="$t('Edit')" :aria-label="$t('Edit')" @click="openDialog(job)"><Icon name="edit" :size="15" /></button>
+              <button v-if="!job.system" class="btn btn-ghost btn-sm btn-danger" :disabled="job.running" :title="$t('Delete')" :aria-label="$t('Delete')" @click="remove(job)"><Icon name="trash" :size="15" /></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 4.2.0: the calendar (what ran: solid, with how it ended; what's due: dashed) -->
+    <section v-if="view === 'calendar' && jobs" class="card panel calendar">
+      <div class="cal-head">
+        <button class="btn btn-ghost btn-sm" :aria-label="$t('Previous month')" @click="moveMonth(-1)"><Icon name="left" :size="16" /></button>
+        <h2>{{ monthTitle }}</h2>
+        <button class="btn btn-ghost btn-sm" :aria-label="$t('Next month')" @click="moveMonth(1)"><Icon name="right" :size="16" /></button>
+        <button class="btn btn-sm" @click="moveMonth(0)">{{ $t("Today") }}</button>
+        <span style="flex: 1" />
+        <span class="cal-key"><span class="ev ran" style="--hue: 210">{{ $t("ran") }}</span><span class="ev planned" style="--hue: 210">{{ $t("due") }}</span></span>
+      </div>
+      <p v-if="calError" class="error-text">{{ calError }}</p>
+      <div class="cal-grid" role="grid" :aria-label="monthTitle">
+        <div v-for="d in weekHead" :key="d" class="cal-wd" role="columnheader">{{ d }}</div>
+        <button v-for="d in gridDays" :key="dayKey(d)" type="button" class="cal-day" role="gridcell"
+                :class="{ other: d.getMonth() !== month.getMonth(), today: dayKey(d) === todayKey, picked: dayKey(d) === pickedDay }"
+                @click="pickedDay = pickedDay === dayKey(d) ? '' : dayKey(d)">
+          <span class="num">{{ d.getDate() }}</span>
+          <span v-for="(e, i) in (entries[dayKey(d)] || []).slice(0, CELL_MAX)" :key="i" class="ev" :class="e.planned ? 'planned' : ['ran', e.status]"
+                :style="swatch(e.job.job_type)" :title="`${timeOf(e.at)} ${e.job.name}`">
+            <span v-if="!e.planned" class="mark">{{ STATUS_MARK[e.status] || "" }}</span>{{ timeOf(e.at) }} {{ e.job.name }}</span>
+          <span v-if="(entries[dayKey(d)] || []).length > CELL_MAX" class="more">{{ $t("+{n} more", { n: entries[dayKey(d)].length - CELL_MAX }) }}</span>
+        </button>
+      </div>
+      <div v-if="legend.length" class="cal-legend">
+        <span v-for="[jt, label] in legend" :key="jt" class="leg"><span class="dot" :style="swatch(jt)" />{{ label }}</span>
+      </div>
+      <div v-if="pickedDay" class="cal-detail">
+        <h3>{{ pickedTitle }}</h3>
+        <p v-if="!(entries[pickedDay] || []).length" class="muted small">{{ $t("Nothing ran or is due this day.") }}</p>
+        <div v-for="(e, i) in entries[pickedDay] || []" :key="i" class="cal-row">
+          <span class="dot" :style="swatch(e.job.job_type)" />
+          <span class="mono">{{ timeOf(e.at) }}</span>
+          <span class="name">{{ e.job.name }}</span>
+          <span v-if="e.planned" class="pill">{{ $t("due") }}</span>
+          <span v-else class="pill" :class="STATUS_PILL[e.status]">{{ RUN_STATUS[e.status] || e.status }}</span>
+          <span v-if="!e.planned" class="muted small">{{ e.trigger === "manual" ? $t("started by hand") : $t("on schedule") }}<template v-if="duration({ started_at: e.at, finished_at: e.ended })"> · {{ duration({ started_at: e.at, finished_at: e.ended }) }}</template></span>
+        </div>
+      </div>
+    </section>
+
+    <section v-for="job in view === 'cards' ? jobs || [] : []" :key="job.id" class="card panel job">
       <div class="panel-head">
         <div class="job-title">
           <h2>{{ job.name }}</h2>
@@ -312,16 +478,60 @@ async function save() {
         <div v-if="form.mode === 'simple'" class="sched">
           <select v-model="form.kind" class="select" :aria-label="$t('How often')">
             <option value="daily">{{ $t("Every day") }}</option>
-            <option value="weekly">{{ $t("Every week") }}</option>
+            <option value="weekly">{{ $t("On days of the week") }}</option>
+            <option value="monthly">{{ $t("On days of the month") }}</option>
             <option value="interval_hours">{{ $t("Every few hours") }}</option>
             <option value="once">{{ $t("One time") }}</option>
           </select>
-          <select v-if="form.kind === 'weekly'" v-model="form.day" class="select" :aria-label="$t('Day')">
-            <option v-for="d in DAYS" :key="d" :value="d">{{ cap(d) }}</option>
-          </select>
           <input v-if="form.kind === 'once'" v-model="form.at" class="input" type="datetime-local" :aria-label="$t('Date and time')" required>
-          <input v-else-if="form.kind !== 'interval_hours'" v-model="form.time" class="input" type="time" :aria-label="$t('Time')" required>
-          <label v-else class="inline">{{ $t("every") }} <input v-model.number="form.hours" class="input input-num" type="number" min="1" max="168" :aria-label="$t('Hours')"> {{ $t("hours") }}</label>
+          <label v-if="form.kind === 'interval_hours'" class="inline">{{ $t("every") }} <input v-model.number="form.hours" class="input input-num" type="number" min="1" max="168" :aria-label="$t('Hours')"> {{ $t("hours") }}</label>
+        </div>
+        <!-- 4.2.0 -->
+        <div v-if="form.mode === 'simple' && (form.kind === 'weekly' || form.kind === 'interval_hours')" class="field">
+          {{ form.kind === "weekly" ? $t("Days") : $t("Only on these days") }}
+          <div class="daypick" role="group" :aria-label="$t('Days')">
+            <button v-for="d in DAYS" :key="d" type="button" class="dchip" :class="{ on: (form.kind === 'weekly' ? form.days : form.idays).includes(d) }"
+                    :aria-pressed="(form.kind === 'weekly' ? form.days : form.idays).includes(d)" :title="DAY_NAMES[d]"
+                    @click="toggleIn(form.kind === 'weekly' ? form.days : form.idays, d)">{{ DAY_SHORT[d] }}</button>
+          </div>
+          <small v-if="form.kind === 'interval_hours'" class="muted">{{ $t("None picked: every day.") }}</small>
+        </div>
+        <div v-if="form.mode === 'simple' && form.kind === 'monthly'" class="field">{{ $t("Days of the month") }}
+          <div class="dompick" role="group" :aria-label="$t('Days of the month')">
+            <button v-for="n in 31" :key="n" type="button" class="dchip" :class="{ on: form.dom.includes(n) }" :aria-pressed="form.dom.includes(n)"
+                    @click="toggleIn(form.dom, n)">{{ n }}</button>
+          </div>
+          <small class="muted">{{ $t("29, 30 and 31 run on the last day in shorter months.") }}</small>
+        </div>
+        <div v-if="form.mode === 'simple' && ['daily', 'weekly', 'monthly'].includes(form.kind)" class="field">{{ $t("Times") }}
+          <div class="times">
+            <span v-for="(tm, i) in form.times" :key="i" class="time-row">
+              <input v-model="form.times[i]" class="input" type="time" :aria-label="$t('Time')" required>
+              <button v-if="form.times.length > 1" type="button" class="btn btn-ghost btn-sm" :aria-label="$t('Remove')" @click="form.times.splice(i, 1)"><Icon name="x" :size="14" /></button>
+            </span>
+            <button v-if="form.times.length < 48" type="button" class="btn btn-sm" @click="addTime"><Icon name="plus" :size="14" />{{ $t("Add a time") }}</button>
+          </div>
+          <small class="muted">{{ $t("It runs at each of these times (the server's clock).") }}</small>
+        </div>
+        <div v-if="form.mode === 'simple' && form.kind === 'interval_hours'" class="field">
+          <label class="switch"><input v-model="form.window" type="checkbox">{{ $t("Only between") }}</label>
+          <span v-if="form.window" class="inline">
+            <input v-model="form.winStart" class="input" type="time" :aria-label="$t('From')" required>
+            {{ $t("and") }}
+            <input v-model="form.winEnd" class="input" type="time" :aria-label="$t('To')" required>
+          </span>
+          <small class="muted">{{ form.window || form.idays.length
+            ? $t("It runs at the start of the window and every few hours after it, up to the end (an end before the start goes past midnight).")
+            : $t("Counted from the last run.") }}</small>
+        </div>
+        <div v-if="form.mode === 'advanced' || form.kind !== 'once'" class="field">{{ $t("Skip these dates") }}
+          <div class="skip">
+            <span v-for="(d, i) in form.skip" :key="d" class="skip-chip">{{ skipText(d) }}
+              <button type="button" class="btn btn-ghost btn-sm" :aria-label="$t('Remove')" @click="form.skip.splice(i, 1)"><Icon name="x" :size="12" /></button></span>
+            <span class="inline"><input v-model="form.skipAdd" class="input" type="date" :aria-label="$t('A date to skip')" @keydown.enter.prevent="addSkip">
+              <button type="button" class="btn btn-sm" :disabled="!form.skipAdd" @click="addSkip"><Icon name="plus" :size="14" />{{ $t("Skip") }}</button></span>
+          </div>
+          <small class="muted">{{ $t("No runs on these days, e.g. while you're away.") }}</small>
         </div>
         <small v-if="form.mode === 'simple' && form.kind === 'once'" class="muted">{{ $t("Runs once at this time (the server's clock) and then switches itself off. A time that has passed runs within a minute.") }}</small>
         <div v-if="form.mode === 'advanced'" class="field">
@@ -405,5 +615,57 @@ async function save() {
 .check.dim { opacity: 0.5; }
 .copy-row { display: flex; align-items: center; gap: 0.5rem; font-weight: 400; font-size: 0.82rem; overflow-wrap: anywhere; }
 .copy-add { align-self: flex-start; }
+/* 4.2.0 */
+.page-head { gap: 1rem; flex-wrap: wrap; }
+.head-acts { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.views .btn { gap: 0.35rem; }
+.daypick, .dompick { display: flex; flex-wrap: wrap; gap: 0.25rem; font-weight: 400; }
+.dompick { display: grid; grid-template-columns: repeat(7, 2.4rem); }
+.dchip { min-width: 2.4rem; height: 2rem; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--text-2);
+  border-radius: var(--radius-sm); font: 600 0.78rem var(--font); cursor: pointer; padding: 0 0.4rem; }
+.dchip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.times { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; font-weight: 400; }
+.time-row { display: inline-flex; align-items: center; gap: 0.15rem; }
+.time-row .input { width: 7.5rem; }
+.inline .input[type="time"] { width: 7.5rem; }
+.skip { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; font-weight: 400; }
+.skip-chip { display: inline-flex; align-items: center; gap: 0.15rem; padding-inline-start: 0.6rem; border-radius: 999px; background: var(--panel-2);
+  border: 1px solid var(--border); font-size: 0.8rem; }
+.skip .input[type="date"] { width: 10rem; }
+.dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: hsl(var(--hue) 65% 55%); margin-inline-end: 0.45rem; vertical-align: middle; flex: none; }
+.jobs-table tr.off td { opacity: 0.6; }
+.jobs-table .pill { margin-inline-start: 0.35rem; }
+.nowrap { white-space: nowrap; }
+.row-acts { white-space: nowrap; text-align: end; }
+.calendar { gap: 0.75rem; }
+.cal-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.cal-head h2 { margin: 0; min-width: 11rem; text-align: center; font-size: 1.05rem; text-transform: capitalize; }
+.cal-key { display: flex; gap: 0.5rem; }
+.cal-key .ev { pointer-events: none; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.cal-wd { background: var(--panel-2); padding: 0.35rem 0.5rem; font-size: 0.72rem; font-weight: 650; color: var(--text-dim); text-transform: uppercase; }
+.cal-day { background: var(--panel); min-height: 6.25rem; padding: 0.3rem; display: flex; flex-direction: column; gap: 2px; align-items: stretch;
+  border: 0; text-align: start; font: inherit; color: inherit; cursor: pointer; min-width: 0; }
+.cal-day:hover { background: var(--panel-hover); }
+.cal-day.other { background: var(--bg); }
+.cal-day.other .num, .cal-day.other .ev { opacity: 0.55; }
+.cal-day.today .num { background: var(--accent); color: var(--accent-text, #fff); border-radius: 999px; padding: 0 0.4rem; }
+.cal-day.picked { outline: 2px solid var(--accent); outline-offset: -2px; }
+.num { font-size: 0.78rem; font-weight: 650; align-self: flex-start; margin-bottom: 2px; }
+.ev { display: block; font-size: 0.7rem; line-height: 1.35; padding: 0 0.3rem; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-inline-start: 3px solid hsl(var(--hue) 65% 55%); }
+.ev.ran { background: hsl(var(--hue) 65% 55% / 0.2); }
+.ev.planned { border: 1px dashed hsl(var(--hue) 65% 55%); border-inline-start-width: 3px; color: var(--text-2); }
+.ev.failed .mark { color: var(--danger); }
+.ev.success .mark { color: var(--success); }
+.ev .mark { font-weight: 800; margin-inline-end: 0.2rem; }
+.more { font-size: 0.68rem; color: var(--text-dim); padding-inline-start: 0.3rem; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.78rem; color: var(--text-2); }
+.leg { display: inline-flex; align-items: center; }
+.cal-detail { border-top: 1px solid var(--border); padding-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.cal-detail h3 { margin: 0 0 0.2rem; font-size: 0.95rem; text-transform: capitalize; }
+.cal-row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-size: 0.84rem; }
+.cal-row .name { font-weight: 600; }
+@media (max-width: 40rem) { .cal-day { min-height: 3.5rem; } .ev { font-size: 0; height: 0.4rem; padding: 0; } .ev .mark { display: none; } }
 
 </style>

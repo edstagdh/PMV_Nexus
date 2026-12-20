@@ -84,11 +84,17 @@ function moveSite(i, d) {
 // 3.17.10: the details a matched PMVStash scene's are used for instead of PMVHaven's
 const stashPrefer = ref([]);
 const PREFER = [["title", t("Title")], ["description", t("Description")], ["upload_date", t("Upload date")], ["creator", t("Creator")]];
+// 4.2.0: sending to PMVStash -- by hand, admins only (backend/library_mixins/scene_contrib.py)
+const contrib = ref({});
+const CONTRIB_TICKS = [["description", t("The description")], ["music", t("The music list (added to the description)")],
+  ["cover", t("The cover (the video's thumbnail)")], ["link", t("The PMVHaven address")], ["tags", t("The tags")],
+  ["unmatched_performers", t("Performers PMVStash doesn't know (by name)")]];
+const CONTRIB_HASHES = [["phash", t("Perceptual hash")], ["oshash", t("OSHash (reads 128 KB of the file)")], ["md5", t("MD5 (reads the whole file — slow for big files)")]];
 function togglePrefer(f, on) { stashPrefer.value = PREFER.map(([k]) => k).filter((k) => (k === f ? on : stashPrefer.value.includes(k))); }
 function savePerformers() {
   const v = perf.value;
   return run("performers", async () => {
-    await api("/api/settings/pmvstash", { method: "POST", body: { prefer: stashPrefer.value } });
+    await api("/api/settings/pmvstash", { method: "POST", body: { prefer: stashPrefer.value, contribute: { ...contrib.value } } });
     return api("/api/settings/performers", {
       method: "POST", body: { merge_aliases: !!v.merge_aliases, refresh_days: int(v.refresh_days, 7, 365),
         tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5), site_order: v.site_order,
@@ -132,6 +138,7 @@ async function load() {
     lg.value = { ...s.logging };
     perf.value = { ...s.performers };
     stashPrefer.value = [...(s.pmvstash?.prefer || [])];
+    contrib.value = { ...(s.pmvstash?.contribute || {}) };
     tray.value = { ...s.tray };
     work.value = { ...s.tasks };
     folders.value = { output: s.download.output_dir, outputMove: true, cache: s.download.cache_dir, cacheMove: true,
@@ -641,6 +648,24 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
           <label v-for="[f, name] in PREFER" :key="f" class="switch"><input type="checkbox" :checked="stashPrefer.includes(f)" @change="togglePrefer(f, $event.target.checked)">{{ name }}</label>
         </div>
       </div>
+      <!-- 4.2.0 -->
+      <div class="form-row">
+        <span class="label">{{ $t("Sending to PMVStash") }}<small>{{ $t("Always by hand, by an admin: a video's PMVStash section (and the Not found list in Maintenance → PMVStash) offers Submit to PMVStash…, which shows the whole draft for you to check first. The draft then opens on PMVStash, where you finish and submit it. A matched video can also send its fingerprints to its scene. Uses the PMVStash API key (your account).") }}</small></span>
+        <div class="contrib">
+          <label class="switch"><input v-model="contrib.enabled" type="checkbox">{{ $t("Allow sending to PMVStash") }}</label>
+          <template v-if="contrib.enabled">
+            <span class="muted small">{{ $t("Ticked to start with in the review (you can still change each one there):") }}</span>
+            <label v-for="[k, name] in CONTRIB_TICKS" :key="k" class="switch"><input v-model="contrib[k]" type="checkbox">{{ name }}</label>
+            <span class="muted small">{{ $t("Fingerprints:") }}</span>
+            <label v-for="[k, name] in CONTRIB_HASHES" :key="k" class="switch"><input v-model="contrib[k]" type="checkbox">{{ name }}</label>
+            <label class="inline-input small">{{ $t("After sending a draft") }}
+              <select v-model="contrib.open_draft" class="select select-sm">
+                <option value="tab">{{ $t("Open it on PMVStash in a new tab") }}</option>
+                <option value="link">{{ $t("Only show its link") }}</option>
+              </select></label>
+          </template>
+        </div>
+      </div>
       <div class="form-row">
         <span class="label">{{ $t("Matching") }}</span>
         <Tx tag="p" class="muted small" style="margin: 0" msg="New names are matched, and old profiles refreshed, by the job {job} in {link} (daily at first; change when it runs, or turn it off, there).">
@@ -872,4 +897,6 @@ section.feature { margin-bottom: 1rem; }
 .site-order strong { min-width: 7rem; }
 .site-order .num { width: 1.25rem; }
 .prefer-boxes { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }   /* 3.17.10 */
+.contrib { display: flex; flex-direction: column; gap: 0.45rem; }
+.contrib .small { font-size: 0.8rem; }
 </style>

@@ -10,13 +10,16 @@ import { RouterLink } from "vue-router";
 import Icon from "../Icon.vue";
 import { api } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
-import { hasPermission } from "../../stores/session.js";
+import { hasPermission, isAdmin } from "../../stores/session.js";
+import SceneDraftDialog from "../scenes/SceneDraftDialog.vue";
+import { formatDateTime } from "../../lib/format.js";
 import { onLibraryChange } from "../../stores/live.js";
 
 const SITE = "PMVStash";   // i18n-ignore: site name
 const info = ref(null);
 const busy = ref("");
 const canEdit = hasPermission("videos.edit");
+const drafting = ref(null);   // 4.2.0: { id, title } -- Submit to PMVStash…
 async function load() { try { info.value = await api("/api/maintenance/scenes"); } catch { /* shown as "…" */ } }
 onMounted(load);
 const stop = onLibraryChange((c) => { if (!c || c.includes("scenes")) load(); });
@@ -80,6 +83,20 @@ const how = (v) => [v.matched_by === "link" ? t("by link") : t("by hash"),
         </li>
       </ul>
     </details>
+    <!-- 4.2.0: not found -- one at a time, by hand -->
+    <details v-if="info?.none_total" class="list">
+      <summary class="small">{{ $t("Not found ({n})", { n: formatNumber(info.none_total) }) }}<template v-if="info.contribute && isAdmin()"> — {{ $t("send one to {site} as a draft", { site: SITE }) }}</template></summary>
+      <ul>
+        <li v-for="v in info.none" :key="v.id">
+          <span class="txt"><RouterLink :to="{ name: 'video', params: { id: v.id } }">{{ v.title }}</RouterLink>
+            <span v-if="v.checked_at" class="muted small how">{{ $t("looked {time}", { time: formatDateTime(v.checked_at) }) }}</span>
+            <span v-if="v.draft" class="muted small how">· {{ $t("draft sent") }}</span></span>
+          <button v-if="info.contribute && isAdmin()" class="btn btn-sm" @click="drafting = v">{{ $t("Submit to {site}…", { site: SITE }) }}</button>
+        </li>
+      </ul>
+      <p v-if="info.none_total > info.none.length" class="muted small">{{ $t("The first {n} are shown.", { n: formatNumber(info.none.length) }) }}</p>
+    </details>
+    <SceneDraftDialog v-if="drafting" :id="drafting.id" :title="drafting.title" @close="drafting = null" @done="load" />
     <details v-if="info?.review_total" class="list">
       <summary class="small">{{ $t("To review ({n}) — pick the scene on the video's page", { n: formatNumber(info.review_total) }) }}</summary>
       <ul>

@@ -41,6 +41,7 @@ from typing import Optional
 
 from loguru import logger
 
+from ..config import get_settings
 from ..i18n import L
 from .. import activity, notifications, stashbox
 from ..media_tools import phash_hamming_distance
@@ -513,7 +514,11 @@ class SceneMatchingMixin:
                if row.get("status") == "review" else [],
                "duration": self._video_seconds(item), "has_hash": bool(hashes), "pmv_id": self._video_pmv_id(item),
                "removed_tags": list(item.meta_removed.get("tags") or []),
-               "added": {f: list(item.meta_added.get(f) or []) for f in ("tags", "performers")}}
+               "added": {f: list(item.meta_added.get(f) or []) for f in ("tags", "performers")},
+               # 4.2.0: sending to PMVStash (by hand, admins; library_mixins/scene_contrib.py)
+               "contribute": bool(get_settings().pmvstash.contribute.enabled) and stashbox.configured(BOX),
+               "draft": self.db.get_app_state("pmvstash_draft:" + video_id),
+               "fp_defaults": {k: getattr(get_settings().pmvstash.contribute, k) for k in ("phash", "oshash", "md5")}}
         return out
 
     async def scene_search(self, video_id: str, q: str) -> list[dict]:
@@ -591,17 +596,22 @@ class SceneMatchingMixin:
     def scenes_overview(self) -> dict:
         rows = self._scene_rows()
         counts = {s: 0 for s in ("linked", "review", "none", "unlinked", "unchecked")}
-        review, inexact = [], []
+        review, inexact, none = [], [], []
         for item in self._items.values():
             if item.status != "done":
                 continue
             r = rows.get(item.id)
             st = r["status"] if r else "unchecked"
             counts[st] = counts.get(st, 0) + 1
+            if st == "none":   # 4.2.0: the "Not found" list (Submit to PMVStash…)
+                none.append({"id": item.id, "title": item.title, "checked_at": r.get("checked_at"),
+                             "draft": bool(self.db.get_app_state("pmvstash_draft:" + item.id))})
             if st == "review":
                 review.append({"id": item.id, "title": item.title, "candidates": len(r.get("candidates") or [])})
             elif r and self._inexact(r):
                 inexact.append({"id": item.id, "title": item.title, "scene": {k: (r.get("data") or {}).get(k) for k in ("id", "title", "url")},
                                 "matched_by": r.get("matched_by"), "distance": r.get("distance"), "duration_diff": r.get("duration_diff")})
         return {"configured": stashbox.configured(BOX), "running": self._scene_busy, "counts": counts,
-                "review": review[:300], "review_total": len(review), "inexact": inexact[:300], "inexact_total": len(inexact)}
+                "review": review[:300], "review_total": len(review), "inexact": inexact[:300], "inexact_total": len(inexact),
+                "none": none[:300], "none_total": len(none),
+                "contribute": bool(get_settings().pmvstash.contribute.enabled) and stashbox.configured(BOX)}

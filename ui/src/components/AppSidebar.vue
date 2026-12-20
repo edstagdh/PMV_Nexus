@@ -24,6 +24,8 @@ const taskCount = computed(() => {
   return tasks ? tasks.active_total + tasks.queued_total : 0;
 });
 const collapsed = computed(() => session.prefs.sidebarCollapsed);
+// 4.2.0: My Settings -> Appearance -> Sidebar density (0-20 % tighter)
+const density = computed(() => ({ "--sb-k": String(1 - (session.prefs.sidebarCompact ?? 10) / 100) }));
 const adminFolded = computed(() => session.prefs.adminFolded);
 // The "Server" section: Tasks, Management (whose tabs are Users, Duplicates,
 // Maintenance, Scheduler, Backups, Stats, Logs and Tools --
@@ -41,7 +43,7 @@ function nav(fn) { emit("close"); fn?.(); }
 
 <template>
   <div v-if="open" class="nav-overlay" @click="emit('close')" />
-  <aside class="sidebar scroll-thin" :class="{ open, collapsed }">
+  <aside class="sidebar scroll-thin" :class="{ open, collapsed }" :style="density">
     <div class="brand">
       <AppLogo size="2rem" />
       <div class="brand-text">
@@ -63,6 +65,10 @@ function nav(fn) { emit("close"); fn?.(); }
     </div>
 
     <nav class="nav">
+      <!-- 4.2.0: the library's section, named after the machine the app runs on -->
+      <div class="nav-section nav-head" :title="live.host ? $t('This PMV Nexus runs on {host}', { host: live.host }) : undefined">
+        <span>{{ live.host ? $t("Library · {host}", { host: live.host }) : $t("Library") }}</span>
+      </div>
       <router-link :to="libraryLink" class="nav-item" :class="{ active: route.name === 'library' }" :title="$t('Library')" @click="nav()">
         <Icon name="library" /><span class="label">{{ $t("Library") }}</span>
         <span v-if="live.summary" class="nav-count muted">{{ live.summary.done_count }}</span>
@@ -89,7 +95,7 @@ function nav(fn) { emit("close"); fn?.(); }
         <Icon name="play" /><span class="label">{{ $t("Currently Playing") }}</span>
       </router-link>
       <template v-if="adminLinks.length">
-        <button class="nav-section section-toggle" :aria-expanded="!adminFolded" @click="savePref('adminFolded', !adminFolded)">
+        <button class="nav-section nav-head section-toggle" :aria-expanded="!adminFolded" @click="savePref('adminFolded', !adminFolded)">
           <span>{{ $t("Server") }}</span><Icon name="chevron" :size="14" :class="{ folded: adminFolded }" />
         </button>
         <template v-if="!adminFolded || collapsed">
@@ -121,8 +127,9 @@ function nav(fn) { emit("close"); fn?.(); }
 
 <style scoped>
 .sidebar {
+  --sb-k: 0.9;   /* 4.2.0: density, from My Settings (1 = as before 4.2.0) */
   position: fixed; inset-block: 0 0; inset-inline: 0 auto; z-index: 40; width: var(--sidebar-w);
-  display: flex; flex-direction: column; gap: 0.875rem; padding: 0.875rem 0.75rem;
+  display: flex; flex-direction: column; gap: calc(0.875rem * var(--sb-k)); padding: calc(0.875rem * var(--sb-k)) 0.75rem;
   background: var(--bg-elev); border-inline-end: 1px solid var(--border); overflow-y: auto;
   transition: width 0.2s var(--ease), transform 0.2s var(--ease);
 }
@@ -133,24 +140,29 @@ function nav(fn) { emit("close"); fn?.(); }
 /* The sidebar scrolls instead of squeezing its parts when the Admin list is open. */
 .sidebar > * { flex-shrink: 0; }
 .add-group { display: flex; flex-direction: column; gap: 0.375rem; }
-.add-btn { width: 100%; height: 2.375rem; text-decoration: none; }
+.add-btn { width: 100%; height: calc(2.375rem * var(--sb-k)); text-decoration: none; }
 .add-btn:hover { text-decoration: none; }
 .nav { display: flex; flex-direction: column; gap: 2px; }
-.nav-section { margin: 0.75rem 0.625rem 0.25rem; font-size: 0.6875rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+.nav-section { margin: calc(0.75rem * var(--sb-k)) 0.625rem 0.25rem; font-size: 0.6875rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); }
+/* 4.2.0: the section headers stand out (Library · <host>, Server) */
+.nav-head { margin-inline: 0; padding: calc(0.3rem * var(--sb-k)) 0.625rem; border-radius: var(--radius-sm); color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent); font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav > .nav-head:first-child { margin-top: 0; }
 .nav-item {
-  display: flex; align-items: center; gap: 0.75rem; width: 100%; height: 2.375rem; padding: 0 0.625rem;
+  display: flex; align-items: center; gap: 0.75rem; width: 100%; height: calc(2.375rem * var(--sb-k)); padding: 0 0.625rem;
   border: 0; border-radius: var(--radius); background: none; color: var(--text-2);
-  font: 550 0.875rem var(--font); text-align: start; cursor: pointer; text-decoration: none;
+  font: 550 calc(0.875rem * (1 + var(--sb-k)) / 2) var(--font); text-align: start; cursor: pointer; text-decoration: none;
 }
 .nav-item:hover { background: var(--panel-2); color: var(--text); text-decoration: none; }
 .nav-item.active { background: var(--accent-soft); color: var(--accent); }
 .nav-item .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-count { font-size: 0.75rem; }
 .section-toggle { display: flex; align-items: center; justify-content: space-between; border: 0; background: none; cursor: pointer; padding: 0; font-family: var(--font); }
-.section-toggle:hover { color: var(--text-2); }
+.section-toggle:hover { color: var(--accent-hover); }
+.section-toggle.nav-head { width: 100%; padding: calc(0.3rem * var(--sb-k)) 0.625rem; }
 .section-toggle .icon { transition: transform 0.15s var(--ease); }
 .section-toggle .icon.folded { transform: rotate(-90deg); }
-.sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 0.625rem; }
+.sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: calc(0.625rem * var(--sb-k)); }
 
 /* collapsed: icons only */
 .sidebar.collapsed { width: var(--sidebar-w-collapsed); }

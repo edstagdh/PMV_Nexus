@@ -135,8 +135,10 @@ const RADAR_GROUPS = [
   { title: t("Radar"), items: [
     { key: "radarTheme", kind: "select", label: t("Colours"), help: t("The Radar page has its own colours, so its videos (PMVHaven's, not yours) never look like your library's."),
       options: [["teal", t("Teal")], ["violet", t("Violet")], ["lime", t("Lime")], ["ocean", t("Ocean")]] },
-    { key: "radarSort", kind: "select", label: t("Sorted by"), options: [["newest", t("Newest first")], ["views", t("Most viewed")],
-      ["likes", t("Most liked")], ["rating", t("Best rated")], ["longest", t("Longest first")]] },
+    { key: "radarSort", kind: "select", label: t("Sorted by"), options: [["newest", t("Newest first")], ["oldest", t("Oldest first")],
+      ["found", t("Found most recently")], ["views", t("Most viewed")], ["likes", t("Most liked")], ["rating", t("Best rated")],
+      ["longest", t("Longest first")], ["shortest", t("Shortest first")], ["title", t("Title A–Z")], ["uploader", t("Uploader A–Z")]] },
+    { key: "radarView", kind: "select", label: t("View"), options: [["grid", t("Cards")], ["table", t("Table")]] },
     { key: "radarHover", kind: "switch", label: t("Play a clip on hover"), help: t("PMVHaven's short preview, when the mouse is on a video.") },
     { key: "radarPlayOnOpen", kind: "switch", label: t("Play when opened"), help: t("A video starts playing when you open its details.") },
   ] },
@@ -342,6 +344,15 @@ function commitVolume() { if (volumeDraft.value !== null) { savePref("startVolum
           <output>{{ textScaleShown }}%</output>
         </div>
       </div>
+      <!-- 4.2.0 -->
+      <div class="row">
+        <div class="label"><strong>{{ $t("Sidebar density") }}</strong><span class="muted">{{ $t("How much tighter the menu on the left is: its rows, gaps and text. 0% is as roomy as before 4.2.0.") }}</span></div>
+        <div class="range">
+          <input type="range" min="0" max="20" step="1" :value="session.prefs.sidebarCompact" :aria-label="$t('Sidebar density')"
+                 @input="savePref('sidebarCompact', Number($event.target.value))">
+          <output>{{ $t("{n}% tighter", { n: session.prefs.sidebarCompact }) }}</output>
+        </div>
+      </div>
       <div class="row top">
         <div class="label"><strong>{{ $t("Coloured chips") }}</strong><span class="muted">{{ $t("Performers, tags and music on the video page and in the list view; performer and uploader names in related videos.") }}</span></div>
         <div class="stack">
@@ -390,6 +401,23 @@ function commitVolume() { if (volumeDraft.value !== null) { savePref("startVolum
             </label>
           </div>
           <div class="preview"><VideoThumb :item="sample" /></div>
+        </div>
+      </div>
+      <!-- 4.2.0 -->
+      <div class="row top">
+        <div class="label"><strong>{{ $t("Filters background") }}</strong><span class="muted">{{ $t("The colour of the Filters panel, so it stands apart from the videos.") }}</span></div>
+        <div class="stack">
+          <select class="select" :value="session.prefs.filtersBg" :aria-label="$t('Filters background')" @change="savePref('filtersBg', $event.target.value)">
+            <option value="lighter">{{ $t("A little lighter") }}</option>
+            <option value="darker">{{ $t("A little darker") }}</option>
+            <option value="accent">{{ $t("A hint of the accent colour") }}</option>
+            <option value="same">{{ $t("Like the other panels") }}</option>
+            <option value="custom">{{ $t("My own colour") }}</option>
+          </select>
+          <label v-if="session.prefs.filtersBg === 'custom'" class="color-field">
+            <input type="color" :value="session.prefs.filtersBgColor" @input="savePref('filtersBgColor', $event.target.value)">
+            <span>{{ $t("Colour") }}</span>
+          </label>
         </div>
       </div>
       <div class="row">

@@ -484,10 +484,33 @@ class PerformersConfig(BaseModel):
 PREFER_FIELDS = ("title", "description", "upload_date", "creator")   # models.PREFER_FIELDS
 
 
+class PmvStashContributeConfig(BaseModel):
+    """4.2.0: Server Settings -> Performers -> PMVStash -> Contributing (library_mixins/scene_contrib.py).
+    Always by hand, by an admin: a scene draft (finished and submitted on PMVStash) or a matched
+    video's fingerprints. The rest: what the draft's review starts with ticked."""
+    enabled: bool = False
+    description: bool = True     # the video's description in the draft's details
+    music: bool = True           # its music list added to the details (PMVStash has no music field)
+    cover: bool = True           # its thumbnail as the cover
+    link: bool = True            # its PMVHaven page address
+    tags: bool = True            # its tags (PMVStash matches them by name)
+    unmatched_performers: bool = True   # performers PMVStash doesn't know, by name
+    phash: bool = True
+    oshash: bool = True          # reads 128 KB of the file
+    md5: bool = False            # reads the whole file
+    open_draft: str = "tab"      # after sending: "tab" opens the draft, "link" only shows its link
+
+    @field_validator("open_draft")
+    @classmethod
+    def _open(cls, v: str) -> str:
+        return v if v in ("tab", "link") else "tab"
+
+
 class PmvStashConfig(BaseModel):
     """3.17.10: Server Settings -> PMVStash. prefer: the single values a matched scene's are used
     for instead of PMVHaven's (library_mixins/scene_matching.py); an upload may choose otherwise."""
     prefer: list[str] = Field(default_factory=list)
+    contribute: PmvStashContributeConfig = PmvStashContributeConfig()   # 4.2.0
 
     @field_validator("prefer")
     @classmethod

@@ -421,6 +421,7 @@ class CoreMixin:
             no_music: bool = False,
             no_performers: bool = False,
             favorite_performers: Optional[set] = None,
+            in_ids: Optional[set] = None,   # 4.2.0: only these videos (the "In playlist" filter)
     ) -> dict:
         """Filters + sorts + paginates entirely in memory -- self._items
         already holds every item as the in-run source of truth (see db.py's
@@ -500,6 +501,8 @@ class CoreMixin:
         stash_ids = self.db.video_scene_linked_ids("pmvstash") if stash is not None else set()   # 3.17.10
 
         def matches(item: LibraryItem) -> bool:
+            if in_ids is not None and item.id not in in_ids:
+                return False
             if statuses_set and item.status not in statuses_set:
                 return False
             # A codec family ("AV1", from My Settings -> Library -> Group codec versions)

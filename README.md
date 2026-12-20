@@ -120,8 +120,11 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   survive syncs.
 - **Names:** rename and merge tags, performers and music across the whole library; it suggests likely typos,
   remembers fixes, and shows one spelling per name. Tags and performers are shown capitalised and sorted.
+- **PMVStash, both ways:** videos are matched with PMVStash scenes automatically; a video PMVStash doesn't have can be
+  sent as a scene draft — by hand, reviewed field by field, then finished on PMVStash (admins, off until switched on).
 - **Playlists:** manual or **smart** (a saved filter that fills itself), private or shared, with shuffle, repeat
-  and autoplay. Everyone gets a private **Favorites** playlist.
+  and autoplay. Everyone gets a private **Favorites** playlist. **Filters → In playlist** shows a playlist's videos
+  in the library, with any other filter on top.
 - **Discover** (a random video you haven't seen lately), **Currently Playing** (what's being watched right now) and
   **related videos** next to the player.
 - **Mosaic view** (4.0; called Poster wall in 4.0.0): the library — with the search, filters and sort you have — as an endless wall of wide
@@ -151,7 +154,8 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Watch before you download:** hovering a video plays its preview; clicking it opens it in the library's player
   (your volume, and it waits for you to press play), streamed from PMVHaven in its own qualities (or the original
   file), with all its details — through your server when PMVHaven doesn't let the browser in directly. **Add** on a card (or **Add to library** in its
-  details) downloads it — nothing is downloaded before that. Hide what doesn't interest you.
+  details) downloads it — nothing is downloaded before that. Filter, sort, switch to a table, and right-click a video
+  to add it or hide it with a reason (a duplicate, not a PMV…).
 - **Kept here, not fetched every time:** what the Radar finds — details, thumbnails and the small hover previews — is
   stored by the app, so the page doesn't ask PMVHaven again; once a video is downloaded its saved copies go.
 - **Looks different on purpose:** the page has its own colour scheme (four to choose from), so a Radar video is never
@@ -222,7 +226,9 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   it works even when the app itself doesn't start. The newest 3 such backups are always kept.
 - **Light when idle** (4.0): the library and the performer tables are read when something needs them, not at start;
   after a quiet while they leave memory, and an idle app that has grown restarts itself (above 400 MB by default).
-- **Scheduler** (daily, weekly, every few hours, one time or cron) for syncs, scans, backups, song finding and more.
+- **Scheduler** for syncs, scans, backups, song finding and more: every day at several times, on days of the week or
+  of the month, every few hours between two times, one time or cron, with dates to skip — as cards, a table or a
+  monthly **calendar** of what ran and what's due.
 - **Notifications** (bell, plus pop-ups) for finished and failed downloads, re-encodes, uploads and jobs.
 - **Languages:** the interface and the server's messages in any language that has a file in
   [`languages/`](languages/) — each person picks theirs; admins install them from GitHub (checked against a list of

@@ -105,6 +105,7 @@ def _slim(d: dict, base: str) -> dict:
 
 
 class RadarMixin:
+    _radar_looks: dict = {}   # 4.2.0: the looks running now ("all" / "performer:<key>")
 
     # ------------------------------------------------------------------ who to look for
     def _radar_people(self, user_id: Optional[str] = None) -> dict[str, dict]:
@@ -196,6 +197,18 @@ class RadarMixin:
         return await self._radar_run("performer", only=key)
 
     async def _radar_run(self, source: str, only: Optional[str] = None) -> dict:
+        """4.2.0: while a look runs, the Radar page knows (radar_list "scanning") and sweeps its scope."""
+        look_key = f"performer:{only}" if only else "all"
+        name = (self._radar_people().get(only) or {}).get("name") if only else None
+        self._radar_looks[look_key] = {"what": "performer" if only else "all", "name": name}
+        self.db._note_change(["radar"])
+        try:
+            return await self._radar_look(source, only)
+        finally:
+            self._radar_looks.pop(look_key, None)
+            self.db._note_change(["radar"])
+
+    async def _radar_look(self, source: str, only: Optional[str] = None) -> dict:
         cfg = self.settings.radar
         if not cfg.enabled:
             return {"skipped": L("Radar is switched off (Server Settings → Radar)")}
@@ -513,7 +526,7 @@ class RadarMixin:
         cfg = self.settings.radar
         keys = self._radar_user_keys(user_id)
         since = time.time() - cfg.days * 86400
-        hidden = self.db.radar_hidden(user_id)
+        hidden = self.db.radar_hidden(user_id)          # 4.2.0: video id -> why ("" when not said)
         names = {k: p["name"] for k, p in self._radar_people(user_id).items()}
         videos, counts = [], {}
         rows = self.derived.radar_rows(since)
@@ -533,6 +546,7 @@ class RadarMixin:
                 counts[k] = counts.get(k, 0) + 1
             v = {**row["data"], "found_at": row["found_at"], "uploaded_ts": row["uploaded"],
                  "people": [names.get(k, k) for k in mine], "in_library": in_library, "hidden": is_hidden,
+                 "hidden_reason": hidden.get(row["id"]) or "" if is_hidden else "",
                  # 4.1.0: whose name is only in the title / description (not in its performer list)
                  "named": [names.get(k, k) for k in mine if k in set(row["data"].get("named") or ())]}
             if in_library:
@@ -547,7 +561,9 @@ class RadarMixin:
             "videos": videos,
             "people": sorted(({"name": names.get(k, k), "count": n} for k, n in counts.items()),
                              key=lambda p: (-p["count"], p["name"].casefold())),
-            "favourites": len(keys), "hidden": len(hidden & {r for r in self.derived.radar_ids()}),
+            "favourites": len(keys), "hidden": len(hidden.keys() & {r for r in self.derived.radar_ids()}),
+            # 4.2.0: the looks running now (the daily / Look now one, and one-performer looks)
+            "scanning": list(self._radar_looks.values()),
             "settings": {"enabled": cfg.enabled, "days": cfg.days, "in_library": cfg.in_library,
                          "start_quality": cfg.start_quality, "play_via": cfg.play_via},
             "last": self.db.get_app_state("radar_last"),   # 4.0.1: what the last look read and found

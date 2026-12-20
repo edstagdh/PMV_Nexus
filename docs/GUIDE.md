@@ -69,7 +69,9 @@ buttons, **Library**, **Discover**, **Playlists**, **Performers**, **Connections
 **Currently Playing**, the **Server** section (admins only: **Tasks**, **Management** and
 the server's **Settings**; click the *Server* heading to fold it away, and Tasks still shows while something is
 running), and at the bottom **Help**, **My Settings** and **Sign out**. The sidebar button next to the app name shrinks it to icons. The interface
-updates live without refreshing.
+updates live without refreshing. 4.2.0: the first section's heading is **Library · *the machine's name*** (the computer
+PMV Nexus runs on), and both headings are highlighted; **My Settings → Appearance → Sidebar density** makes the
+sidebar 0–20 % tighter (10 % by default).
 
 Tips:
 - Press **/** to jump to the search box; the **?** inside it shows search examples.
@@ -327,6 +329,10 @@ app starts.
 - **Filters** opens over the videos and stays at the top while you scroll, until you close it.
 - **✕** next to the search box (3.5.0) clears the search and every filter (the search too since 3.6.0); the sort stays.
 - Filter by tags, performers, codec, quality, orientation, duration, rating and 💀 removed-from-site, and sort by any column.
+- **In playlist** (4.2.0): videos in any of the playlists you pick — yours and the shared ones you can see — with any
+  other filter on top (e.g. your "favorite videos" playlist, only 1080p). It's kept in the link, a saved search and a
+  smart playlist (a smart playlist can name other playlists; one that names itself simply finds nothing). The Filters
+  panel's colour: **My Settings → Library → Filters background**.
 - **Duration** (3.5.0): a slider with two handles (shortest, longest) that snap to 0–10 minutes, then 12, 15, 20, 25,
   30, 45, 60 minutes and **∞** (no limit); the boxes under it take any exact length (`3`, `3:30`, `1:05:00`).
 - **Only without music / Only without performers** (3.5.0): videos that have none listed, e.g. to run Find songs on them.
@@ -830,6 +836,28 @@ removed — and PMVStash is a performer site like the others (above).
   matched scene's cover, on the same terms, unless you picked or uploaded a thumbnail yourself; **Undo match** brings its
   own back. **Change thumbnail → Use the PMVStash cover** (and the upload's thumbnail step) uses it by hand.
 - **Library filter**: Filters → **On PMVStash**: matched with a scene / not matched.
+- **Sending to PMVStash** (4.2.0) — always by hand, only admins, and only after **Server Settings → Performers →
+  Sending to PMVStash → Allow sending to PMVStash** is on. It uses the PMVStash API key, so it's your PMVStash account
+  that sends.
+  - **Submit to PMVStash…** (a video's PMVStash section when it isn't matched, and the **Not found** list in
+    Maintenance → PMVStash, one video at a time) first looks PMVStash up again — by perceptual hash, PMVHaven link and
+    title. A scene that may already be this video is shown first: **This is the one** links it instead; **None of
+    these — make a draft** goes on.
+  - The draft, for review, with a tick on every part: title, date, details (the description and the music list —
+    PMVStash has no music field; edit the text freely), the PMVHaven address, the studio (the creator; ✓ when PMVStash
+    knows it), each performer — **linked on PMVStash** (linked here), **found on PMVStash by name** (exactly that
+    name or alias), **several on PMVStash** or **not on PMVStash** (with their ThePornDB profile when there is one) —
+    each tag, the cover (the video's thumbnail) and the fingerprints: the perceptual hash, OSHash (reads 128 KB of the
+    file) and MD5 (reads the whole file), with the video's length. Performers and tags without a PMVStash id go by name.
+  - **Submit draft** sends it and opens it on PMVStash (or only shows its link — a setting), where you finish it —
+    performers and tags it couldn't match — and submit it; unfinished drafts expire (on StashDB after 24 hours). The
+    video then says when the draft was sent, by whom, and links it. Once the scene is approved, the daily match links
+    the video.
+  - A matched video: **Send my fingerprints…** adds your file's fingerprints and length to its scene, so others with
+    the same file can match it.
+  - The settings pick what the review starts with ticked (description, music, cover, address, tags, performers
+    PMVStash doesn't know, each kind of fingerprint) and whether the draft opens in a new tab. Nothing is ever sent
+    on its own.
 - **Uploading with a PMVStash scene** (3.17.9): on the Upload page, **From a link** / **Link + my details** take a
   PMVStash scene address instead of the PMVHaven link, or as well. A scene that links a PMVHaven video still there brings
   that video's details too; a PMV that isn't on PMVHaven is added as your own video with the scene's title, studio
@@ -886,6 +914,15 @@ download, search-this-frame, picture-in-picture or speed), in the qualities PMVH
 (Automatic picks by your connection; **Original file** plays the file itself) — with its length, quality, views, likes,
 rating, performers, tags, music and description. **Add to library** downloads it like any added video; **Open on
 PMVHaven** opens its page; **Hide** takes it off your Radar (**Show hidden** brings hidden ones back).
+
+**Finding your way around (4.2.0):** the search box looks in titles, uploaders, descriptions, tags, performers and
+music. **Filters** narrows by uploader, tag, length, quality, upload day, new / in your library / not in it, minimum
+rating and "a favourite named in the title"; with **Show hidden** on, also by why a video was hidden. More sorts:
+oldest, found most recently, shortest, title and uploader. The two buttons next to the sort switch between **cards and
+a table** (click a column heading to sort by it). **Right-click** a video — or its ⋯ button, or the menu key — for
+**View**, **Add to library**, **Hide it, because…** (Duplicate, Not a PMV, Not interested, another reason in your own
+words, or just hide it), **Show again**, **Open on PMVHaven** and **Copy link**. Hidden videos say why. The scope at
+the top sweeps only while a look runs and says what it's looking for.
 
 **Played from PMVHaven, or through your server (4.0.2):** PMVHaven's storage lets only pmvhaven.com's own pages
 load its streams, so a browser on the app's address is often turned away (VLC isn't a web page — it plays them
@@ -986,7 +1023,7 @@ your account, and the first tab is the one that opens when you come to the page.
 | Songs | Songs heard in videos, waiting to be added to their Music; find songs in videos without music; settings |
 | Faces | Performers recognised in videos by their face: matches waiting for you, approved ones, "Not them"; Scan; settings (3.12.0, see *Faces* below) |
 | Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, **details in the video files** (4.0.0, see below), untracked files |
-| Scheduler | Run jobs on a schedule (every day, every week, every few hours, **one time** at a date and time — it switches itself off after it ran — or cron) or immediately, with run history and live progress. **System** jobs are built in — Daily backup, Weekly backup, Check for updates (daily), Daily duplicate scan, Match & refresh performers (daily) and Daily stats snapshot; they can be changed or disabled, not deleted. Backup jobs have their own options: parts, how many to keep, copy folders, upload to Filester |
+| Scheduler | Run jobs on a schedule or immediately, with run history and live progress. 4.2.0: **every day** at one or more times, **on days of the week** (any days, several times each), **on days of the month** (29–31: the last day of shorter months), **every few hours** — counted from the last run, or only **between two times** and on chosen days — **one time** at a date and time (it switches itself off after it ran) or **cron**; every kind but one time can **skip dates**. Show the jobs as **cards**, a **table** or a monthly **calendar** (what ran, solid with ✓ ✕ !; what's due, dashed; coloured by job; click a day for its list). **System** jobs are built in — Daily backup, Weekly backup, Check for updates (daily), Daily duplicate scan, Match & refresh performers (daily) and Daily stats snapshot; they can be changed or disabled, not deleted. Backup jobs have their own options: parts, how many to keep, copy folders, upload to Filester |
 | Backups | Back up and restore the database and settings; **Copies elsewhere** shows where backup jobs copy and upload theirs |
 | Monitoring | (3.17.13) Live CPU / memory (this app and the whole computer) / network and what's being worked on; **Drives** — every drive with a folder of the app on it (the app, database, videos, cache, generated files, both photo folders, backups, logs), each with its % free and which folders are on it; **Memory** — the app itself, its worker process for heavy jobs, FFmpeg, the limit, whether the library is in memory |
 | Stats | Two tabs. **The library:** the library's make-up; **Performers** (videos with and without, linked to which site, with photos), **Faces** (videos read, faces found, approved by you / by the app, Not them, waiting, how often a decided suggestion was right) and **Songs** (videos with and without music, listened to, songs heard / added / dismissed, by Shazam or Gemini). **Over time:** library growth, activity, failures and watching over 7 days … all, free space per drive in its own colour (% or GB), most watched |

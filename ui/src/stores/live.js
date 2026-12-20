@@ -8,6 +8,7 @@ export const live = reactive({
   connected: false,
   summary: null,
   version: null,          // server version when this tab loaded
+  host: "",               // 4.2.0: the server machine's name (sidebar header)
   serverVersion: null,    // latest version reported by the server
   get updateAvailable() { return !!(this.version && this.serverVersion && this.serverVersion !== this.version); },
 });
@@ -44,6 +45,7 @@ function onHello(data) {
   live.connected = true;
   live.summary = data.summary;
   live.serverVersion = data.version;
+  live.host = data.host || "";
   if (!live.version) live.version = data.version;
   else emit(null); // reconnected (e.g. server restarted): refresh everything
 }

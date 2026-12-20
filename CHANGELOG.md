@@ -4,6 +4,53 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.2.0] - 2026-12-20
+<!-- summary: A richer Scheduler with a calendar, a Radar you can filter, sort and right-click, playlists as a library filter, a tighter sidebar -->
+
+### Added
+- **Scheduler: richer schedules.** Every day at **several times**; **on days of the week** (any days, several times
+  each); **on days of the month** (29–31 run on the last day of shorter months); **every few hours only between two
+  times** (an end before the start runs past midnight) and only on chosen days; **skip dates** (no runs on them, e.g.
+  while you're away) for every schedule but One time, cron included. A schedule whose days are all skipped is refused.
+- **Scheduler: three views** — the cards as before, a **table**, and a **monthly calendar**: what ran (solid, with how
+  it ended: ✓ ✕ !) and what is due (dashed), coloured by job; click a day for its list. The view is remembered.
+- **Radar: filters, sorting, a table and a right-click menu.** Search; uploaders, tags, length, quality, uploaded
+  within, new / in your library / not in it, minimum rating, a favourite named in the title, and why it was hidden.
+  Sorts by newest, oldest, found most recently, views, likes, rating, length, title or uploader. A **table view**
+  (click a column to sort). Right-click a video (or ⋯, or the menu key) to **view** it, **add** it, **hide it with a
+  reason** (Duplicate, Not a PMV, Not interested, your own words, or none), show it again, open it on PMVHaven or
+  copy its link.
+- **Library: In playlist.** Filters → **In playlist**: videos in any of the playlists you pick (yours, and the shared
+  ones you can see), together with the other filters. Smart playlists, the Mosaic view and "add everything in this
+  view" honour it too.
+- **Sidebar:** a **Library · *machine name*** heading over Library, Discover and the rest, and both headings
+  (that one and **Server**) now stand out. **My Settings → Appearance → Sidebar density** makes it 0–20 % tighter
+  (10 % by default).
+- **My Settings → Library → Filters background:** a little lighter (default), darker, a hint of the accent colour,
+  like the other panels, or your own colour.
+- **Sending to PMVStash — by hand, admins only, off until switched on** (Server Settings → Performers → **Sending to
+  PMVStash**). A video PMVStash doesn't have gets **Submit to PMVStash…** in its PMVStash section (and on the new
+  **Not found** list in Maintenance → PMVStash): PMVStash is looked up again first (perceptual hash, PMVHaven link,
+  title) and a scene that may already be this video is offered instead; then the whole draft is shown for review —
+  title, date, details (description and music list), PMVHaven address, studio (the creator), each performer (by their
+  PMVStash id when linked here or found under exactly that name, otherwise by name, with their ThePornDB profile
+  linked), each tag, the cover and the fingerprints (perceptual hash, OSHash, MD5) — every part with a tick. **Submit
+  draft** sends it and opens it on PMVStash, where you finish and submit it; the video shows when it was sent and links
+  the draft. A matched video can **Send my fingerprints…** to its scene. The settings choose what the review starts
+  with ticked and whether the draft opens in a new tab. Nothing is sent automatically.
+
+### Changed
+- **The Radar's scope only sweeps while a look runs** (the daily one, Look now, or a one-performer look) and says
+  what it's looking for; otherwise it stands still.
+
+### Removed
+- **The "RSS feed update (placeholder)" job type** (the Radar does what it was meant for). Jobs of that type are
+  removed when the app starts.
+
+### Fixed
+- **A job without a next run** (its schedule couldn't be worked out) **was started every 30 seconds.** Now its next
+  run is worked out again, and a schedule that never runs doesn't run.
+
 ## [4.1.1] - 2026-12-20
 <!-- summary: No console window after the app restarts itself, and no reading the library every minute while idle -->
 

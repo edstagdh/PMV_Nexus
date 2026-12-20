@@ -149,6 +149,8 @@ _LABELS = {
     "confirm_video_scene": "Confirm a PMVStash match",
     "match_video_scene": "Look a video up on PMVStash",
     "match_scenes_now": "Match videos with PMVStash",
+    "video_scene_draft_send": "Send a scene draft to PMVStash",        # 4.2.0
+    "video_scene_fingerprints": "Send a video's fingerprints to PMVStash",
     "drop_name": "Remove a name from every video (now and later)",
     "restore_dropped_name": "Put back a name removed from every video",
     "merge_performer": "Merge a performer into another",

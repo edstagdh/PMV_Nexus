@@ -97,6 +97,15 @@ async def run_job_now(job_id: str, user: AuthContext = Depends(require_permissio
     return {"triggered": True}
 
 
+@router.get("/api/scheduler/calendar")
+def get_calendar(start: float, end: float, user: AuthContext = Depends(require_permission("settings.manage"))):
+    """4.2.0: the runs in a date range (at most two months) -- what ran and what is due."""
+    try:
+        return library_manager.scheduler_calendar(start, end)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/api/scheduler/jobs/{job_id}/runs")
 def get_job_runs(job_id: str, user: AuthContext = Depends(require_permission("settings.manage"))):
     runs = library_manager.get_job_run_history(job_id)

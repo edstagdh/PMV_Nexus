@@ -1,7 +1,7 @@
 """Live updates for the web UI (Server-Sent Events) -- replaces polling.
 
 GET /api/events streams:
-  event: hello    {"version"}                      once, on connect
+  event: hello    {"version", "host"}              once, on connect
   event: library  {"revision", "changed", "summary"}  when library items change
                   `changed` is the list of item ids written since the last
                   event, or null when too many changed (refresh everything).
@@ -16,7 +16,7 @@ import time
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from ..app_info import APP_VERSION
+from ..app_info import APP_VERSION, host_name
 from ..library_manager import library_manager
 from ..now_playing import now_playing
 from ..security import AuthContext, require_permission
@@ -48,7 +48,8 @@ async def stream_events(request: Request, user: AuthContext = Depends(require_pe
         db = library_manager.db
         revision = db.revision
         yield "retry: 3000\n\n"
-        yield _sse("hello", {"version": APP_VERSION, "revision": revision, "summary": library_manager.get_summary()})
+        yield _sse("hello", {"version": APP_VERSION, "revision": revision, "summary": library_manager.get_summary(),
+                             "host": host_name()})   # 4.2.0: the sidebar's "Library · <host>"
         last_beat = time.monotonic()
         while True:
             await asyncio.sleep(TICK_SECONDS)

@@ -56,6 +56,7 @@ from .library_mixins.upload_link import UploadLinkMixin
 from .library_mixins.site_matching import SiteMatchingMixin
 from .library_mixins.notification_check import NotificationCheckMixin
 from .library_mixins.scene_matching import SceneMatchingMixin
+from .library_mixins.scene_contrib import SceneContribMixin
 from .library_mixins.idle import IdleMixin
 from .library_mixins.embed_meta import EmbedMetaMixin
 from .library_mixins.radar import RadarMixin
@@ -103,6 +104,7 @@ class LibraryManager(
     TechCheckMixin,
     UploadLinkMixin,
     SiteMatchingMixin,
+    SceneContribMixin,   # 4.2.0: sending to PMVStash, by hand
     SceneMatchingMixin,
     IdleMixin,
     EmbedMetaMixin,

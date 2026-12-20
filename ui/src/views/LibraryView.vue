@@ -19,6 +19,7 @@ import { session, savePref, PREF_OPTIONS, isAdmin } from "../stores/session.js";
 import { live, onLibraryChange } from "../stores/live.js";
 import { openDialog } from "../stores/dialogs.js";
 import { toApiParams, newSeed, libraryState, filterCount } from "../lib/libraryQuery.js";
+import { playlistNames, loadPlaylistNames, playlistLabel, playlistById } from "../lib/playlistFilter.js";
 import { formatDuration } from "../lib/format.js";
 import BulkEditDialog from "../components/dialogs/BulkEditDialog.vue";
 import { featureOn } from "../lib/actions.js";
@@ -205,6 +206,9 @@ const chips = computed(() => {
   s.phair.forEach((v) => out.push({ label: t("{colours} hair", { colours: v }), key: "phair", value: v }));
   s.peyes.forEach((v) => out.push({ label: t("{colours} eyes", { colours: v }), key: "peyes", value: v }));
   if (s.penh !== null) out.push({ label: s.penh ? t("Enhanced") : t("Natural"), key: "penh" });
+  // 4.2.0: "In playlist" (names load with the filter panel, or here for a link that has them)
+  if (s.pl.length && !playlistNames.list) loadPlaylistNames();
+  s.pl.forEach((v) => out.push({ label: `▶ ${playlistLabel(playlistById(v)) || t("A playlist")}`, key: "pl", value: v }));
   return out;
 });
 function removeChip(c) {

@@ -26,23 +26,16 @@ import asyncio
 import json
 import time
 import uuid
-from datetime import datetime, timedelta
 from typing import Optional
 
 from loguru import logger
 
 from ..resources import resources
-from .. import activity, i18n
+from .. import activity, i18n, schedules
 from ..i18n import L
 from .core import JobBlockedError
 
-try:
-    from croniter import croniter
-except ImportError:  # pragma: no cover -- see requirements.txt
-    croniter = None
-
 SCHEDULER_TICK_SECONDS = 30.0
-WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 JOB_REGISTRY: dict[str, dict] = {
     "duplicate_scan": {
@@ -54,11 +47,6 @@ JOB_REGISTRY: dict[str, dict] = {
         "label": L('Library repair (all videos)'),
         "method": "_run_scheduled_library_repair",
         "category": "invasive",
-    },
-    "rss_feed_update": {
-        "label": L('RSS feed update (placeholder)'),
-        "method": "_run_scheduled_rss_feed_update",
-        "category": "non_invasive",
     },
     "stats_snapshot": {
         "label": L('Capture stats snapshot'),
@@ -142,62 +130,9 @@ def _checked_job_config(job_type: str, job_config: Optional[dict]) -> dict:
     return job_config or {}
 
 
-def _parse_hhmm(time_str: str) -> tuple[int, int]:
-    try:
-        hh_str, mm_str = time_str.split(":")
-        return int(hh_str), int(mm_str)
-    except (ValueError, AttributeError) as exc:
-        raise ValueError(L("Invalid time '{time}' -- expected HH:MM", time=time_str)) from exc
-
-
-def _compute_next_run_at(schedule_mode: str, schedule_config: dict, from_time: Optional[float] = None) -> float:
-    now = from_time if from_time is not None else time.time()
-
-    if schedule_mode == "advanced":
-        if croniter is None:
-            raise RuntimeError(
-                "croniter is not installed -- run `pip install croniter` to use Advanced (cron) schedules"
-            )
-        expression = schedule_config.get("expression", "")
-        itr = croniter(expression, datetime.fromtimestamp(now))
-        return itr.get_next(datetime).timestamp()
-
-    kind = schedule_config.get("kind")
-    dt_now = datetime.fromtimestamp(now)
-
-    if kind == "once":
-        # One time (3.2.0), at a local date and time ("2026-11-14T02:00"); a time
-        # that has passed runs at the next check. After it ran, the job is switched off.
-        try:
-            return datetime.fromisoformat(str(schedule_config.get("at") or "")).timestamp()
-        except ValueError as exc:
-            raise ValueError(L("Invalid date and time '{value}' -- expected YYYY-MM-DDTHH:MM", value=schedule_config.get('at'))) from exc
-
-    if kind == "interval_hours":
-        hours = float(schedule_config.get("hours", 24))
-        return now + hours * 3600
-
-    if kind == "daily":
-        hh, mm = _parse_hhmm(schedule_config.get("time", "03:00"))
-        candidate = dt_now.replace(hour=hh, minute=mm, second=0, microsecond=0)
-        if candidate <= dt_now:
-            candidate += timedelta(days=1)
-        return candidate.timestamp()
-
-    if kind == "weekly":
-        hh, mm = _parse_hhmm(schedule_config.get("time", "03:00"))
-        day_name = (schedule_config.get("day") or "monday").lower()
-        if day_name not in WEEKDAYS:
-            raise ValueError(L('Unknown weekday: {day}', day=day_name))
-        target_idx = WEEKDAYS.index(day_name)
-        candidate = dt_now.replace(hour=hh, minute=mm, second=0, microsecond=0)
-        days_ahead = (target_idx - dt_now.weekday()) % 7
-        candidate += timedelta(days=days_ahead)
-        if candidate <= dt_now:
-            candidate += timedelta(days=7)
-        return candidate.timestamp()
-
-    raise ValueError(L('Unknown schedule kind: {kind}', kind=kind))
+def _compute_next_run_at(schedule_mode: str, schedule_config: dict, from_time: Optional[float] = None) -> Optional[float]:
+    """The job's next run after now (4.2.0: backend/schedules.py; None: never -- every day skipped)."""
+    return schedules.next_run(schedule_mode, schedule_config, from_time if from_time is not None else time.time())
 
 
 class SchedulerWorkerMixin:
@@ -225,9 +160,27 @@ class SchedulerWorkerMixin:
             if job["id"] in self._scheduler_active_jobs:
                 continue
             next_run_at = job.get("next_run_at")
-            if next_run_at is None or now >= next_run_at:
+            if next_run_at is None:
+                # 4.2.0: no next run is "never" (a schedule whose days are all skipped), not "now";
+                # one that couldn't be worked out before is worked out again here
+                next_run_at = self._repair_next_run(job)
+                continue
+            if now >= next_run_at:
                 task = asyncio.create_task(self._execute_scheduled_job(job, trigger="schedule"))
                 self._scheduler_active_jobs[job["id"]] = task
+
+    def _repair_next_run(self, job: dict) -> Optional[float]:
+        try:
+            config = job["schedule_config"]
+            config = json.loads(config) if isinstance(config, str) else config
+            if job["schedule_mode"] == "simple" and config.get("kind") == "once":
+                return None
+            nxt = _compute_next_run_at(job["schedule_mode"], config)
+        except Exception:  # noqa: BLE001
+            return None
+        if nxt is not None:
+            self.db.update_scheduled_job(job["id"], {"next_run_at": nxt})
+        return nxt
 
     async def _execute_scheduled_job(self, job: dict, trigger: str) -> None:
         """Runs one job to completion (or until cancelled/blocked),
@@ -361,7 +314,8 @@ class SchedulerWorkerMixin:
         if job_type not in JOB_REGISTRY:
             raise ValueError(L('Unknown job type: {type}', type=job_type))
         job_config = _checked_job_config(job_type, job_config)
-        next_run_at = _compute_next_run_at(schedule_mode, schedule_config) if enabled else None
+        schedule_config = schedules.normalize(schedule_mode, schedule_config)
+        next_run_at = self._checked_next_run(schedule_mode, schedule_config) if enabled else None
         job_id = str(uuid.uuid4())
         now = time.time()
         self.db.create_scheduled_job({
@@ -383,16 +337,25 @@ class SchedulerWorkerMixin:
         merged_config = updates.get("schedule_config", json.loads(existing["schedule_config"]))
         merged_enabled = updates.get("enabled", bool(existing["enabled"]))
 
+        if "schedule_config" in updates or "schedule_mode" in updates:
+            merged_config = schedules.normalize(merged_mode, merged_config)
         fields = dict(updates)
         fields["schedule_config"] = json.dumps(merged_config)
         if "job_config" in fields:
             fields["job_config"] = json.dumps(_checked_job_config(existing["job_type"], fields["job_config"]))
         fields["updated_at"] = time.time()
-        fields["next_run_at"] = _compute_next_run_at(merged_mode, merged_config) if merged_enabled else None
+        fields["next_run_at"] = self._checked_next_run(merged_mode, merged_config) if merged_enabled else None
 
         self.db.update_scheduled_job(job_id, fields)
         logger.info("Scheduler: updated job '{}'", job_id)
         return self._serialize_job(self.db.get_scheduled_job(job_id))
+
+    @staticmethod
+    def _checked_next_run(mode: str, config: dict) -> float:
+        nxt = _compute_next_run_at(mode, config)
+        if nxt is None:
+            raise ValueError(L("This schedule never runs -- every day it could run on is skipped"))
+        return nxt
 
     def delete_scheduled_job(self, job_id: str) -> None:
         if job_id in self._scheduler_active_jobs:
@@ -437,6 +400,35 @@ class SchedulerWorkerMixin:
     def get_job_run_history(self, job_id: str, limit: int = 50) -> list[dict]:
         return self.db.list_job_runs(job_id, limit)
 
+    CALENDAR_MAX_DAYS = 62
+
+    def scheduler_calendar(self, start: float, end: float) -> dict:
+        """4.2.0, the Scheduler's calendar: the runs from `start` to `end` (what ran, and when each
+        enabled job is due to run from now on, from its schedule)."""
+        if end <= start or end - start > self.CALENDAR_MAX_DAYS * 86400:
+            raise ValueError(L("Pick a range of up to {n} days", n=self.CALENDAR_MAX_DAYS))
+        now = time.time()
+        rows = self.db.list_scheduled_jobs()
+        jobs = {r["id"]: r for r in rows}
+        past = [{"job_id": r["job_id"], "started_at": r["started_at"], "finished_at": r["finished_at"],
+                 "status": r["status"], "trigger": r["trigger"]}
+                for r in self.db.list_runs_between(start, end) if r["job_id"] in jobs]
+        planned = []
+        for r in rows:
+            if not r.get("enabled") or not r.get("next_run_at"):
+                continue
+            try:
+                config = json.loads(r["schedule_config"])
+                for at in schedules.runs_between(r["schedule_mode"], config, max(start, now), end, anchor=r["next_run_at"]):
+                    planned.append({"job_id": r["id"], "at": at})
+            except Exception:  # noqa: BLE001 -- one odd schedule doesn't hide the others
+                logger.warning("Scheduler calendar: couldn't work out the runs of job '{}'", r.get("name"))
+        return {
+            "jobs": [{"id": r["id"], "name": i18n.known(r["name"]), "job_type": r["job_type"], "enabled": bool(r["enabled"]),
+                      "running": r["id"] in self._scheduler_active_jobs} for r in rows],
+            "runs": past, "planned": planned, "now": now,
+        }
+
     # ------------------------------------------------------- job runners
     async def _run_scheduled_library_repair(self) -> dict:
         """Scheduler-triggered library-repair job runner. Uses the SAME
@@ -460,13 +452,3 @@ class SchedulerWorkerMixin:
             return {"queued": queued, "elapsed_seconds": elapsed}
         finally:
             self._release_invasive_lock("library_repair")
-
-    async def _run_scheduled_rss_feed_update(self) -> dict:
-        """Placeholder job type -- non-invasive (no real work, no data
-        modified yet), so it never touches the invasive lock and can run
-        alongside anything. Exists so the Scheduler's job-type picker
-        already has a third real, end-to-end-wired example ready for
-        actual RSS logic later."""
-        logger.info("Scheduler: 'RSS feed update' job ran -- placeholder only, no real work performed yet")
-        await asyncio.sleep(0)
-        return {"note": "Placeholder job type -- no RSS functionality implemented yet"}

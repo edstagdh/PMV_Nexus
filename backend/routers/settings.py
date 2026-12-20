@@ -209,7 +209,12 @@ async def set_pmvstash_settings(payload: PmvStashConfig, user: AuthContext = Dep
     """3.17.10: which details a matched PMVStash scene's are preferred for; matched videos follow
     in the background (Tasks: "Applying PMVStash's details")."""
     before = get_settings().pmvstash.prefer
-    save_overrides(pmvstash=payload.model_dump())
+    # 4.2.0: only what was sent changes (the page saves "prefer" and "contribute" separately)
+    current = get_settings().pmvstash.model_dump()
+    sent = payload.model_dump(exclude_unset=True)
+    if "contribute" in sent:
+        sent["contribute"] = {**current["contribute"], **sent["contribute"]}
+    save_overrides(pmvstash={**current, **sent})
     after = get_settings().pmvstash.prefer
     if after != before:
         logger.info("PMVStash preferred for {} by {} (was {})", ", ".join(after) or "nothing", user.username, ", ".join(before) or "nothing")

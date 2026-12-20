@@ -11,6 +11,7 @@ from .i18n import L
 import importlib.metadata
 import os
 import platform
+import socket
 import re
 import shutil
 import subprocess
@@ -238,3 +239,18 @@ def read_doc(key: str) -> Optional[str]:
         return path.read_text(encoding="utf-8")
     except OSError:
         return None
+
+
+def host_name() -> str:
+    """4.2.0: this machine's name, for the sidebar's "Library · <name>" header; "" when it only
+    knows itself as localhost. A domain is left out (media-pc.lan -> media-pc), an address isn't."""
+    for name in (socket.gethostname, platform.node):
+        try:
+            value = (name() or "").strip()
+        except OSError:
+            value = ""
+        if value and value.lower() not in ("localhost", "localhost.localdomain"):
+            if not value.replace(".", "").isdigit():
+                value = value.split(".")[0]
+            return value[:63]
+    return ""

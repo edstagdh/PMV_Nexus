@@ -20,6 +20,7 @@ import DurationRange from "./DurationRange.vue";
 import { computed, ref, onMounted } from "vue";
 import { session } from "../stores/session.js";
 import { api } from "../lib/api.js";
+import { playlistNames, loadPlaylistNames, playlistLabel } from "../lib/playlistFilter.js";
 
 const props = defineProps({ state: Object, facets: Object, goneCount: Number, activeCount: Number });
 // My Settings -> Library -> Group codec versions (2.17.1): "AV1 (Main@L4.0)" and the
@@ -31,13 +32,30 @@ const codecOptions = computed(() => {
 const emit = defineEmits(["set", "clear"]);
 const RATINGS = [null, 50, 60, 70, 80, 90];
 
+// 4.2.0: My Settings -> Library -> Filters background
+const BG = { lighter: "color-mix(in srgb, var(--panel) 92%, #fff)", darker: "color-mix(in srgb, var(--panel) 82%, #000)",
+  accent: "color-mix(in srgb, var(--panel) 90%, var(--accent))", same: "" };
+const panelStyle = computed(() => {
+  const bg = session.prefs.filtersBg === "custom" ? session.prefs.filtersBgColor : BG[session.prefs.filtersBg] ?? BG.lighter;
+  return bg ? { background: bg, borderColor: "var(--border-strong)" } : {};
+});
+
+// 4.2.0: In playlist (any of them) -- picked by name, kept in the URL by id
+onMounted(() => loadPlaylistNames(true));   // fresh each time the panel opens (cheap)
+const playlistOptions = computed(() => (playlistNames.list || []).map(playlistLabel));
+const pickedPlaylists = computed(() => (props.state.pl || []).map((id) => playlistLabel((playlistNames.list || []).find((p) => p.id === id)) || id));
+function setPlaylists(labels) {
+  const byLabel = new Map((playlistNames.list || []).map((p) => [playlistLabel(p), p.id]));
+  emit("set", { pl: labels.map((l) => byLabel.get(l) || l) });
+}
+
 // Performer details (2.19.0), from the ThePornDB profiles of the library's performers.
 const pf = ref(null);
 onMounted(async () => { try { pf.value = await api("/api/library/performer-filters"); } catch { pf.value = { known: 0 }; } });
 </script>
 
 <template>
-  <section class="fpanel card">
+  <section class="fpanel card" :style="panelStyle">
     <div class="field exclude">
       <label class="field-title" for="flt-exclude">{{ $t("Exclude") }}</label>
       <input id="flt-exclude" class="input" type="search" :value="state.x" maxlength="500" autocomplete="off"
@@ -59,6 +77,11 @@ onMounted(async () => { try { pf.value = await api("/api/library/performer-filte
       <label class="field-title" for="flt-creators">{{ $t("Creators") }}</label>
       <MultiSelect input-id="flt-creators" :options="facets?.creators || []" :model-value="state.creators" :placeholder="$t('Search creators…')"
                    @update:model-value="emit('set', { creator: $event })" />
+    </div>
+    <div class="field">
+      <label class="field-title" for="flt-playlists" :title="$t('Videos in any of the picked playlists — yours and the shared ones you can see')">{{ $t("In playlist") }}</label>
+      <MultiSelect input-id="flt-playlists" :options="playlistOptions" :model-value="pickedPlaylists" :placeholder="$t('Search playlists…')"
+                   @update:model-value="setPlaylists" />
     </div>
     <div class="field">
       <label class="field-title" for="flt-codecs">{{ $t("Codecs") }}</label>

@@ -53,6 +53,11 @@ class SystemWorkerMixin:
         duplicate scan starts disabled only if automatic scanning had been
         switched off explicitly before; likewise performer matching."""
         rows = self.db.list_scheduled_jobs()
+        # 4.2.0: the RSS placeholder job type is gone (the Radar does what it was kept for)
+        for r in [r for r in rows if r["job_type"] == "rss_feed_update"]:
+            self.db.delete_scheduled_job(r["id"])
+            logger.info("Scheduler: removed the job '{}' (the RSS placeholder job type is gone)", r.get("name"))
+        rows = [r for r in rows if r["job_type"] != "rss_feed_update"]
         have = {r.get("system_key") for r in rows}
         self._show_backup_job_options(rows)
         for key, job_type, name, schedule, *config in SYSTEM_JOBS:

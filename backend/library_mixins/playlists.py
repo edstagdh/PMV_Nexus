@@ -32,8 +32,10 @@ SMART_QUERY_KEYS = {
     "search", "tags", "performers", "codecs", "creators", "match_all", "min_duration", "max_duration",
     "min_rating", "gone", "stash", "qualities", "min_quality", "orientation", "sort_key", "sort_dir", "sort_seed", "exclude", "no_music", "no_performers",
     "p_cups", "p_hair", "p_eyes", "p_age_min", "p_age_max", "p_enhanced",
+    "playlists",   # 4.2.0: in any of these playlists (their ids)
 }
-_LIST_KEYS = {"tags", "performers", "codecs", "creators", "qualities", "p_cups", "p_hair", "p_eyes"}
+_LIST_KEYS = {"tags", "performers", "codecs", "creators", "qualities", "p_cups", "p_hair", "p_eyes", "playlists"}
+MAX_DEPTH = 3      # 4.2.0: a smart playlist filtering by playlists that filter by playlists... stops here
 MAX_NAME = 120
 MAX_DESCRIPTION = 2000
 
@@ -105,24 +107,61 @@ class PlaylistsMixin:
         it = self._items.get(item_id)
         return it if it is not None and it.status == "done" else None
 
-    def query_all_item_ids(self, query: dict, owner_id: Optional[str] = None) -> list[str]:
+    def query_all_item_ids(self, query: dict, owner_id: Optional[str] = None, viewer=None, _depth: int = 0) -> list[str]:
         """Every finished video matching a library query, in its sort order. `owner_id`: whose
-        favourite performers sort "Favourite performers" (3.5.0)."""
+        favourite performers sort "Favourite performers" (3.5.0), and (4.2.0) whose playlists
+        "playlists" may name -- `viewer` (the signed-in user) instead when there is one."""
         ids: list[str] = []
         page = 1
         q = clean_smart_query(query)
         favs = set(self.db.favorite_performers(owner_id)) if owner_id and q.get("sort_key") == "fav_performers" else None
+        in_ids = None
+        if q.get("playlists"):
+            in_ids = self.playlist_member_ids(q.pop("playlists"), viewer=viewer, owner_id=owner_id, _depth=_depth + 1)
+        elif "playlists" in q:
+            q.pop("playlists")
         while True:
-            res = self.query_items(page=page, page_size=200, statuses=["done"], favorite_performers=favs, **q)
+            res = self.query_items(page=page, page_size=200, statuses=["done"], favorite_performers=favs, in_ids=in_ids, **q)
             ids.extend(i["id"] for i in res["items"])
             if page >= res["total_pages"]:
                 return ids
             page += 1
 
-    def _playlist_ids(self, row: dict) -> list[str]:
+    def _playlist_ids(self, row: dict, _depth: int = 0) -> list[str]:
         if row["kind"] == "smart":
-            return self.query_all_item_ids(json.loads(row["smart_query"] or "{}"), row["owner_id"])
+            if _depth > MAX_DEPTH:
+                return []
+            return self.query_all_item_ids(json.loads(row["smart_query"] or "{}"), row["owner_id"], _depth=_depth)
         return [i for i in self.db.playlist_item_ids(row["id"]) if self._done(i)]
+
+    def playlist_member_ids(self, playlist_ids: list[str], viewer=None, owner_id: Optional[str] = None,
+                            _depth: int = 1) -> set[str]:
+        """4.2.0, the library's "In playlist" filter: the videos in any of these playlists -- those
+        the viewer (the signed-in user; for a smart playlist's own filter, its owner) can see.
+        Unknown or hidden playlists add nothing."""
+        out: set[str] = set()
+        if _depth > MAX_DEPTH:
+            return out
+        for pid in dict.fromkeys(str(p) for p in playlist_ids or []):
+            row = self.db.get_playlist(pid)
+            if not row:
+                continue
+            if viewer is not None:
+                if not self._can_see(row, viewer):
+                    continue
+            elif not (row["owner_id"] == owner_id or (row["visibility"] == "public" and row.get("system_key") != FAVORITES)):
+                continue
+            out.update(self._playlist_ids(row, _depth=_depth))
+        return out
+
+    def playlist_names(self, user) -> list[dict]:
+        """4.2.0: the playlists this user can see, just their names (the library's filter)."""
+        owners = self._owner_names()
+        out = [{"id": r["id"], "name": r["name"], "kind": r["kind"], "mine": r["owner_id"] == user.id,
+                "owner": owners.get(r["owner_id"], ""), "favorites": r.get("system_key") == FAVORITES}
+               for r in self.db.list_playlists() if self._can_see(r, user)]
+        out.sort(key=lambda p: (not p["favorites"] or not p["mine"], not p["mine"], p["name"].casefold()))
+        return out
 
     def _total_seconds(self, ids: list[str]) -> int:
         from ._helpers import parse_duration_seconds
@@ -357,7 +396,7 @@ class PlaylistsMixin:
         every page, not just the visible one). Already-present videos are
         skipped. Returns {"added", "skipped"}."""
         self._editable(playlist_id, user, manual=True)
-        ids = self.query_all_item_ids(query, user.id) if query is not None else [i for i in (item_ids or []) if self._done(i)]
+        ids = self.query_all_item_ids(query, user.id, viewer=user) if query is not None else [i for i in (item_ids or []) if self._done(i)]
         added = self.db.add_playlist_items(playlist_id, ids)
         return {"added": added, "skipped": len(ids) - added}
 

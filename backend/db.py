@@ -685,6 +685,7 @@ class LibraryDB:
         self._ensure_column("notifications", "ref", "TEXT")
         self._ensure_column("notifications", "resolved_at", "REAL")
         self._ensure_column("scheduled_job_runs", "result_msg", "TEXT")
+        self._ensure_column("radar_hidden", "reason", "TEXT")   # 4.2.0: why it was hidden on the Radar
         # 2.10.1: Favorites are always private (one made public before is made private again).
         self._conn.execute("UPDATE playlists SET visibility = 'private' WHERE system_key = 'favorites' AND visibility != 'private'")
         self._conn.commit()
@@ -1035,13 +1036,15 @@ class LibraryDB:
         return [(r["user_id"], r["name_key"], r["name"]) for r in self._conn.execute(
             "SELECT user_id, name_key, name FROM performer_favorites")]
 
-    def radar_hidden(self, user_id: str) -> set[str]:
-        return {r["video_id"] for r in self._conn.execute("SELECT video_id FROM radar_hidden WHERE user_id = ?", (user_id,))}
+    def radar_hidden(self, user_id: str) -> dict[str, str]:
+        """4.2.0: video id -> the reason it was hidden ("" when none was given)."""
+        return {r["video_id"]: r["reason"] or "" for r in
+                self._conn.execute("SELECT video_id, reason FROM radar_hidden WHERE user_id = ?", (user_id,))}
 
-    def set_radar_hidden(self, user_id: str, video_id: str, on: bool) -> None:
+    def set_radar_hidden(self, user_id: str, video_id: str, on: bool, reason: Optional[str] = None) -> None:
         if on:
-            self._conn.execute("INSERT OR REPLACE INTO radar_hidden (user_id, video_id, at) VALUES (?, ?, ?)",
-                               (user_id, video_id, time.time()))
+            self._conn.execute("INSERT OR REPLACE INTO radar_hidden (user_id, video_id, at, reason) VALUES (?, ?, ?, ?)",
+                               (user_id, video_id, time.time(), reason or None))
         else:
             self._conn.execute("DELETE FROM radar_hidden WHERE user_id = ? AND video_id = ?", (user_id, video_id))
         self._conn.commit()
@@ -1863,6 +1866,15 @@ class LibraryDB:
             (time.time(), status, result_summary, result_msg, run_id),
         )
         self._conn.commit()
+
+    def list_runs_between(self, start: float, end: float, limit: int = 5000) -> list[dict]:
+        """4.2.0: every job's runs that started in this range (the Scheduler's calendar)."""
+        rows = self._conn.execute(
+            "SELECT id, job_id, started_at, finished_at, status, trigger FROM scheduled_job_runs "
+            "WHERE started_at >= ? AND started_at <= ? ORDER BY started_at LIMIT ?",
+            (start, end, limit),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
     def list_job_runs(self, job_id: str, limit: int = 50) -> list[dict]:
         rows = self._conn.execute(

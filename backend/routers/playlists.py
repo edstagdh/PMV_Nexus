@@ -72,6 +72,12 @@ def create_playlist(body: PlaylistCreate, user: AuthContext = Depends(_viewer)):
                           body.kind, body.smart_query, body.item_ids), user)
 
 
+@router.get("/api/playlists/names")
+def playlist_names(user: AuthContext = Depends(_viewer)):
+    """4.2.0: the playlists you can see, by name -- the library's "In playlist" filter."""
+    return {"playlists": library_manager.playlist_names(user)}
+
+
 @router.get("/api/playlists/for-item/{item_id}")
 def playlists_for_item(item_id: str, user: AuthContext = Depends(_viewer)):
     """Which of the user's own manual playlists already contain this video."""

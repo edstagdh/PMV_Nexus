@@ -3,12 +3,14 @@
 // video is matched with (by its PMVHaven link, its perceptual hash or by hand), what wasn't exact
 // ("Looks right" / "Undo"), the scenes to pick from, and a search by title (closest length first)
 // or a pasted scene address. Changing it needs videos.edit; everyone else sees the match only.
-import { t } from "../../lib/i18n.js";
+import { t, tn } from "../../lib/i18n.js";
 import { ref, computed, watch, onBeforeUnmount } from "vue";
 import Icon from "../Icon.vue";
 import { api, qs } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
-import { hasPermission } from "../../stores/session.js";
+import { hasPermission, isAdmin } from "../../stores/session.js";
+import { askConfirm } from "../../stores/confirm.js";
+import SceneDraftDialog from "./SceneDraftDialog.vue";
 import { onLibraryChange } from "../../stores/live.js";
 import { formatDuration, formatDateTime } from "../../lib/format.js";
 
@@ -18,6 +20,21 @@ const results = ref(null);
 const q = ref("");
 const busy = ref("");
 const canEdit = hasPermission("videos.edit");
+// 4.2.0: sending to PMVStash, by hand (admins, when switched on in Server Settings)
+const canSend = computed(() => isAdmin() && data.value?.contribute);
+const drafting = ref(false);
+async function sendFingerprints() {
+  const fp = data.value.fp_defaults || {};
+  const which = [fp.phash && t("perceptual hash"), fp.oshash && "OSHash", fp.md5 && "MD5"].filter(Boolean).join(", ");   // i18n-ignore: names
+  if (!which) { toast(t("No fingerprint is ticked in Server Settings → Performers → Sending to PMVStash"), { type: "error" }); return; }
+  if (!(await askConfirm(t("Send this video's fingerprints ({which}) and its length to its PMVStash scene, from your PMVStash account?", { which }), { ok: t("Send") }))) return;
+  busy.value = "fp";
+  try {
+    const r = await api(`/api/library/${encodeURIComponent(props.id)}/scene/fingerprints`, { method: "POST", body: fp });
+    toast(tn("1 fingerprint sent", "{n} fingerprints sent", r.sent.length), { type: "success" });
+  } catch (err) { toast(err.message || t("That didn't work"), { type: "error" }); }
+  finally { busy.value = ""; }
+}
 const SITE = "PMVStash";   // i18n-ignore: site name
 const BY = { link: t("its PMVHaven link"), phash: t("its perceptual hash"), manual: t("you") };
 
@@ -90,6 +107,8 @@ async function search() {
     <div v-if="canEdit && data.status === 'linked'" class="row">
       <button v-if="data.inexact" class="btn btn-sm btn-primary" :disabled="!!busy" @click="confirm">{{ $t("Looks right") }}</button>
       <button class="btn btn-sm" :disabled="!!busy" :title="$t('Takes its tags and performers off; this scene is never matched with the video again')" @click="undo">{{ $t("Undo match") }}</button>
+      <button v-if="canSend" class="btn btn-ghost btn-sm" :disabled="!!busy" :title="$t('Adds your file to the scene on PMVStash, so others with the same file can match it')" @click="sendFingerprints">
+        {{ busy === "fp" ? $t("Sending…") : $t("Send my fingerprints…") }}</button>
     </div>
 
     <p v-if="stateLine" class="muted small">{{ stateLine }}</p>
@@ -105,7 +124,11 @@ async function search() {
       <div v-if="data.status === 'review'" class="row"><button class="btn btn-sm" :disabled="!!busy" @click="undo">{{ $t("None of these") }}</button></div>
       <div v-if="data.status !== 'linked'" class="row">
         <button class="btn btn-sm" :disabled="!!busy" :title="$t('By its PMVHaven link and perceptual hash')" @click="lookUp">{{ busy === "match" ? $t("Looking…") : $t("Look up now") }}</button>
+        <button v-if="canSend" class="btn btn-sm" :disabled="!!busy" :title="$t('Make a new scene on PMVStash from this video — you check the draft first, and finish it on PMVStash')" @click="drafting = true">
+          <Icon name="upload" :size="14" />{{ $t("Submit to {site}…", { site: SITE }) }}</button>
       </div>
+      <p v-if="data.draft && data.status !== 'linked'" class="muted small">{{ $t("Draft sent {time} by {name}.", { time: formatDateTime(data.draft.at), name: data.draft.by }) }}
+        <a :href="data.draft.url" target="_blank" rel="noopener noreferrer">{{ $t("Open it on {site}", { site: SITE }) }} <Icon name="external" :size="11" /></a></p>
       <details class="find" :open="data.status !== 'linked' && data.status !== 'review'">
         <summary class="small">{{ data.status === "linked" ? $t("Wrong scene? Find another") : $t("Find by title or scene address") }}</summary>
         <form class="search" @submit.prevent="search">
@@ -124,6 +147,7 @@ async function search() {
         <p v-else-if="results" class="muted small">{{ $t("Nothing found on {site}.", { site: SITE }) }}</p>
       </details>
     </template>
+    <SceneDraftDialog v-if="drafting" :id="id" :title="title" @close="drafting = false" @done="load" />
   </details>
 </template>
 

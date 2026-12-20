@@ -13,6 +13,8 @@ const PAGE_SIZES = [30, 60, 90, 120];
 const PERFORMER_PAGE_SIZES = [60, 120, 240, 480];   // 3.14.0 the Performers page (smaller cards)
 const SORT_KEYS = ["download_datetime", "upload_date", "title", "creator", "ratings", "views", "tech_duration", "tech_filesize", "tech_resolution", "fav_performers", "random"];
 export const WALL_DETAILS = ["length", "quality", "size", "codec", "rating", "views", "likes", "uploaded", "added", "plays", "tags", "music", "description"]; // 3.9.3 the wall panel's video facts
+// 4.2.0: the Radar's sorts (views/RadarView.vue SORTS)
+export const RADAR_SORTS = ["newest", "oldest", "found", "views", "likes", "rating", "longest", "shortest", "title", "uploader"];
 const WALL_PICKS = ["random", "unwatched", "favorites", "most_watched", "highest_rated", "most_viewed", "most_liked", "newest"]; // lib/wallPick.js
 export const OPTIONAL_BADGES = ["codec", "filesize", "orientation", "rating", "gone", "favorite", "status"];
 // Badges on the small related-video thumbnails. The bottom row has room for
@@ -57,6 +59,11 @@ export const DEFAULT_UI = Object.freeze({
   relatedOrder: "best",   // 3.9.0: "best" matches first, or "random" among all related ones
   // 4.0.0 Radar (views/RadarView.vue): its own colours, sort, hover clips, playing when opened
   radarTheme: "teal", radarSort: "newest", radarHover: true, radarPlayOnOpen: false,
+  radarView: "grid",      // 4.2.0: "grid" | "table"
+  schedulerView: "cards", // 4.2.0 Management -> Scheduler: "cards" | "table" | "calendar"
+  sidebarCompact: 10,     // 4.2.0: how much tighter the sidebar is, 0-20 %
+  filtersBg: "lighter",   // 4.2.0 the library's Filters panel: lighter | darker | accent | same | custom
+  filtersBgColor: "#2a3040",
   // 4.0.0 Poster wall (views/PosterWallView.vue)
   postersSize: 300, postersShape: "wide", postersTitles: true, postersPreview: true, postersPreviewDelay: 600,
   postersEnter: "page", postersOrder: "filters", postersMax: 2000, postersSpeed: 3, postersHideUi: 4,
@@ -162,7 +169,12 @@ export function normalizeUi(raw) {
     relatedCount: Math.round(clampNum(r.relatedCount, 0, 40, DEFAULT_UI.relatedCount)),
     relatedOrder: r.relatedOrder === "random" ? "random" : "best",
     radarTheme: ["teal", "violet", "lime", "ocean"].includes(r.radarTheme) ? r.radarTheme : "teal",
-    radarSort: ["newest", "views", "likes", "rating", "longest"].includes(r.radarSort) ? r.radarSort : "newest",
+    radarSort: RADAR_SORTS.includes(r.radarSort) ? r.radarSort : "newest",
+    radarView: r.radarView === "table" ? "table" : "grid",
+    schedulerView: pick(r.schedulerView, ["cards", "table", "calendar"], DEFAULT_UI.schedulerView),
+    sidebarCompact: Math.round(clampNum(r.sidebarCompact, 0, 20, DEFAULT_UI.sidebarCompact)),
+    filtersBg: pick(r.filtersBg, ["lighter", "darker", "accent", "same", "custom"], DEFAULT_UI.filtersBg),
+    filtersBgColor: /^#[0-9a-f]{6}$/i.test(r.filtersBgColor || "") ? r.filtersBgColor : DEFAULT_UI.filtersBgColor,
     radarHover: typeof r.radarHover === "boolean" ? r.radarHover : true,
     // 4.1.0: off by default (was radarAutoplay, on): a Radar video waits for you to press play
     radarPlayOnOpen: typeof r.radarPlayOnOpen === "boolean" ? r.radarPlayOnOpen : false,
@@ -319,6 +331,8 @@ function uiSnapshot() {
     backMode: p.backMode, suggestKeepOpen: p.suggestKeepOpen, groupCodecs: p.groupCodecs, miniPlayer: p.miniPlayer, abRepeat: p.abRepeat, touchSides: p.touchSides, resumePlayback: p.resumePlayback, videoFrames: p.videoFrames, tabOrder: p.tabOrder, savedSearches: p.savedSearches, frameSearch: p.frameSearch, rememberVolume: p.rememberVolume, startVolume: p.startVolume, watchedBar: p.watchedBar, panicKeys: p.panicKeys, language: p.language, toasts: p.toasts, defaultSort: p.defaultSort, defaultDir: p.defaultDir, tablePreviewScale: p.tablePreviewScale,
     relatedCount: p.relatedCount, relatedOrder: p.relatedOrder, playlistPlay: p.playlistPlay, queueCollapsed: p.queueCollapsed,
     radarTheme: p.radarTheme, radarSort: p.radarSort, radarHover: p.radarHover, radarPlayOnOpen: p.radarPlayOnOpen,
+    radarView: p.radarView, schedulerView: p.schedulerView, sidebarCompact: p.sidebarCompact,
+    filtersBg: p.filtersBg, filtersBgColor: p.filtersBgColor,
     postersSize: p.postersSize, postersShape: p.postersShape, postersTitles: p.postersTitles, postersPreview: p.postersPreview,
     postersPreviewDelay: p.postersPreviewDelay, postersEnter: p.postersEnter, postersOrder: p.postersOrder, postersMax: p.postersMax,
     postersSpeed: p.postersSpeed, postersHideUi: p.postersHideUi,

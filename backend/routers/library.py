@@ -112,7 +112,7 @@ def get_posters(request: Request, limit: int = Query(2000, ge=1, le=5000), shuff
     from ..library_mixins.playlists import _LIST_KEYS
     params = request.query_params
     query = {k: (params.getlist(k) if k in _LIST_KEYS else params.get(k)) for k in params.keys()}
-    ids = library_manager.query_all_item_ids(query, user.id)
+    ids = library_manager.query_all_item_ids(query, user.id, viewer=user)
     if shuffle:
         random.shuffle(ids)
     out = []
@@ -158,9 +158,11 @@ def get_library(
         p_age_min: Optional[int] = Query(default=None, ge=0, le=150),
         p_age_max: Optional[int] = Query(default=None, ge=0, le=150),
         p_enhanced: Optional[bool] = None,
+        playlists: list[str] = Query(default=[]),   # 4.2.0: in any of these playlists (ids)
         user: AuthContext = Depends(require_permission("library.view")),
 ):
     result = library_manager.query_items(
+        in_ids=library_manager.playlist_member_ids(playlists, viewer=user) if playlists else None,
         p_cups=p_cups, p_hair=p_hair, p_eyes=p_eyes, p_age_min=p_age_min, p_age_max=p_age_max, p_enhanced=p_enhanced,
         qualities=qualities,
         min_quality=min_quality,
