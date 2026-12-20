@@ -225,13 +225,34 @@ def supervise(argv: list[str]) -> int:
         time.sleep(2)
 
 
+def windowless_python() -> str:
+    """4.1.1: the program the tray app starts again with: on Windows the environment's
+    PMVNexus.exe (3.7.0) or pythonw.exe -- never a console python.exe. sys.executable can't be
+    trusted for this: the worker process (backend/workers.py) sets __PYVENV_LAUNCHER__ to the
+    environment's python.exe, so a copy started again with that variable believed it was
+    python.exe, and the next restart after that opened a console window printing the log."""
+    if sys.platform != "win32":
+        return sys.executable
+    scripts = Path(sys.prefix) / "Scripts"
+    for name in ("PMVNexus.exe", "pythonw.exe"):
+        if (scripts / name).is_file():
+            return str(scripts / name)
+    exe = Path(sys.executable)
+    pythonw = exe.with_name("pythonw.exe")
+    return str(pythonw if pythonw.is_file() else exe)
+
+
 def restart_tray(argv: list[str]) -> None:
     """3.17.13: the tray (no supervisor) starts a new copy of itself and this one ends."""
     import subprocess
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     args = [a for a in argv if a != "--open-browser"]
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *args], cwd=str(ROOT),
-                     creationflags=flags if os.name == "nt" else 0, close_fds=True)
+    # 4.1.1: not this process's __PYVENV_LAUNCHER__ (see windowless_python); and no window even
+    # if it had to be a console python.exe (CREATE_NO_WINDOW; DETACHED_PROCESS made Windows open
+    # a new console for the Python a venv's python.exe starts)
+    env = {k: v for k, v in os.environ.items() if k.upper() != "__PYVENV_LAUNCHER__"}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen([windowless_python(), str(Path(__file__).resolve()), *args], cwd=str(ROOT), env=env,
+                     creationflags=flags if sys.platform == "win32" else 0, close_fds=True)
 
 
 def main() -> None:

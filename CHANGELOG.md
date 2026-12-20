@@ -4,6 +4,19 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.1.1] - 2026-12-20
+<!-- summary: No console window after the app restarts itself, and no reading the library every minute while idle -->
+
+### Fixed
+- **A console window opened and printed the log** after the app had restarted itself twice while idle (Server
+  Settings → Background work → restart when idle above, 400 MB by default since 4.0.0). The first restart started
+  the new copy with a setting meant only for the worker process, so it took itself for the console `python.exe`, and
+  the next restart opened a console window for it (closing that window closed the app). The tray app now always
+  starts again as `PMVNexus.exe` (or `pythonw.exe`) without that setting, and never with a window.
+- **The library was read back into memory every minute while nobody used the app.** The tray icon's hover text
+  (what's downloading or re-encoding, checked every 3 s) read the library right after the idle check had let it go.
+  The hover text now leaves it alone when it isn't in memory — nothing is downloading or re-encoding then.
+
 ## [4.1.0] - 2026-12-19
 <!-- summary: The Radar looks for one performer, reads titles too and plays in the library's player; a smoother Mosaic view -->
 

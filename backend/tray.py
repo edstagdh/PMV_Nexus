@@ -85,7 +85,10 @@ def status_parts() -> list[str]:
     parts: list[str] = []
     try:
         from .library_manager import library_manager
-        items = list(library_manager._items.values())
+        # 4.1.1: only while the library is in memory. Reading it here (every 3 s) read it back in
+        # right after the idle check let it go -- every minute, all day. When it isn't in memory
+        # nothing is downloading or re-encoding (the idle check doesn't let it go then).
+        items = list(library_manager._items.values()) if library_manager.library_in_memory() else []
         downloads = sum(1 for i in items if i.status in ("fetching", "pending", "downloading"))
         encodes = sum(1 for i in items if i.reencode_status in ("queued", "encoding"))
         if downloads:
