@@ -307,8 +307,7 @@ project-root/
 ├── start.bat / install.bat   # Windows: start the app / console install (optionally from a backup)
 ├── install.sh                # Linux / macOS install (optionally from a backup, optional systemd user service)
 ├── installer/windows/        # Setup.exe (Inno Setup script, Windows service definition, icon)
-├── .github/workflows/        # release.yml: Setup.exe + GitHub Release per vX.Y.Z tag; translations.yml: checks texts;
-│                             # reddit-post.yml: the Reddit post for any version, on demand
+├── .github/workflows/        # release.yml: Setup.exe + GitHub Release per vX.Y.Z tag; translations.yml: checks texts
 ├── languages/                # en.json (all texts, generated), other languages, manifest.json -- see TRANSLATING.md
 ├── Tools/                    # helper scripts (first_install, install_extensions, i18n: texts and languages, ...)
 ├── config.example.yaml       # settings template (committed); copied to config.yaml on first start
@@ -744,15 +743,11 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) — nothi
    bot that's an admin of the channel with *Post messages*; repository variable `TELEGRAM_CHANNEL_ID`, `@name` or the
    numeric id). Long notes are cut with a link to the full notes. Without them the step is skipped; a Telegram problem
    never fails the release.
-7. A **Reddit post** is written for every release, to post by hand: it's on the run's summary page (ready to copy)
-   and attached to the run as the `reddit-post` artifact — the first line is a title, the rest the post (Markdown).
-   For an older version: **Actions → Reddit post → Run workflow** with its version (and optionally the version to
-   start from). It links to the [Telegram channel](https://t.me/PMV_Nexus) and r/PMV_Nexus (repository variables
-   `TELEGRAM_CHANNEL_URL` and `SUBREDDIT` change them).
-   Workflows can't be hidden in a public repository; the post is the release notes anyway.
+No workflow writes a Reddit post: the post for r/PMV_Nexus (with an infographic) is written by hand for each tag,
+covering everything since the previous tag.
 
-A CHANGELOG section can start with a hidden one-line summary, `<!-- summary: ... -->`: the Reddit title uses it, and
-the Discord and Telegram posts leave it out.
+A CHANGELOG section can start with a hidden one-line summary, `<!-- summary: ... -->` (a headline for that post); the
+Discord and Telegram posts leave it out.
 
 The **Upgrades** workflow (`.github/workflows/upgrades.yml`, every push and pull request) makes a library with 3.6.0,
 the newest release tag and the previous commit — each with its own code and packages — and opens it with the new

@@ -4,6 +4,13 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.2.2] - 2026-12-21
+
+### Removed
+- **The Reddit post workflow** (Actions → Reddit post, and the post the Release workflow wrote for every release): the
+  post for r/PMV_Nexus is now written by hand for each tag, with an infographic, covering everything since the
+  previous tag. Nothing in the app changes.
+
 ## [4.2.1] - 2026-12-21
 <!-- summary: The Radar page no longer keeps the GPU busy -->
 
