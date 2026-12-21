@@ -4,6 +4,20 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.2.1] - 2026-12-21
+<!-- summary: The Radar page no longer keeps the GPU busy -->
+
+### Fixed
+- **The Radar page kept the GPU busy** (about 40 % on a strong GPU with a video's details open, even before playing).
+  The page behind the details was blurred, and a small pulsing dot under the player made the browser redo that
+  full-screen blur on every frame (every video frame too, while playing). The blur and the pulse are gone — the page
+  behind is darkened instead; with the details open and nothing moving, the browser now draws nothing.
+- **Sorting, searching and filtering the Radar were heavy with many videos:** every card was animated out and in, the
+  cards off screen were still laid out and painted, and hovering a card redrew its large glow on every frame. Now the
+  cards just change, off-screen cards are skipped, and only the hover lift animates — in a test with 450 videos the
+  browser did about a third of the work (layout about 20 times less).
+- The other dialogs (and confirmations) no longer blur the page behind them either, for the same reason.
+
 ## [4.2.0] - 2026-12-20
 <!-- summary: A richer Scheduler with a calendar, a Radar you can filter, sort and right-click, playlists as a library filter, a tighter sidebar -->
 

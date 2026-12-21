@@ -27,7 +27,7 @@ onBeforeUnmount(() => { document.removeEventListener("keydown", onKey); window.r
 </template>
 
 <style scoped>
-.modal-overlay { position: fixed; inset: 0; z-index: 100; background: var(--overlay); display: flex; align-items: flex-start; justify-content: center; padding: 10vh 1rem 1rem; backdrop-filter: blur(2px); }
+.modal-overlay { position: fixed; inset: 0; z-index: 100; background: var(--overlay); display: flex; align-items: flex-start; justify-content: center; padding: 10vh 1rem 1rem; }   /* 4.2.1: no backdrop blur (redone by the GPU every frame) */
 .modal { width: 100%; box-shadow: var(--shadow); display: flex; flex-direction: column; max-height: 80vh; animation: pop 0.16s var(--ease); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 0.875rem 1rem 0.625rem; }
 .modal-head h3 { font-size: 1rem; }

@@ -376,7 +376,8 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
           </tbody>
         </table>
       </div>
-      <TransitionGroup v-else name="rfade" tag="div" class="rgrid">
+      <!-- 4.2.1: a plain grid -- animating every card in and out on each filter / sort change was heavy -->
+      <div v-else class="rgrid">
         <article v-for="v in videos" :key="v.id" class="rcard"
                  :class="{ hidden: v.hidden, owned: v.in_library && v.library_state === 'done' }" tabindex="0"
                  :title="v.in_library && v.library_state === 'done' ? $t('In your library — click to open it there') : undefined"
@@ -406,7 +407,7 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
             </div>
           </div>
         </article>
-      </TransitionGroup>
+      </div>
     </template>
 
     <!-- 4.2.0: the menu (right-click, ⋯ or the menu key) -->
@@ -551,7 +552,10 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
 .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1.25rem 1rem; }
 .rskel { aspect-ratio: 16 / 12; border-radius: 1rem; background: linear-gradient(90deg, var(--r-card), var(--r-panel), var(--r-card)); background-size: 200% 100%; animation: sk 1.4s infinite; }
 @keyframes sk { to { background-position: -200% 0; } }
-.rcard { border-radius: 1rem; overflow: hidden; background: var(--r-card); border: 1px solid var(--r-line); cursor: pointer; transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s; outline: none; }
+/* 4.2.1: cards off screen aren't laid out or painted (content-visibility); on hover only the lift animates (on the
+   GPU) -- the glow just appears, instead of a big blurred shadow being redrawn on every frame of a transition */
+.rcard { border-radius: 1rem; overflow: hidden; background: var(--r-card); border: 1px solid var(--r-line); cursor: pointer; transition: transform 0.18s, border-color 0.18s; outline: none;
+  content-visibility: auto; contain-intrinsic-size: auto 18rem; }
 .rcard:hover, .rcard:focus-visible { transform: translateY(-3px); border-color: var(--r-accent); box-shadow: 0 0.75rem 2rem -0.75rem var(--r-glow); }
 .rcard.hidden { opacity: 0.5; }
 /* 4.2.0 */
@@ -634,10 +638,9 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
 .rerror { color: #fca5a5; }
 .lastlook { margin-top: 0.15rem; }
 .lastlook .warn { color: #fbbf24; }
-.rfade-enter-active, .rfade-leave-active { transition: opacity 0.25s, transform 0.25s; }
-.rfade-enter-from, .rfade-leave-to { opacity: 0; transform: scale(0.97); }
 /* details sheet */
-.rsheet-wrap { position: fixed; inset: 0; z-index: 110; background: color-mix(in srgb, var(--r-bg) 80%, transparent); backdrop-filter: blur(6px);
+.rsheet-wrap { position: fixed; inset: 0; z-index: 110; /* 4.2.1: no backdrop blur -- the GPU blurred the whole page again on every frame (each video frame, each animation) */
+  background: color-mix(in srgb, var(--r-bg) 90%, transparent);
   display: flex; justify-content: center; align-items: flex-start; padding: 4vh 1rem; overflow-y: auto; min-height: 0; color: var(--r-text); }
 .rsheet { position: relative; width: min(64rem, 100%); background: var(--r-panel); border: 1px solid var(--r-line); border-radius: 1.25rem; padding: 1rem; box-shadow: 0 2rem 5rem -2rem var(--r-glow); }
 .rclose { position: absolute; top: -0.75rem; inset-inline-end: -0.75rem; z-index: 2; width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 1px solid var(--r-line);

@@ -191,12 +191,10 @@ onBeforeUnmount(() => { stop(); if (el.value) { el.value.removeAttribute("src");
 .rvideo :deep(.skin) { --media-border-radius: 0; --media-accent-color: var(--r-accent); }
 .rbar { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; background: var(--r-panel); border-top: 1px solid var(--r-line); font-size: 0.8125rem; color: var(--r-text-dim); }
 .src { display: inline-flex; align-items: center; gap: 0.4rem; }
-.dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--r-accent); box-shadow: 0 0 0.5rem var(--r-accent); animation: pulse 2s ease-in-out infinite; }
+.dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--r-accent); box-shadow: 0 0 0.5rem var(--r-accent); }   /* 4.2.1: no endless pulse (it kept the GPU drawing) */
 .q { display: inline-flex; align-items: center; gap: 0.5rem; }
 .q select { background: var(--r-bg); color: var(--r-text); border: 1px solid var(--r-line); border-radius: 0.5rem; padding: 0.25rem 0.5rem; font: inherit; }
 .rproblem { position: absolute; inset: 0 0 2.6rem; display: grid; place-content: center; gap: 0.75rem; padding: 1.5rem; text-align: center;
   background: color-mix(in srgb, var(--r-bg) 88%, transparent); color: var(--r-text); }
 .acts { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
-@keyframes pulse { 50% { opacity: 0.35; } }
-@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 </style>
