@@ -35,6 +35,12 @@ const HD_ICON = `<svg class="media-menu-trigger-item-icon" viewBox="0 0 24 24" f
   <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M7 9.5v5M7 12h3.2M10.2 9.5v5M13.5 9.5v5h1.6a2.5 2.5 0 0 0 0-5z"/></svg>`;
 
 const EXTRA_CSS = `
+/* 4.2.3: no frosted (blurred) controls. A blur over a playing video is worked out again for every video
+   frame and keeps the video off the cheap hardware overlay -- with a 4K 60 fps video that was a large share of
+   the GPU, even with the controls faded out. The skin does the same itself for people who ask for less transparency. */
+.media-skin.video-skin { --media-backdrop-filter-surface: none; --media-backdrop-filter-indicator: none;
+  --media-backdrop-filter-dialog: none; }
+.media-skin.video-skin :is(.media-popup-surface, .media-dialog-popup) { --media-popover: var(--media-background); } /* menus solid */
 .pmv-loop[aria-pressed="true"] { color: var(--media-accent-color, #f97316); }
 .pmv-loop[disabled] { opacity: 0.35; cursor: default; }
 .pmv-quality[hidden], .pmv-next[hidden] { display: none; }
@@ -43,7 +49,7 @@ const EXTRA_CSS = `
 .pmv-swipe {
   position: absolute; left: 50%; top: 18%; translate: -50% 0; z-index: 30; pointer-events: none;
   display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.9rem; border-radius: 999px;
-  background: rgb(0 0 0 / 0.6); color: #fff; font: 600 0.85rem/1 system-ui, sans-serif; backdrop-filter: blur(6px);
+  background: rgb(0 0 0 / 0.7); color: #fff; font: 600 0.85rem/1 system-ui, sans-serif;
 }
 .pmv-swipe[hidden] { display: none; }
 /* Fullscreen title ("Playlist | Title"): at most two lines, ending in "…", smaller on phones. */
@@ -80,7 +86,7 @@ const EXTRA_CSS = `
 .pmv-center-play {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 25;
   width: calc(var(--media-spacing, 0.25rem) * 16); height: calc(var(--media-spacing, 0.25rem) * 16);
-  border-radius: 50%; background: rgb(0 0 0 / 0.45); backdrop-filter: blur(6px);
+  border-radius: 50%; background: rgb(0 0 0 / 0.55);
   display: none; transition: opacity 0.2s;
 }
 .pmv-center-play .media-button-icon, .pmv-center-side .media-button-icon { width: 45%; height: 45%; }
@@ -88,7 +94,7 @@ const EXTRA_CSS = `
 .pmv-center-side {
   position: absolute; left: 50%; top: 50%; z-index: 25; padding: 0;
   width: calc(var(--media-spacing, 0.25rem) * 12); height: calc(var(--media-spacing, 0.25rem) * 12);
-  border-radius: 50%; background: rgb(0 0 0 / 0.45); backdrop-filter: blur(6px);
+  border-radius: 50%; background: rgb(0 0 0 / 0.55);
   display: none; transition: opacity 0.2s;
 }
 .pmv-center-loop { translate: calc(-50% - var(--media-spacing, 0.25rem) * 17) -50%; }

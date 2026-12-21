@@ -4,6 +4,19 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.2.3] - 2026-12-21
+
+### Changed
+- **The player's controls are no longer frosted (blurred).** A blur over a playing video is redrawn for every
+  frame, which made big videos (4K, 60 fps) much harder on the graphics card, even with the controls faded
+  out: about 30 % less graphics work in our test. The control bar stays see-through; its menus are now solid.
+  Also gone from the player's small round buttons and the "Continued at…" chip.
+
+### Fixed
+- **Extensions' credentials were "not set" for the extension after the app started** (since 3.17.8), though
+  **Server Settings → Credentials** showed them saved — e.g. Share did nothing. They worked again only until the
+  next start after saving one. The credentials an extension adds are now seen right away.
+
 ## [4.2.2] - 2026-12-21
 
 ### Removed

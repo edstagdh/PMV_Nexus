@@ -132,8 +132,10 @@ _generation = 0                     # bumped by write()
 
 
 def _stamp() -> tuple:
-    """What values() depend on: both files as they are on disk (a restore replaces them) and our writes."""
-    out: list = [_generation]
+    """What values() depend on: both files as they are on disk (a restore replaces them), our writes and
+    (4.2.3) the list of credentials -- extensions add theirs at start, after values() was first read; without
+    it their credentials stayed "not set" for them until one was saved again."""
+    out: list = [_generation, len(FIELDS)]
     for f in (DB_FILE, KEY_FILE):
         try:
             st = f.stat()

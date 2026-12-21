@@ -158,8 +158,8 @@ onBeforeUnmount(() => { window.removeEventListener("resize", clamp); window.remo
 <style scoped>
 .player-stage { position: relative; }
 .continued { position: absolute; top: 0.6rem; inset-inline-start: 0.6rem; z-index: 5; display: flex; align-items: center; gap: 0.6rem;
-  padding-block: 0.35rem 0.35rem; padding-inline: 0.75rem 0.4rem; border-radius: 999px; background: rgb(0 0 0 / 0.7); color: #fff; font-size: 0.8rem;
-  backdrop-filter: blur(6px); animation: fade 0.2s ease; }
+  padding-block: 0.35rem 0.35rem; padding-inline: 0.75rem 0.4rem; border-radius: 999px; background: rgb(0 0 0 / 0.75); color: #fff; font-size: 0.8rem;
+  animation: fade 0.2s ease; }   /* 4.2.3: no blur over the playing video */
 .continued button { border: 0; border-radius: 999px; padding: 0.25rem 0.65rem; background: var(--accent); color: #fff; font: inherit;
   font-weight: 600; cursor: pointer; }
 .player-stash { display: none; }
