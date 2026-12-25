@@ -7,7 +7,7 @@ import { t } from "../../lib/i18n.js";
 import { ref, computed, onBeforeUnmount } from "vue";
 import Icon from "../Icon.vue";
 import { api } from "../../lib/api.js";
-import { thumbUrl } from "../../lib/format.js";
+import { thumbUrl, clockTime as fmt } from "../../lib/format.js";
 import { toast } from "../../stores/toast.js";
 
 const props = defineProps({ item: Object, duration: Number, stashCover: { type: String, default: null } });
@@ -32,13 +32,14 @@ function onScrub(v) {
   timer = setTimeout(() => { scrubShown.value = scrub.value; }, 200); // don't ask for a frame on every pixel
 }
 onBeforeUnmount(() => clearTimeout(timer));
-const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}.${Math.floor((s % 1) * 10)}`;
 
-async function useFrame(t) {
+// 4.2.4: the moment is "sec" -- named "t" it hid the translation function t(), so "Thumbnail set" failed
+// with "e is not a function" after the thumbnail was already saved
+async function useFrame(sec) {
   busy.value = true;
   try {
-    const it = await api(`/api/library/${id.value}/thumbnail`, { method: "POST", body: { source: "frame", seconds: t } });
-    chosen.value = t;
+    const it = await api(`/api/library/${id.value}/thumbnail`, { method: "POST", body: { source: "frame", seconds: sec } });
+    chosen.value = sec;
     emit("update", it);
     toast(t("Thumbnail set"), { type: "success" });
   } catch (err) { toast(err.message || t("Could not set the thumbnail"), { type: "error" }); }

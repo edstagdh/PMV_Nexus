@@ -4,6 +4,16 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.2.4] - 2026-12-24
+
+### Fixed
+- **Upload → Thumbnail: clicking a frame showed "e is not a function"** (the thumbnail was set anyway, but the
+  "Thumbnail set" message failed).
+
+### Changed
+- **Frame times on thumbnail pictures read "MM:SS"**, and "HH:MM:SS" for frames an hour or more in — on the upload
+  page (frames and slider) and in **Set thumbnail**.
+
 ## [4.2.3] - 2026-12-21
 
 ### Changed

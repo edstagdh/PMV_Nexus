@@ -13,6 +13,14 @@ export function formatDuration(seconds) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
 }
 
+// 4.2.4: a moment in a video on frame pictures: "MM:SS", or "HH:MM:SS" from an hour on (whole seconds).
+export function clockTime(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const two = (n) => String(n).padStart(2, "0");
+  return h ? `${two(h)}:${two(m)}:${two(sec)}` : `${two(m)}:${two(sec)}`;
+}
+
 export function ratingPercent(text) {
   const n = parseFloat(String(text || "").replace("%", ""));
   return Number.isFinite(n) ? n : null;

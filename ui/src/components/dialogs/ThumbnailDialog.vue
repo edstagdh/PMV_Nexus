@@ -4,6 +4,7 @@ import { ref, onMounted, onBeforeUnmount } from "vue";
 import ModalDialog from "../ModalDialog.vue";
 import { api } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
+import { clockTime } from "../../lib/format.js";
 
 const props = defineProps({ item: Object });
 const emit = defineEmits(["close"]);
@@ -14,7 +15,7 @@ const staged = ref(null);
 const busy = ref(false);
 const stamp = ref(Date.now());
 
-const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const fmt = clockTime; // 4.2.4: "MM:SS", "HH:MM:SS" from an hour on
 const fmtPrecise = (s) => `${fmt(s)}.${String(Math.floor((s % 1) * 10))}`;
 // "timeline": the site's scrubber frames; "video": any frame of the downloaded file.
 const mode = ref("timeline");
