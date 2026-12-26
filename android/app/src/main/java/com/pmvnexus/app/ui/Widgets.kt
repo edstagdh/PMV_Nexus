@@ -88,6 +88,7 @@ fun Screen(
     actions: @Composable RowScope.() -> Unit = {},
     floating: @Composable () -> Unit = {},
     bottom: @Composable () -> Unit = {},
+    titleContent: (@Composable () -> Unit)? = null,   // 4.5.0: in place of the title (a search box), between the menu and the actions
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val nav = LocalNav.current
@@ -96,7 +97,7 @@ fun Screen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
+                    if (titleContent != null) titleContent() else Column {
                         Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (subtitle.isNotEmpty()) Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -488,3 +489,19 @@ fun Dot(color: Color, size: Dp = 10.dp, modifier: Modifier = Modifier) {
 
 /** Padding for list pages (keeps clear of the bottom bar). */
 val ListPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp)
+
+
+/** 4.5.0: one line that shrinks its letters (down to 70 %) to fit its width instead of being cut off. */
+@Composable
+fun FitText(text: String, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelMedium) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val max = constraints.maxWidth
+        val size = remember(text, style, max) {
+            var k = 1f
+            while (k > 0.7f && measurer.measure(text, style.copy(fontSize = style.fontSize * k), maxLines = 1, softWrap = false).size.width > max) k -= 0.05f
+            style.fontSize * k
+        }
+        Text(text, style = style.copy(fontSize = size), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+    }
+}

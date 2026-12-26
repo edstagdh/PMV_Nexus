@@ -24,6 +24,9 @@ class NexusApp : Application() {
         private set
     lateinit var playback: Playback
         private set
+    /** 4.5.0: updates of the app itself (GitHub releases). */
+    lateinit var updater: Updater
+        private set
 
     /** Work that must finish after a screen closes (the player's last "where you were"). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -43,5 +46,6 @@ class NexusApp : Application() {
         ui = DevicePrefs(this)
         shared = SharedUi(api)
         playback = Playback(this)
+        updater = Updater(this)
     }
 }

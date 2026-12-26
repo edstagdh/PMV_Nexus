@@ -162,7 +162,7 @@ onBeforeUnmount(() => { stop(); if (el.value) { el.value.removeAttribute("src");
 
 <template>
   <div class="rplayer">
-    <VideoPlayer class="rvideo" outside :title="video.title" @ready="onReady" />
+    <VideoPlayer class="rvideo" outside :title="video.title" :playing-id="`radar:${video.id}`" @ready="onReady" />
     <div class="rbar">
       <span class="src"><span class="dot" />{{ relayed ? $t("Streaming from PMVHaven, through this server") : $t("Streaming from PMVHaven") }}</span>
       <span style="flex: 1" />

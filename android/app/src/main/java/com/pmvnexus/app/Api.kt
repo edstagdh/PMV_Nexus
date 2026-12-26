@@ -136,7 +136,10 @@ class Api(private val prefs: Prefs) {
 
     fun thumbnailUrl(v: VideoItem): String = "$base/api/library/${v.id}/thumbnail?v=${v.thumbVersion}"
     fun streamUrl(id: String): String = "$base/api/library/${enc(id)}/stream"
-    fun thumb(id: String, version: String = ""): String = "$base/api/library/${enc(id)}/thumbnail" + if (version.isNotEmpty()) "?v=$version" else ""
+    /** 4.5.0: width > 0 = a small copy at least that wide (walls of many pictures). */
+    fun thumb(id: String, version: String = "", width: Int = 0): String =
+        "$base/api/library/${enc(id)}/thumbnail" + listOfNotNull(version.takeIf { it.isNotEmpty() }?.let { "v=$it" }, width.takeIf { it > 0 }?.let { "w=$it" })
+            .joinToString("&").let { if (it.isEmpty()) "" else "?$it" }
     fun preview(id: String, version: String = ""): String = "$base/api/library/${enc(id)}/preview" + if (version.isNotEmpty()) "?v=$version" else ""
     /** A path the server gave ("/api/...") or a full address, as a full address. */
     fun abs(pathOrUrl: String): String = when {

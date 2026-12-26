@@ -51,6 +51,15 @@ class Playback(private val app: NexusApp) {
         override fun onPlayerError(e: PlaybackException) {
             error = "Can't play this (${e.errorCodeName})"
         }
+        // 4.5.0: the device's playlist moved on to its next video
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            val item = current ?: return
+            if (item.playlist.isEmpty() || mediaItem == null || mediaItem.mediaId == item.id) return
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) app.prefs.setPosition(item.id, 0L)
+            val next = item.playlist.firstOrNull { it.id == mediaItem.mediaId } ?: return
+            current = next.copy(playlist = item.playlist)
+            report()
+        }
         override fun onPlaybackStateChanged(state: Int) {
             if (state != Player.STATE_ENDED) return
             val item = current ?: return
@@ -79,7 +88,7 @@ class Playback(private val app: NexusApp) {
     /** Plays item (the same video already loaded just carries on). */
     fun play(context: Context, item: PlayItem, autoStart: Boolean = true) {
         val p = ensure(context)
-        if (current?.id == item.id && current?.uri == item.uri && p.mediaItemCount > 0) {
+        if (current?.id == item.id && current?.uri == item.uri && p.mediaItemCount > 0 && current?.playlist == item.playlist) {
             current = item     // a new queue, same video
             if (autoStart && !p.isPlaying && p.playbackState != Player.STATE_ENDED) p.play()
             return
@@ -88,9 +97,16 @@ class Playback(private val app: NexusApp) {
         endLive()
         error = ""
         current = item
-        val mi = MediaItem.Builder().setUri(item.uri).apply { if (item.hls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
-        p.setMediaItem(mi, item.startMs.coerceAtLeast(0))
-        p.repeatMode = if (app.ui.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        fun media(i: PlayItem) = MediaItem.Builder().setUri(i.uri).setMediaId(i.id).apply { if (i.hls) setMimeType(MimeTypes.APPLICATION_M3U8) }.build()
+        if (item.playlist.isNotEmpty()) {
+            // 4.5.0: the device's playlist as the player's own list (its next / previous buttons work, it carries on by itself)
+            val start = item.playlist.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+            p.setMediaItems(item.playlist.map { media(it) }, start, item.startMs.coerceAtLeast(0))
+            p.repeatMode = if (app.ui.offlineLoop) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+        } else {
+            p.setMediaItem(media(item), item.startMs.coerceAtLeast(0))
+            p.repeatMode = if (app.ui.loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        }
         p.setPlaybackSpeed(app.ui.speed)
         p.volume = if (app.ui.startMuted) 0f else 1f
         p.prepare()
@@ -125,7 +141,8 @@ class Playback(private val app: NexusApp) {
     /** Tells Currently Playing what plays here (nothing when paused or stopped). */
     private fun report(stopped: Boolean = false) {
         val item = current
-        val id = if (!stopped && item != null && item.track && item.online && player?.isPlaying == true) item.id else null
+        // 4.5.0: Radar videos ("radar:<id>") and videos saved on this device count too
+        val id = if (!stopped && item != null && (item.track || item.id.startsWith("radar:")) && player?.isPlaying == true) item.id else null
         if (!app.prefs.signedIn || !app.session.can("library.stream")) return
         app.scope.launch { runCatching { app.api.post("/api/now-playing", jo("tab" to tab, "item_id" to id)) } }
     }

@@ -6,7 +6,7 @@
 // full screen (My Settings → Mosaic view). The arrow keys (keyboards, TV remotes) move one poster
 // at a time and pick the one in the middle; Enter opens that one.
 import { t, formatNumber } from "../lib/i18n.js";
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
+import { ref, shallowRef, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import Icon from "../components/Icon.vue";
 import VideoPlayer from "../components/VideoPlayer.vue";
@@ -85,8 +85,8 @@ const cellH = computed(() => tileH.value + GAP);
 const offset = { x: 0, y: 0 };          // world position of the view's centre
 const velocity = { x: 0, y: 0 };
 let target = null;                      // {x, y}: easing towards (arrow keys, Home)
-const tiles = ref([]);
-let range = "";                         // the cells on screen last time ("i0:i1:j0:j1")
+const tiles = shallowRef([]);   // 4.5.0: plain objects (no deep reactivity for hundreds of tiles)
+let range = null;                       // the cells rendered: {i0, i1, j0, j1} (the screen plus a margin)
 // The picked tile: the one under the mouse; with the keyboard (or a TV remote) the one in the middle.
 const picked = ref(null);               // {key, i, j, item}
 let keys = false;                       // moving with the keyboard: the middle tile is picked
@@ -100,27 +100,37 @@ function place() {
   const el = layer.value;
   if (el) el.style.transform = `translate3d(${Math.round(view.value.w / 2 - offset.x)}px, ${Math.round(view.value.h / 2 - offset.y)}px, 0)`;
 }
+// 4.5.0 (smoother): the tiles are rendered for the screen plus a margin of MARGIN cell(s), and again
+// only when the screen reaches the edge of that -- not each time a row or column comes into view --
+// so pictures load before they show; tiles kept from one render to the next are the same objects.
+const MARGIN = 1;
 function layout(force = false) {
   const n = items.value.length;
-  if (!n) { tiles.value = []; range = ""; setPicked(null); return; }
+  if (!n) { tiles.value = []; range = null; setPicked(null); return; }
   const { w, h } = view.value;
   const cw = cellW.value, ch = cellH.value;
   const left = offset.x - w / 2, top = offset.y - h / 2;
   const i0 = Math.floor(left / cw), i1 = Math.ceil((left + w) / cw);
   const j0 = Math.floor(top / ch), j1 = Math.ceil((top + h) / ch);
-  const r = `${i0}:${i1}:${j0}:${j1}`;
-  if (force || r !== range) {
-    range = r;
+  const r = range;
+  if (force || !r || i0 < r.i0 || i1 > r.i1 || j0 < r.j0 || j1 > r.j1) {
+    const m = MARGIN;
+    range = { i0: i0 - m, i1: i1 + m, j0: j0 - m, j1: j1 + m };
+    const old = force ? new Map() : new Map(tiles.value.map((tl) => [tl.key, tl]));
     const out = [];
-    for (let j = j0; j <= j1; j++) {
-      for (let i = i0; i <= i1; i++) {
-        out.push({ key: `${i}:${j}`, i, j, x: i * cw - tileW.value / 2, y: j * ch - tileH.value / 2, item: itemAt(i, j) });
+    for (let j = range.j0; j <= range.j1; j++) {
+      for (let i = range.i0; i <= range.i1; i++) {
+        const key = `${i}:${j}`;
+        out.push(old.get(key) || { key, i, j, x: i * cw - tileW.value / 2, y: j * ch - tileH.value / 2, item: itemAt(i, j) });
       }
     }
     tiles.value = out;
   }
   place();
-  pick();
+  // the picked tile follows the mouse, but not while the wall moves under it: that would draw
+  // every tile again each time one passes under the mouse (picked again once it stops)
+  if (keys || !(dragging || Math.abs(velocity.x) > 4 || Math.abs(velocity.y) > 4)) pick();
+  else if (picked.value) setPicked(null);
 }
 // the cell at a point of the stage (null in the gap between tiles)
 function cellAt(px, py) {
@@ -338,7 +348,10 @@ onBeforeUnmount(() => {
 watch([cellW, cellH], ([cw, ch], [ow, oh]) => { offset.x *= cw / ow; offset.y *= ch / oh; stopGlide(); layout(true); });
 watch(() => items.value, () => layout(true));
 
-const posterOf = (it) => thumbUrl(it);
+// 4.5.0: a small copy of the thumbnail, just big enough for the poster (the server makes and keeps it)
+const SMALL = [160, 240, 320, 480, 640];
+const posterWidth = computed(() => SMALL.find((w) => w >= tileW.value * (window.devicePixelRatio || 1)) || 0);
+const posterOf = (it) => { const u = thumbUrl(it); return u && posterWidth.value ? `${u}&w=${posterWidth.value}` : u; };
 const streamUrl = (it) => `/api/library/${encodeURIComponent(it.id)}/stream`;
 const activeCount = computed(() => filterCount(state.value));
 const repeats = computed(() => items.value.length && items.value.length < total.value);
@@ -373,7 +386,9 @@ const repeats = computed(() => items.value.length && items.value.length < total.
     <div ref="stage" class="pw-stage" :class="{ hovering: picked && !idle }" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="cancel"
          @pointerleave="leave" @wheel="wheel">
       <div ref="layer" class="pw-layer" :style="{ '--tw': `${tileW}px`, '--ph': `${pictureH}px` }">
-        <div v-for="tl in tiles" :key="tl.key" class="tile" :class="{ picked: picked?.key === tl.key }"
+        <!-- 4.5.0: v-memo -- a tile already on screen isn't rendered again when others come and go -->
+        <div v-for="tl in tiles" :key="tl.key" v-memo="[tl, picked?.key === tl.key, previewing === tl.key, session.prefs.postersTitles, posterWidth]"
+             class="tile" :class="{ picked: picked?.key === tl.key }"
              :style="{ transform: `translate(${tl.x}px, ${tl.y}px)` }">
           <div class="pic">
             <img v-if="posterOf(tl.item)" :src="posterOf(tl.item)" alt="" draggable="false" decoding="async">

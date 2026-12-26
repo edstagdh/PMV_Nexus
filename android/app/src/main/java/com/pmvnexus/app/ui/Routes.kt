@@ -18,6 +18,8 @@ data class PlayItem(
     val hls: Boolean = false,
     /** The server's converting-while-you-watch session (ended when the video stops). */
     val liveSession: String = "",
+    /** 4.5.0: the device's playlist this video is part of (videos saved here, in order): played one after another. */
+    val playlist: List<PlayItem> = emptyList(),
 )
 
 /** 4.4.0: every page of the app. */
@@ -46,6 +48,8 @@ sealed interface Route {
     data class Admin(val tab: String) : Route
     data class ServerSettings(val tab: String = "") : Route
     data object SetupWizard : Route
+    /** 4.5.0: updates of the app itself. */
+    data object Updates : Route
     data class Player(val item: PlayItem) : Route
 }
 
@@ -89,6 +93,7 @@ object Places {
         Place("management", "Management", Ic.Admin, { s -> adminTabs.any { it.allowed(s) } }) { Route.Management },
         Place("server", "Server Settings", Ic.Server, { it.isAdmin }) { Route.ServerSettings() },
         Place("settings", "My Settings", Ic.Settings, { true }) { Route.MySettings },
+        Place("updates", "App updates", Ic.Refresh, { true }) { Route.Updates },
         Place("help", "Help", Ic.Help, { true }) { Route.Help() },
     )
     /** Only in the bottom bar: opens the menu. */

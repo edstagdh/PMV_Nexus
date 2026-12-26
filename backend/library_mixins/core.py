@@ -21,6 +21,7 @@ from ..config import get_settings
 from ..spellings import fold, spellings
 from ..db import LibraryDB
 from ..models import LibraryItem
+from ..now_playing import now_playing
 from .file_check import file_state
 from .. import sources
 from ._helpers import (
@@ -824,6 +825,7 @@ class CoreMixin:
             "features": self.settings.features.model_dump(),
             "faces": self.settings.faces.enabled,   # 3.14.1: the video menu's "Find faces"
             "live_convert": self.settings.playback.live_convert,   # 4.0.0: the player's 720p item only when on
+            "playing": now_playing.video_count(),   # 4.5.0: Currently Playing's badge (videos, never who)
             # Disk-space guard (disk_guard.py): the banner. No server paths here --
             # everyone gets the summary; admins see the folder in Server Settings.
             "disk": {"low": bool(self._disk.get("low")), "free_percent": self._disk.get("free_percent"),

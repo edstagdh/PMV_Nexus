@@ -6946,6 +6946,9 @@
  "On PMVHaven": [
   "ui/src/components/FilterPanel.vue"
  ],
+ "On PMVHaven (found by the Radar)": [
+  "ui/src/views/NowPlayingView.vue"
+ ],
  "On PMVStash": [
   "ui/src/components/FilterPanel.vue"
  ],
@@ -8139,6 +8142,7 @@
   "ui/src/components/AppSidebar.vue",
   "ui/src/components/admin/RadarSettings.vue",
   "ui/src/router.js",
+  "ui/src/views/NowPlayingView.vue",
   "ui/src/views/RadarView.vue",
   "ui/src/views/SettingsView.vue",
   "ui/src/views/admin/ServerSettingsView.vue",
@@ -13279,6 +13283,7 @@
   "ui/src/components/admin/NamingPattern.vue"
  ],
  "{n} videos playing": [
+  "ui/src/components/AppSidebar.vue",
   "ui/src/views/NowPlayingView.vue"
  ],
  "{n} videos renamed": [

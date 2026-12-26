@@ -83,19 +83,40 @@ fun routeForLink(link: String): Route? {
 fun PlayingScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
-    val load = rememberLoad("playing") { app.api.get("/api/now-playing").objs("items") }
+    val load = rememberLoad("playing") { app.api.get("/api/now-playing") }
     LaunchedEffect(Unit) { while (true) { delay(10_000); load.reload(quiet = true) } }
+    OnLive(match = { c -> c == null || "playing" in c }) { load.reload(quiet = true) }
     Screen(title = "Currently Playing", subtitle = "What's being watched right now") { pad ->
-        LoadView(load, Modifier.padding(pad)) { items ->
-            if (items.isEmpty()) Empty("Nothing is playing right now.", Ic.Play)
+        LoadView(load, Modifier.padding(pad)) { d ->
+            val items = d.objs("items")
+            val radar = d.objs("radar")   // 4.5.0: Radar videos being played
+            if (items.isEmpty() && radar.isEmpty()) Empty("Nothing is playing right now.", Ic.Play)
             LazyVerticalGrid(videoColumns(app.ui, false), contentPadding = ListPadding, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(items, key = { it.str("id") }) { v -> VideoCard(v) { nav.go(Route.Video(v.str("id"))) } }
+                items(radar, key = { "radar:" + it.str("id") }) { r ->
+                    Column(Modifier.clip(MaterialTheme.shapes.medium).clickable { nav.go(Route.Radar) }) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium)) {
+                            Thumb(r.str("thumbnail").ifEmpty { null }?.let { app.api.abs(it) }, Modifier.fillMaxSize())
+                            Badge("Radar", Modifier.align(Alignment.TopStart).padding(4.dp))
+                        }
+                        Text(r.str("title").ifEmpty { r.str("id") }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                        Hint(r.str("uploader"))
+                    }
+                }
             }
         }
     }
 }
 
-/** Videos saved on this device (watch without a connection). */
+/** 4.5.0: what's saved on this device in your order (the device's playlist): your order first, newer ones after. */
+fun deviceOrder(app: com.pmvnexus.app.NexusApp): List<Saved> {
+    val list = app.downloads.items.toList()
+    val byId = list.associateBy { it.video.id }
+    val order = app.ui.offlineOrder.mapNotNull { byId[it] }
+    return order + list.filter { it !in order }
+}
+
+/** Videos saved on this device (watch without a connection); 4.5.0: they're also the device's own playlist. */
 @Composable
 fun DownloadsScreen(offline: Boolean, onSignIn: () -> Unit, onRetry: () -> Unit) {
     val app = LocalApp.current
@@ -104,13 +125,43 @@ fun DownloadsScreen(offline: Boolean, onSignIn: () -> Unit, onRetry: () -> Unit)
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(1500); tick++ } }
     var confirmAll by remember { mutableStateOf(false) }
-    val list = app.downloads.items
+    var arranging by keepState("arranging") { false }
+    val list = tick.let { deviceOrder(app) }
+    fun playable(s: Saved) = app.downloads.progress(s).state == SavedState.DONE && File(s.file).isFile
+    fun itemOf(s: Saved, start: Long) = PlayItem(s.video.id, s.video.title, File(s.file).toURI().toString(), online = !offline, startMs = start)
+    /** Plays the device's playlist from `first` (or shuffled), each saved video after the other. */
+    fun playList(first: Saved?, shuffle: Boolean = false) {
+        var ready = list.filter { playable(it) }
+        if (ready.isEmpty()) { context.toast("Nothing downloaded yet"); return }
+        if (shuffle) ready = ready.shuffled()
+        val from = first?.takeIf { it in ready } ?: ready.first()
+        val start = if (first != null && app.shared.resumePlayback) app.prefs.position(from.video.id) else 0L
+        val items = ready.map { itemOf(it, 0L) }
+        nav.go(Route.Player(itemOf(from, start).copy(playlist = items)))
+    }
+    fun move(s: Saved, by: Int) {
+        val ids = list.map { it.video.id }.toMutableList()
+        val i = ids.indexOf(s.video.id); val j = i + by
+        if (i < 0 || j !in ids.indices) return
+        ids.add(j, ids.removeAt(i))
+        app.ui.offlineOrder = ids
+    }
     Screen(
         title = "On this device",
         subtitle = "${list.size} videos" + if (offline) " · offline" else "",
         actions = {
             if (offline) TextButton(onClick = onSignIn) { Text("Sign in") }
-            if (list.isNotEmpty()) OverflowMenu(listOf(MenuItem("Delete all downloads", Ic.Trash, danger = true) { confirmAll = true }))
+            if (list.isNotEmpty()) {
+                IconButton(onClick = { playList(null) }) { Icon(Ic.Play, "Play all") }
+                IconButton(onClick = { playList(null, shuffle = true) }) { Icon(Ic.Shuffle, "Shuffle") }
+                OverflowMenu(listOf(
+                    MenuItem(if (arranging) "Done arranging" else "Arrange the order", Ic.Drag) { arranging = !arranging },
+                    MenuItem(if (app.ui.offlineLoop) "Repeat the list: on" else "Repeat the list: off", Ic.Repeat) { app.ui.offlineLoop = !app.ui.offlineLoop },
+                    MenuItem("Newest first", Ic.SortDesc) { app.ui.offlineOrder = app.downloads.items.sortedByDescending { it.addedAt }.map { it.video.id } },
+                    MenuItem("By title", Ic.SortAsc) { app.ui.offlineOrder = app.downloads.items.sortedBy { it.video.title.lowercase() }.map { it.video.id } },
+                    MenuItem("Delete all downloads", Ic.Trash, danger = true) { confirmAll = true },
+                ))
+            }
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -121,14 +172,14 @@ fun DownloadsScreen(offline: Boolean, onSignIn: () -> Unit, onRetry: () -> Unit)
                 }
             }
             if (list.isEmpty()) Empty("Nothing downloaded yet. A video's ⋮ menu (or the Download button on its page) keeps it on this device, to watch without a connection.", Ic.Download)
+            else Hint(if (arranging) "Move videos up or down: this is the order the list plays in."
+                else "Your device's playlist: ▶ plays them all in this order" + (if (app.ui.offlineLoop) ", again and again" else "") + "; tapping a video plays from there.",
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(list, key = { it.video.id }) { s: Saved ->
                     val progress = tick.let { app.downloads.progress(s) }
                     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable {
-                        if (progress.state == SavedState.DONE && File(s.file).isFile) {
-                            val start = if (app.shared.resumePlayback) app.prefs.position(s.video.id) else 0L
-                            nav.go(Route.Player(PlayItem(s.video.id, s.video.title, File(s.file).toURI().toString(), online = !offline, startMs = start)))
-                        } else context.toast("Not downloaded yet")
+                        if (playable(s)) playList(s) else context.toast("Not downloaded yet")
                     }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.width(140.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
                             Thumb(s.thumb.ifEmpty { null }?.let { File(it) }, Modifier.fillMaxSize())
@@ -145,7 +196,10 @@ fun DownloadsScreen(offline: Boolean, onSignIn: () -> Unit, onRetry: () -> Unit)
                                 SavedState.FAILED -> Text("Download failed", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        IconButton(onClick = { app.downloads.remove(s.video.id) }) { Icon(Ic.Trash, "Delete from this device") }
+                        if (arranging) {
+                            IconButton(onClick = { move(s, -1) }) { Icon(Ic.ArrowUp, "Earlier") }
+                            IconButton(onClick = { move(s, 1) }) { Icon(Ic.ArrowDown, "Later") }
+                        } else IconButton(onClick = { app.downloads.remove(s.video.id) }) { Icon(Ic.Trash, "Delete from this device") }
                     }
                 }
             }

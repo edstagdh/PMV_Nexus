@@ -23,6 +23,8 @@ const taskCount = computed(() => {
   const tasks = live.summary?.tasks;
   return tasks ? tasks.active_total + tasks.queued_total : 0;
 });
+// 4.5.0: how many videos are being played right now (Currently Playing's badge; never who)
+const playingCount = computed(() => live.summary?.playing || 0);
 const collapsed = computed(() => session.prefs.sidebarCollapsed);
 // 4.2.0: My Settings -> Appearance -> Sidebar density (0-20 % tighter)
 const density = computed(() => ({ "--sb-k": String(1 - (session.prefs.sidebarCompact ?? 10) / 100) }));
@@ -93,6 +95,7 @@ function nav(fn) { emit("close"); fn?.(); }
       </router-link>
       <router-link v-if="hasPermission('live.view')" to="/playing" class="nav-item" active-class="active" :title="$t('Currently Playing')" @click="nav()">
         <Icon name="play" /><span class="label">{{ $t("Currently Playing") }}</span>
+        <span v-if="playingCount" class="count-pill playing-pill" :title="$tn('{n} video playing', '{n} videos playing', playingCount)">{{ playingCount }}</span>
       </router-link>
       <template v-if="adminLinks.length">
         <button class="nav-section nav-head section-toggle" :aria-expanded="!adminFolded" @click="savePref('adminFolded', !adminFolded)">
@@ -170,6 +173,9 @@ function nav(fn) { emit("close"); fn?.(); }
 .sidebar.collapsed .nav-section { display: none; }
 .sidebar.collapsed .brand { flex-direction: column; }
 .sidebar.collapsed .nav-item { justify-content: center; padding: 0; position: relative; }
+.playing-pill { background: var(--success, #22c55e); animation: playing-pulse 2s ease-in-out infinite; }
+@keyframes playing-pulse { 50% { box-shadow: 0 0 0 0.25rem color-mix(in srgb, var(--success, #22c55e) 25%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .playing-pill { animation: none; } }
 .sidebar.collapsed .count-pill { position: absolute; top: 2px; inset-inline-end: 0.25rem; min-width: 1rem; height: 1rem; line-height: 1rem; font-size: 0.625rem; padding: 0 0.25rem; }
 .sidebar.collapsed .add-btn { padding: 0; }
 

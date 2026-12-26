@@ -139,3 +139,45 @@ def convert_file(path: str) -> tuple[str, int, int]:
         except OSError:
             pass
     return str(dest), len(data), len(webp)
+
+
+# 4.5.0: small copies of video thumbnails for walls of many pictures (the Mosaic): a 1920-pixel
+# thumbnail decoded and scaled down dozens of times while the wall moves made it stutter.
+SMALL_WIDTHS = (160, 240, 320, 480, 640)
+SMALL_FOLDER = ".thumbs"   # inside the cache folder; Maintenance -> Untracked files leaves it alone
+
+
+def small_width(wanted: int) -> int:
+    """The smallest of SMALL_WIDTHS at least `wanted` wide (the biggest when none is)."""
+    return next((w for w in SMALL_WIDTHS if w >= wanted), SMALL_WIDTHS[-1])
+
+
+def small_thumbnail(path, width: int, cache_dir) -> Path:
+    """BLOCKING. A copy of the thumbnail `path` at most `width` pixels wide (WebP), made once and kept
+    in <cache>/.thumbs; a changed thumbnail gets a new copy and the old ones go. Returns `path` itself
+    when it's already that small or can't be read as an image."""
+    import hashlib
+    from PIL import Image, ImageOps, UnidentifiedImageError
+    path = Path(path)
+    st = path.stat()
+    key = hashlib.sha1(os.path.normcase(str(path.resolve())).encode("utf-8")).hexdigest()[:20]
+    folder = Path(cache_dir) / SMALL_FOLDER
+    out = folder / f"{key}_{width}_{st.st_mtime_ns}.webp"
+    if out.exists():
+        return out
+    try:
+        with Image.open(path) as im:
+            if im.width <= width:
+                return path
+            im.draft("RGB", (width, width))   # JPEG: decode at a smaller size straight away
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            im.thumbnail((width, width * 4), Image.LANCZOS)
+            folder.mkdir(parents=True, exist_ok=True)
+            for old in folder.glob(f"{key}_{width}_*.webp"):   # copies of the thumbnail it replaced
+                old.unlink(missing_ok=True)
+            tmp = out.with_suffix(".part")
+            im.save(tmp, "WEBP", quality=78, method=2)
+            os.replace(tmp, out)
+            return out
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, ValueError):
+        return path

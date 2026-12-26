@@ -152,7 +152,9 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   Management — played by the device's own player (mini player, picture-in-picture, swipes for brightness and volume;
   the TV remote on a TV), **downloads to watch offline**, an app lock (PIN, fingerprint or face), and its own look,
   layout and player settings per device (a few general ones shared with your account). Where you stopped carries
-  over to the browser. The APK is on each release; see [Android app](#android-app).
+  over to the browser. 4.5: what's saved on the device plays as its own playlist, and the app **updates itself** from
+  the GitHub releases (menu → App updates; Android asks you to confirm). The APK is on each release; see
+  [Android app](#android-app).
 
 ### Radar (4.0)
 - **New videos with your favourite performers:** once a day the Radar reads PMVHaven's newest uploads through its
@@ -832,6 +834,13 @@ device's settings, and `SharedUi`, the account's shared `ui` settings), `Playbac
 screen, mini player and picture-in-picture), and `ui/` with one file per area (`LibraryScreen`, `VideoScreen`,
 `PerformerScreens`, `RadarScreens`, `AdminScreens`, `ServerSettingsScreen` …). `ui/Icons.kt` is generated from the
 web's icon set.
+
+**Updates of the app (4.5.0):** the app reads this repository's published releases
+(`api.github.com/repos/edstagdh/PMV_Nexus/releases`, like the server's own update check), downloads
+`PMV-Nexus-Android-<version>.apk`, checks it against the release's `.apk.sha256` and its signature against the installed
+app's, and installs it with Android's `PackageInstaller` (permission `REQUEST_INSTALL_PACKAGES`; Android asks you to
+confirm, and may install later ones without asking on Android 12+ once the app installed the previous one itself). So
+every tagged release needs the APK attached (the Release workflow does it) and signed with your key (the secrets above).
 
 Using it: install the APK (allow installing from your browser or file manager when asked), enter your server's
 address as you open it in the browser (e.g. `192.168.1.20:8676`) and your account. On a TV, install it with a file

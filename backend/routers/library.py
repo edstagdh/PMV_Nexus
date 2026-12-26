@@ -29,7 +29,7 @@ from ..library_mixins.file_check import file_state
 from starlette.requests import ClientDisconnect
 
 from ..i18n import L
-from .. import activity, storyboard
+from .. import activity, images, storyboard
 from ..library_manager import library_manager
 from ..hardening import scrub_item
 from ..library_mixins.local_upload import UploadError
@@ -763,15 +763,21 @@ async def get_item_metadata(video_id: str, user: AuthContext = Depends(require_p
 
 
 @router.get("/api/library/{video_id}/thumbnail")
-async def get_thumbnail(video_id: str, user: AuthContext = Depends(require_permission("library.view"))):
+async def get_thumbnail(video_id: str, w: Optional[int] = Query(None, ge=1, le=4000), v: Optional[str] = None,
+                        user: AuthContext = Depends(require_permission("library.view"))):
+    """The video's thumbnail; 4.5.0: `w` = a smaller copy at least that wide (images.SMALL_WIDTHS), for walls
+    of many pictures. With `v` (it changes when the thumbnail does) the browser may keep it without asking again."""
     item = library_manager.get_item_dict(video_id)
     if not item or not item.get("thumbnail_path"):
         raise HTTPException(status_code=404, detail=L('No thumbnail available'))
     path = Path(item["thumbnail_path"])
     if not path.exists():
         raise HTTPException(status_code=404, detail=L('Thumbnail file missing on disk'))
+    if w:
+        path = await asyncio.to_thread(images.small_thumbnail, path, images.small_width(w), get_settings().cache_dir)
     media_type = mimetypes.guess_type(str(path))[0] or "image/jpeg"
-    return FileResponse(str(path), media_type=media_type)
+    headers = {"Cache-Control": "private, max-age=2592000"} if v else None
+    return FileResponse(str(path), media_type=media_type, headers=headers)
 
 
 @router.get("/api/library/{video_id}/mediainfo")

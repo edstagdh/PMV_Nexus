@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -41,6 +42,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -168,13 +170,17 @@ fun LibraryScreen(route: Route.Library) {
     var showFilters by remember { mutableStateOf(false) }
     var showSort by remember { mutableStateOf(false) }
     var smartSave by remember { mutableStateOf(false) }
+    var showSearchHelp by remember { mutableStateOf(false) }
     val picked = keep("picked") { mutableStateListOf<String>() }
     val dialogs = remember { ItemDialogState() }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
 
-    fun params(p: Int): List<Pair<String, Any?>> =
-        query.flatMap { (k, v) -> v.map { k to it } } + listOf("page" to p, "page_size" to prefs.pageSize)
+    // 4.5.0: downloaded videos only, as the web's library -- without it, videos still being added and the
+    // records of copies merged into another video (Management -> Duplicates) showed up as half-empty cards
+    fun base(): List<Pair<String, Any?>> =
+        query.flatMap { (k, v) -> v.map { k to it } } + (if (query.containsKey("statuses")) emptyList() else listOf("statuses" to "done"))
+    fun params(p: Int): List<Pair<String, Any?>> = base() + listOf("page" to p, "page_size" to prefs.pageSize)
 
     fun loadPage(p: Int, replace: Boolean = false) {
         if (loading && !replace) return
@@ -205,7 +211,7 @@ fun LibraryScreen(route: Route.Library) {
         entry.scope.launch {
             try {
                 val size = (page.coerceAtLeast(1)) * prefs.pageSize
-                val r = app.api.getQ("/api/library", query.flatMap { (k, v) -> v.map { k to it } } + listOf("page" to 1, "page_size" to size.coerceAtMost(500)))
+                val r = app.api.getQ("/api/library", base() + listOf("page" to 1, "page_size" to size.coerceAtMost(500)))
                 items.clear(); items.addAll(r.objs("items"))
                 total = r.int("total", items.size)
                 pages = ((total + prefs.pageSize - 1) / prefs.pageSize).coerceAtLeast(1)
@@ -239,12 +245,13 @@ fun LibraryScreen(route: Route.Library) {
         title = if (searching) "" else title,
         subtitle = if (searching) "" else listOfNotNull(if (total >= 0) "${Fmt.number(total.toDouble())} videos" else null,
             LibKeys.describe(query - "search").takeIf { it.isNotEmpty() }).joinToString(" · "),
+        // 4.5.0: the search box takes the title's place (it covered the menu button as one of the actions)
+        titleContent = if (searching) { {
+            SearchBox(searchText, { searchText = it }, onSearch = { query = query.with("search", searchText.trim()) },
+                onHelp = { showSearchHelp = true })
+        } } else null,
         actions = {
             if (searching) {
-                OutlinedTextField(searchText, { searchText = it }, singleLine = true, placeholder = { Text("Search…") },
-                    modifier = Modifier.weight(1f).padding(end = 4.dp),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { query = query.with("search", searchText.trim()) }))
                 IconButton(onClick = { searching = false; searchText = ""; query = query - "search" }) { Icon(Ic.X, "Close search") }
             } else {
                 IconButton(onClick = { searching = true }) { Icon(Ic.Search, "Search") }
@@ -319,6 +326,7 @@ fun LibraryScreen(route: Route.Library) {
                 }
             })
     }
+    if (showSearchHelp) SearchHelpDialog(onDismiss = { showSearchHelp = false }) { q -> searchText = q; query = query.with("search", q) }
     if (smartSave) PlaylistEditDialog(null, smartQuery = query - "page", onDismiss = { smartSave = false }) { pl -> smartSave = false; context.toast("Saved: " + pl.str("name")) }
     if (showSort) SortDialog(query, onDismiss = { showSort = false }) { k, dir ->
         var q = query.with("sort_key", k).with("sort_dir", dir)
@@ -331,10 +339,34 @@ fun LibraryScreen(route: Route.Library) {
 @Composable
 private fun SortDialog(query: LibQuery, onDismiss: () -> Unit, onPick: (String, String) -> Unit) {
     var dir by remember { mutableStateOf(query.one("sort_dir").ifEmpty { "desc" }) }
+    val key = query.one("sort_key").ifEmpty { "download_datetime" }
+    // 4.5.0: two equal halves with short words that suit the sort (they were squeezed into uneven, cut-off segments)
+    val (descLabel, ascLabel) = when (key) {
+        "download_datetime", "upload_date" -> "Newest first" to "Oldest first"
+        "title", "creator" -> "Z → A" to "A → Z"
+        "tech_duration" -> "Longest first" to "Shortest first"
+        "tech_filesize" -> "Biggest first" to "Smallest first"
+        else -> "Highest first" to "Lowest first"
+    }
     AlertDialog(onDismissRequest = onDismiss, title = { Text("Sort by") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Segments(listOf("desc" to "Highest / newest first", "asc" to "Lowest / oldest first"), dir) { dir = it }
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(Triple("desc", descLabel, Ic.SortDesc), Triple("asc", ascLabel, Ic.SortAsc)).forEach { (d, label, icon) ->
+                        val on = dir == d
+                        androidx.compose.material3.Surface(onClick = { dir = d; if (key != "random") onPick(key, d) }, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.small,
+                            color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center) {
+                                Icon(icon, null, Modifier.size(18.dp))
+                                Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                            }
+                        }
+                    }
+                }
+                Hint("The direction changes the current sort at once; tap another sort to switch to it.")
                 LibKeys.SORTS.forEach { (k, label) ->
                     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onPick(k, dir); onDismiss() }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -499,3 +531,52 @@ fun ChoiceLikeRow(label: String, value: String, onClick: () -> Unit) {
 val NoPadding = PaddingValues(0.dp)
 @Composable
 private fun Spinner() = CircularProgressIndicator()
+
+
+/** 4.5.0: the library's search box: the web's hint as its placeholder, "?" for the search tips. */
+@Composable
+fun SearchBox(text: String, onText: (String) -> Unit, onSearch: () -> Unit, onHelp: () -> Unit) {
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { if (text.isEmpty()) runCatching { focus.requestFocus() } }   // just opened: type straight away
+    OutlinedTextField(text, onText, singleLine = true,
+        placeholder = { Text("Search… (try performer:, tag:, creator:, title:)", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+        trailingIcon = { IconButton(onClick = onHelp) { Icon(Ic.Help, "Search tips") } },
+        textStyle = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.fillMaxWidth().padding(end = 4.dp).focusRequester(focus),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch() }))
+}
+
+private val SEARCH_EXAMPLES = listOf(
+    "sunset" to "Anywhere: title, creator, description, tags, performers, music",
+    "alyx star natasha" to "Every word, in any order",
+    "\"golden hour\"" to "Quotes: these words together, as written",
+    "title:sunset" to "Only in titles",
+    "creator:rhythmix" to "Only the creator's name",
+    "performer:ava" to "Performers (also model:)",
+    "tag:pmv" to "Tags",
+    "tag:avc" to "Tags containing \"avc\" anywhere",
+    "tag:4k*" to "Tags starting with 4k (* = any letters)",
+    "music:remix" to "Music credits",
+    "codec:hevc" to "Codec, any version (codec:av1*, codec:*l5.1*)",
+    "description:tracklist" to "Descriptions (also desc:)",
+)
+
+/** The web's search tips (SearchHelp.vue): tap an example to search for it. */
+@Composable
+fun SearchHelpDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss, title = { Text("Search tips") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Hint("Finds videos with every word you type, in any order; matches parts of words and ignores case (avc finds “AVC”, “H264-AVC”…). * stands for any letters within one tag or name. Start with a field name and a colon to search just that field.")
+                SEARCH_EXAMPLES.forEach { (q, what) ->
+                    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onPick(q); onDismiss() }.padding(vertical = 6.dp)) {
+                        Text(q, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                        Text(what, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Hint("Filters (tags, performers, length, quality…) are under the filter button.")
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } })
+}

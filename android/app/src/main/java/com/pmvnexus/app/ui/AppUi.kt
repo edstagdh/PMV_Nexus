@@ -125,6 +125,13 @@ private fun Shell(app: NexusApp, onSignedOut: () -> Unit) {
         val live = nav.stack.map { it.id }.toSet()
         seen.filter { it !in live }.forEach { holder.removeState(it); seen.remove(it) }
     }
+    // 4.5.0: looks for an update of the app when it's time (My Settings -> App updates); says so once per version
+    LaunchedEffect(Unit) {
+        app.updater.checkIfDue()
+        app.updater.offered()?.let { r ->
+            if (app.ui.updateToldFor != r.version) { app.ui.updateToldFor = r.version; context.toast("PMV Nexus ${r.version} is available: menu → App updates", long = true) }
+        }
+    }
     // autoplay: the page of the next video
     LaunchedEffect(Unit) {
         app.playback.onNext = { id ->
@@ -166,6 +173,15 @@ private fun Shell(app: NexusApp, onSignedOut: () -> Unit) {
     val bar = prefs.barItems.mapNotNull { Places.byKey(it) }.filter { it.allowed(app.session) }
     val tasks = app.session.summary?.optJSONObject("tasks")
     val taskCount = (tasks?.optInt("active_total") ?: 0) + (tasks?.optInt("queued_total") ?: 0)
+    // 4.5.0: videos being played right now (Currently Playing) and an update of the app waiting
+    val playingCount = app.session.summary?.optInt("playing") ?: 0
+    val update = app.updater.offered()
+    fun badgeOf(key: String): String = when {
+        key == "tasks" && taskCount > 0 -> taskCount.toString()
+        key == "playing" && playingCount > 0 -> playingCount.toString()
+        key == "updates" && update != null -> "New"
+        else -> ""
+    }
 
     CompositionLocalProvider(LocalNav provides nav, LocalShell provides Shell { scope.launch { drawer.open() } }) {
         ModalNavigationDrawer(
@@ -181,7 +197,7 @@ private fun Shell(app: NexusApp, onSignedOut: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp, bottom = 12.dp))
                         menu.forEach { p ->
-                            val badge = if (p.key == "tasks" && taskCount > 0) taskCount.toString() else ""
+                            val badge = badgeOf(p.key)
                             NavigationDrawerItem(
                                 label = { Text(p.label) },
                                 icon = { Icon(p.icon, null) },
@@ -215,8 +231,12 @@ private fun Shell(app: NexusApp, onSignedOut: () -> Unit) {
                             NavigationBarItem(
                                 selected = isPlace(top, p.key),
                                 onClick = { openPlace(p) },
-                                icon = { Icon(p.icon, null) },
-                                label = { Text(p.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                icon = {
+                                    val b = badgeOf(p.key).ifEmpty { if (p.key == "more" && update != null) "•" else "" }
+                                    if (b.isEmpty()) Icon(p.icon, null)
+                                    else androidx.compose.material3.BadgedBox(badge = { androidx.compose.material3.Badge { Text(b) } }) { Icon(p.icon, null) }
+                                },
+                                label = { FitText(p.label) },   // 4.5.0: smaller letters instead of "Connecti…"
                             )
                         }
                     }
@@ -251,6 +271,7 @@ private fun isPlace(route: Route, key: String): Boolean = when (key) {
     "server" -> route is Route.ServerSettings || route is Route.SetupWizard
     "settings" -> route is Route.MySettings
     "help" -> route is Route.Help
+    "updates" -> route is Route.Updates
     else -> false
 }
 
@@ -279,6 +300,7 @@ private fun Page(route: Route, onSignedOut: () -> Unit) {
         is Route.Admin -> AdminScreen(route.tab)
         is Route.ServerSettings -> ServerSettingsScreen(route.tab)
         Route.SetupWizard -> SetupWizardScreen()
+        Route.Updates -> UpdatesScreen()
         is Route.Player -> PlayerScreen(route.item)
     }
 }

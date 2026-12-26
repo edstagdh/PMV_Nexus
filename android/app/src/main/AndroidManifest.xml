@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 4.5.0: installing the app's own updates (Android asks each time) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android TV: no touch screen, and the TV launcher -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -37,5 +39,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!-- 4.5.0: Android's installer reports here how an update went -->
+        <receiver android:name=".InstallResult" android:exported="false" />
     </application>
 </manifest>

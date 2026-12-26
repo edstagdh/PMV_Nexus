@@ -59,6 +59,13 @@ class NowPlaying:
         with self._lock:
             return sum(1 for v in self._tabs.values() if v[2] >= cutoff)
 
+    def video_count(self) -> int:
+        """How many different videos are playing now (4.5.0: the sidebar's badge, in the live summary) --
+        like playing_count(), without sweep()'s live-update side effect."""
+        cutoff = time.time() - EXPIRE_SECONDS
+        with self._lock:
+            return len({v[0] for v in self._tabs.values() if v[2] >= cutoff})
+
     def sweep(self) -> None:
         """Drops tabs that went quiet; tells the live updates when the list changed."""
         cutoff = time.time() - EXPIRE_SECONDS

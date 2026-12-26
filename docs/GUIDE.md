@@ -903,6 +903,9 @@ tab (or after about 90 seconds without word from their player). It shows **only 
 where they are in the video or since when; the same video played by two people shows once. Click one to watch it too.
 It needs the **Currently Playing** permission (under *Watching*). New installs give it to the *user* role; on an
 existing install the admin ticks it in **Users → Roles → user** (or for a group / person).
+4.5.0: the sidebar's **Currently Playing** shows a green badge with how many videos are playing (the Android app's
+menu too). Radar videos played from the Radar (in the browser or the app) count and show too, marked **Radar**, for
+people who may see the Radar; a click opens the video on PMVHaven. Videos played from the app's downloads count as well.
 
 ### Mosaic view (4.0.0)
 
@@ -918,6 +921,9 @@ page (or plays it full screen — your choice). On a touch screen a tap picks a 
 keyboard or a TV remote, the **arrow keys** move one poster at a time and pick the one in the middle, and **Enter**
 opens it. **Esc** goes back to the library. Played full screen, a video uses the library's player (its volume,
 controls and shortcuts); **Esc** or ✕ closes it and you're back on the wall. **−** and **+** make the posters smaller or larger. The bar hides itself while you browse.
+4.5.0 (smoother): the posters load small copies of the thumbnails, just big enough for their size (the server makes
+each once and keeps it in the cache folder's `.thumbs`); the posters just outside the screen are ready before they
+come into view; and the picked poster doesn't follow the mouse while the wall moves.
 
 **My Settings → Mosaic view:** poster size and shape (wide 16 : 9 — the default, as most videos are —, tall or
 square), titles under the posters, the
@@ -1722,7 +1728,7 @@ Made for a home network or VPN. What the app does to stay safe there:
   permission" page that takes them back to the library after 5 seconds.
 - **Favorites** are private to their owner. Request bodies (which can hold passwords) are never logged.
 
-## Android app (4.3.0, the full app 4.4.0)
+## Android app (4.3.0, the full app 4.4.0, updates 4.5.0)
 
 **PMV Nexus for Android** runs on phones, tablets and Android TV (Android 8 or newer). Download
 `PMV-Nexus-Android-<version>.apk` from the release (the same page as Setup.exe) and open it on the device; Android asks
@@ -1758,10 +1764,28 @@ to allow installing from your browser or file manager the first time. On a TV, u
   **this device** only. A few general ones are **shared with your account** and so with the browser: default sort,
   related videos, resume playback, the watched bar, chip colours, Radar sort, saved searches, notifications (toasts)
   and the language.
+- **4.5.0:** the library shows only downloaded videos (as the browser: no half-empty cards of videos still being added
+  or merged into another); its search box has the browser's hint and **?** for the search tips (tap one to search for
+  it), and it no longer covers the menu button; the sort window has two equal buttons for the direction (worded for the
+  sort: newest / oldest, A → Z, longest…), which change the current sort at once; the bottom bar's names shrink to
+  fit instead of being cut off. **Connections:** tap a performer (or tag) to put them in the middle with their videos
+  as thumbnails, as in the browser — **Who they're with** adds the others in those videos, tapping someone moves them
+  to the middle, a video shows its details with **Open**, and the graph button (or Back) returns to everyone.
 - **Offline:** the download button on a video (or **Download all** on a playlist) saves it on the device (in the app's
   own folder, which other apps can't open), with Android's download notifications; it carries on when the app is
   closed. Downloaded videos play without a connection — also when signed out — and **Delete** (or Downloads → ⋮ →
   **Delete all downloads**) removes the copy; the video stays on the server.
+- **The device's playlist (4.5.0):** **On this device** is also a playlist of everything saved there: **▶** plays them
+  all, one after the other (the player's next / previous buttons work), **🔀** in a random order, and tapping a video
+  plays from there. ⋮ → **Arrange the order** (up / down), **Newest first** or **By title** sets the order, and
+  **Repeat the list** starts again at the end. The order is kept on the device.
+- **App updates (4.5.0):** menu → **App updates** shows the version on the device, your server's and the newest
+  release, and looks for a newer app on this project's GitHub releases — each time the app opens, daily (the default),
+  weekly or only when you tap ↻. **Which version**: the newest release, or the one matching your server's version.
+  **Download** fetches the APK (checked against the release's SHA-256), **Install** hands it to Android, which asks you
+  to confirm; the first time, Android asks you to allow installing from PMV Nexus. **Download by itself** fetches an
+  update in the background when one is found; **Skip it** stops the reminder for that version. An update installs only
+  over an app signed with the same key: a test-signature build needs the app removed first (the page says so).
 - **App lock** (My Settings → Lock): a **PIN** (4–12 digits, kept only as a salted hash), optionally **fingerprint or
   face**, and when to lock again (at once, or after 1, 5 or 15 minutes in the background). Five wrong PINs: wait 30
   seconds. **Hide from recent apps and screenshots** (on by default) blanks the app in the recent-apps list.

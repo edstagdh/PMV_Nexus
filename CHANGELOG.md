@@ -4,6 +4,42 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.5.0] - 2026-12-26
+<!-- summary: The Android app updates itself from the GitHub releases and plays what's saved on the device as its own playlist; Currently Playing gets a badge and counts Radar videos; a smoother Mosaic. -->
+
+### Added
+- **Android → App updates:** a page of its own (menu) with the version on the device, the server's and the newest
+  release; looks for a newer app on the project's GitHub releases (each time the app opens, daily, weekly or only when
+  asked), for the newest release or the one matching the server's version; downloads the APK with a progress bar,
+  checks it against the release's SHA-256 and its signature against the installed app's, and installs it through
+  Android's installer (it asks you to confirm). Release notes, older releases, **Skip it** and **Download by itself**.
+  The menu and the bottom bar's **More** show when an update is waiting.
+- **Android → On this device as a playlist:** play everything saved on the device one after the other (or shuffled),
+  with the player's next / previous buttons, in an order you arrange (or newest first / by title), optionally repeating.
+- **Currently Playing badge:** the sidebar (and the Android app's menu) shows how many videos are being played.
+- **Radar videos on Currently Playing:** a Radar video played in the browser or the app counts and shows (marked
+  Radar, opening on PMVHaven) for people who may see the Radar.
+- **Android → Connections:** tapping a performer (or tag) puts them in the middle with their videos as thumbnails, as
+  in the browser; "Who they're with" adds the others in those videos; tap a video for it, someone else to move them to
+  the middle.
+- **Android → library search tips:** the browser's hint in the search box and **?** with the examples.
+
+### Changed
+- **Smoother Mosaic** (browser and app): small copies of the thumbnails just big enough for the posters
+  (`/api/library/{id}/thumbnail?w=…`, made once and kept in the cache's `.thumbs`, which Untracked files leaves alone),
+  the posters just outside the screen are ready before they show, tiles already on screen aren't drawn again, and the
+  picked poster doesn't follow the mouse while the wall glides. Thumbnails with a version in their address are kept by
+  the browser for 30 days.
+- **Android → Sort window:** two equal direction buttons worded for the sort (newest / oldest, A → Z, longest…) that
+  change the current sort at once.
+- **Android → bottom bar:** names shrink to fit instead of being cut off ("Connections").
+
+### Fixed
+- **Android → library:** videos merged into another (and ones still being added) showed as half-empty cards: it shows
+  only downloaded videos now, as the browser.
+- **Android → library:** the search box covered the menu button.
+- **Currently Playing** never counted Radar videos (the Radar's player didn't report).
+
 ## [4.4.0] - 2026-12-26
 <!-- summary: The Android app becomes the whole app — native screens for almost every page, a mini player and picture-in-picture, its own look, layout and player settings — and Radar rules get names, colours and their own editor. -->
 

@@ -26,6 +26,7 @@ import { cleanEngines, grabFrame, searchFile } from "../lib/frameSearch.js";
 
 const props = defineProps({
   src: String, filename: String, itemId: String,
+  playingId: String,     // 4.5.0: what Currently Playing is told when it isn't itemId ("radar:<id>")
   autoplay: Boolean,     // start as soon as the source is ready (playlists)
   queueActive: Boolean,  // a playlist is playing: per-video loop is off so the next one can start
   resumeAt: { type: Number, default: null }, // continue from here (seconds), paused -- after a page reload
@@ -542,12 +543,14 @@ onMounted(async () => {
       if (v.videoWidth && v.videoHeight) aspect.value = `${v.videoWidth} / ${v.videoHeight}`;
     });
     v.addEventListener("ratechange", () => { if (v.playbackRate !== 1) v.playbackRate = 1; }); // no speed here
+    // 4.5.0: a Radar video counts on Currently Playing too (the caller names it: "radar:<id>")
+    if (props.playingId) stopReport = reportPlaying(v, () => props.playingId);
     emit("ready", v);
     return;
   }
   v.addEventListener("error", onMediaError);
   stopWatch = trackWatching(v, () => props.itemId);  // watched time for the Stats page
-  stopReport = reportPlaying(v, () => props.itemId); // Currently Playing (just the video, never who)
+  stopReport = reportPlaying(v, () => props.playingId || props.itemId); // Currently Playing (just the video, never who)
   stopPosition = trackPosition(v, () => props.itemId, () => props.duration); // my place in it (2.24.0)
   load(props.src);
   stallTimer = setInterval(checkStall, STALL_EVERY);

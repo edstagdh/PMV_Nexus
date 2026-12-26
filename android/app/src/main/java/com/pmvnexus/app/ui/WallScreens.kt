@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,7 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -66,7 +70,8 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /** A dot of the connections graph. */
-private class GNode(val id: String, val name: String, val gender: String, val videos: Int) { var x = 0f; var y = 0f; var vx = 0f; var vy = 0f }
+private class GNode(val id: String, val name: String, val gender: String, val videos: Int,
+                    val kind: String = "dot", val img: String = "", val vid: String = "", val pinned: Boolean = false) { var x = 0f; var y = 0f; var vx = 0f; var vy = 0f }
 private class GEdge(val a: Int, val b: Int, val shared: Int)
 private class Graph(val nodes: List<GNode>, val edges: List<GEdge>, val videos: List<JSONObject>)
 
@@ -81,6 +86,13 @@ fun ConnectionsScreen() {
     val load = rememberLoad("wall", mode) { if (mode == "tags") app.api.get("/api/tags/wall") else app.api.get("/api/performers/wall") }
     var graph by remember { mutableStateOf<Graph?>(null) }
     var selected by remember { mutableIntStateOf(-1) }
+    // 4.5.0: a performer (or tag) in the middle with their videos, as on the web (tap a dot); null = everyone
+    var focus by keepState("focus") { "" }
+    var withCo by keepState("withCo") { false }
+    if (focus.isNotEmpty() && load.data != null) {
+        FocusScreen(load.data!!, mode, focus, withCo, minShared, onWithCo = { withCo = it }, onFocus = { focus = it })
+        return
+    }
     var scale by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var frame by remember { mutableIntStateOf(0) }
@@ -132,7 +144,8 @@ fun ConnectionsScreen() {
                             var best = -1
                             var bestD = Float.MAX_VALUE
                             g.nodes.forEachIndexed { i, n -> val dx = n.x - wx; val dy = n.y - wy; val dd = dx * dx + dy * dy; if (dd < bestD) { bestD = dd; best = i } }
-                            selected = if (best >= 0 && sqrt(bestD) * scale < 40f) best else -1
+                            selected = -1
+                            if (best >= 0 && sqrt(bestD) * scale < 40f) focus = g.nodes[best].id
                         }
                     }) {
                     frame.let { }
@@ -228,10 +241,186 @@ private fun layoutStep(g: Graph, heat: Float) {
     }
     val limit = 12f * max(heat, 0.05f)
     for (a in n) {
+        if (a.pinned) continue
         a.vx -= a.x * 0.01f; a.vy -= a.y * 0.01f
         val v = sqrt(a.vx * a.vx + a.vy * a.vy)
         val s = if (v > limit) limit / v else 1f
         a.x += a.vx * s; a.y += a.vy * s
+    }
+}
+
+/** 4.5.0: someone in the middle (the web's Connections click): their videos around them as thumbnails and, with
+ * "Also who they're with", the others in those videos. Tap a video for it, another performer to put them in the middle. */
+private fun buildFocus(d: JSONObject, mode: String, focus: String, withCo: Boolean, minShared: Int): Graph? {
+    val dots = (if (mode == "tags") d.objs("tags") else d.objs("performers")).associateBy { it.str("id") }
+    val me = dots[focus] ?: return null
+    val videos = d.objs("videos")
+    val mine = videos.filter { focus in it.strs("cast") }.take(150)
+    val pairs = HashMap<String, Int>()
+    for (v in mine) for (c in v.strs("cast")) if (c != focus) pairs[c] = (pairs[c] ?: 0) + 1
+    val nodes = ArrayList<GNode>()
+    val index = HashMap<String, Int>()
+    fun add(n: GNode): Int = index.getOrPut(n.id) { nodes.add(n); nodes.size - 1 }
+    val center = add(GNode(focus, me.str("name"), me.str("gender", "unknown"), me.int("videos"), "center", me.str("photo"), pinned = true))
+    val edges = ArrayList<GEdge>()
+    for (v in mine) {
+        val vi = add(GNode("v:" + v.str("id"), v.str("title"), "", 0, "video", v.str("thumb"), v.str("id")))
+        edges += GEdge(center, vi, 1)
+        if (!withCo) continue
+        for (c in v.strs("cast")) {
+            if (c == focus || (pairs[c] ?: 0) < minShared) continue
+            val o = dots[c] ?: continue
+            edges += GEdge(vi, add(GNode(c, o.str("name"), o.str("gender", "unknown"), o.int("videos"), "dot", o.str("photo"))), 1)
+        }
+    }
+    val rnd = Random(11)
+    nodes.forEach { if (!it.pinned) { val a = rnd.nextFloat() * 6.283f; val r = 120f + rnd.nextFloat() * 160f; it.x = kotlin.math.cos(a) * r; it.y = kotlin.math.sin(a) * r } }
+    return Graph(nodes, edges, mine)
+}
+
+@Composable
+private fun FocusScreen(d: JSONObject, mode: String, focus: String, withCo: Boolean, minShared: Int, onWithCo: (Boolean) -> Unit, onFocus: (String) -> Unit) {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var graph by remember { mutableStateOf<Graph?>(null) }
+    var frame by remember { mutableIntStateOf(0) }
+    var scale by remember(focus) { mutableFloatStateOf(1f) }
+    var pan by remember(focus) { mutableStateOf(Offset.Zero) }
+    var picked by remember(focus) { mutableStateOf<JSONObject?>(null) }
+    val pictures = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
+    androidx.activity.compose.BackHandler { if (picked != null) picked = null else onFocus("") }
+    LaunchedEffect(focus, withCo, minShared) {
+        val g = withContext(Dispatchers.Default) { buildFocus(d, mode, focus, withCo, minShared) }
+        graph = g
+        g ?: return@LaunchedEffect
+        // the pictures: small copies (videos: the server's 160 px thumbnails)
+        g.nodes.filter { it.img.isNotEmpty() && it.img !in pictures }.forEach { n ->
+            launch {
+                val url = app.api.abs(n.img) + if (n.kind == "video") "&w=160" else ""
+                val req = coil.request.ImageRequest.Builder(context).data(url).size(160).allowHardware(false).build()
+                val res = app.imageLoader.execute(req)
+                res.drawable?.let { dr -> pictures[n.img] = ((dr as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: dr.toBitmap(160, 160)).asImageBitmap() }
+            }
+        }
+        for (step in 0 until 260) {
+            withContext(Dispatchers.Default) { repeat(2) { layoutStep(g, 1f - step / 280f) } }
+            frame++
+        }
+    }
+    val text = rememberTextMeasurer()
+    val labelColor = MaterialTheme.colorScheme.onSurface
+    val lineColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val tile = MaterialTheme.colorScheme.surfaceVariant
+    val g = graph
+    val me = g?.nodes?.firstOrNull()
+    Screen(
+        title = me?.name ?: "Connections",
+        subtitle = g?.let { "${it.videos.size} videos" + if (withCo) " · ${it.nodes.count { n -> n.kind == "dot" }} with them" else "" } ?: "",
+        actions = {
+            IconButton(onClick = { onFocus("") }) { Icon(Ic.Graph, "Everyone") }
+            OverflowMenu(listOf(
+                MenuItem(if (withCo) "Only their videos" else "Also who they're with", Ic.Users) { onWithCo(!withCo) },
+                MenuItem("Back to the middle", Ic.Home) { pan = Offset.Zero; scale = 1f },
+            ))
+        },
+    ) { pad ->
+        Box(Modifier.padding(pad).fillMaxSize()) {
+            if (g == null) { Loading(); return@Box }
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val w = constraints.maxWidth.toFloat()
+                val h = constraints.maxHeight.toFloat()
+                fun size(n: GNode): Float = when (n.kind) { "center" -> 46f; "video" -> 26f; else -> 18f } * scale.coerceIn(0.5f, 2.5f)
+                Canvas(Modifier.fillMaxSize()
+                    .pointerInput(g) { detectTransformGestures { _, p, zoom, _ -> scale = (scale * zoom).coerceIn(0.3f, 6f); pan += p } }
+                    .pointerInput(g, scale, pan) {
+                        detectTapGestures { tap ->
+                            val hit = g.nodes.minByOrNull { n ->
+                                val dx = w / 2 + pan.x + n.x * scale - tap.x; val dy = h / 2 + pan.y + n.y * scale - tap.y; dx * dx + dy * dy
+                            } ?: return@detectTapGestures
+                            val dx = w / 2 + pan.x + hit.x * scale - tap.x; val dy = h / 2 + pan.y + hit.y * scale - tap.y
+                            if (sqrt(dx * dx + dy * dy) > size(hit) * 1.6f + 12f) { picked = null; return@detectTapGestures }
+                            when (hit.kind) {
+                                "video" -> picked = g.videos.firstOrNull { it.str("id") == hit.vid }
+                                "dot" -> onFocus(hit.id)
+                                else -> picked = null
+                            }
+                        }
+                    }) {
+                    frame.let { }
+                    val cx = w / 2 + pan.x
+                    val cy = h / 2 + pan.y
+                    for (e in g.edges) {
+                        val a = g.nodes[e.a]; val b = g.nodes[e.b]
+                        drawLine(lineColor, Offset(cx + a.x * scale, cy + a.y * scale), Offset(cx + b.x * scale, cy + b.y * scale), strokeWidth = 1f, alpha = 0.35f)
+                    }
+                    for (n in g.nodes.asReversed()) {   // the middle one on top
+                        val r = size(n)
+                        val c = Offset(cx + n.x * scale, cy + n.y * scale)
+                        val pic = pictures[n.img]
+                        if (n.kind == "video") {
+                            val rw = r * 1.78f; val rh = r
+                            val tl = Offset(c.x - rw, c.y - rh)
+                            val sz = androidx.compose.ui.geometry.Size(rw * 2, rh * 2)
+                            if (pic != null) {
+                                val src = cropTo(pic.width, pic.height, 16f / 9f)
+                                drawImage(pic, srcOffset = src.first, srcSize = src.second, dstOffset = IntOffset(tl.x.roundToInt(), tl.y.roundToInt()),
+                                    dstSize = androidx.compose.ui.unit.IntSize(sz.width.roundToInt(), sz.height.roundToInt()))
+                            } else drawRect(tile, tl, sz)
+                            if (picked?.str("id") == n.vid) drawRect(accent, tl, sz, style = Stroke(3f))
+                        } else {
+                            val color = if (mode == "tags") parseColor(app.shared.chipColor("tag")) else parseColor(app.shared.chipColor(n.gender))
+                            if (pic != null) {
+                                val clip = androidx.compose.ui.graphics.Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, r)) }
+                                clipPath(clip) {
+                                    val src = cropTo(pic.width, pic.height, 1f)
+                                    drawImage(pic, srcOffset = src.first, srcSize = src.second, dstOffset = IntOffset((c.x - r).roundToInt(), (c.y - r).roundToInt()),
+                                        dstSize = androidx.compose.ui.unit.IntSize((r * 2).roundToInt(), (r * 2).roundToInt()))
+                                }
+                            } else drawCircle(color, r, c)
+                            drawCircle(if (n.kind == "center") accent else color, r, c, style = Stroke(if (n.kind == "center") 4f else 2f))
+                            if (n.kind == "center" || scale > 0.8f) {
+                                val layout = text.measure(n.name, TextStyle(fontSize = if (n.kind == "center") 13.sp else 11.sp, color = labelColor))
+                                drawText(layout, topLeft = Offset(c.x - layout.size.width / 2f, c.y + r + 3f))
+                            }
+                        }
+                    }
+                }
+            }
+            val v = picked
+            Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+                if (v != null) Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Thumb(v.str("thumb").ifEmpty { null }?.let { app.api.abs(it) }, Modifier.size(width = 112.dp, height = 63.dp).clip(MaterialTheme.shapes.small))
+                    Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                        Text(v.str("title"), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Hint(listOf(v.str("creator"), v.str("length")).filter { it.isNotEmpty() }.joinToString(" · "))
+                    }
+                    TextButton(onClick = { nav.go(Route.Video(v.str("id"))) }) { Text("Open") }
+                } else if (me != null) Column(Modifier.padding(14.dp)) {
+                    val co = g.videos.flatMap { it.strs("cast") }.filter { it != focus }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                    val names = (if (mode == "tags") d.objs("tags") else d.objs("performers")).associate { it.str("id") to it.str("name") }
+                    Hint("${me.videos} videos · with ${co.size} " + (if (mode == "tags") "tags" else "performers") + " · tap a video, or someone to put them in the middle")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        co.take(25).forEach { (id, n) -> names[id]?.let { nm -> Chip("$nm $n") { onFocus(id) } } }
+                    }
+                    Row {
+                        if (mode == "performers") TextButton(onClick = { nav.go(Route.Performer(me.name)) }) { Text("Profile") }
+                        TextButton(onClick = { nav.go(Route.Library(mapOf((if (mode == "tags") "tags" else "performers") to listOf(me.name)), me.name)) }) { Text("In the library") }
+                        TextButton(onClick = { onWithCo(!withCo) }) { Text(if (withCo) "Only their videos" else "Who they're with") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The middle part of a picture with this width / height ratio (like object-fit: cover). */
+private fun cropTo(w: Int, h: Int, ratio: Float): Pair<IntOffset, androidx.compose.ui.unit.IntSize> {
+    return if (w.toFloat() / h > ratio) {
+        val cw = (h * ratio).roundToInt(); IntOffset((w - cw) / 2, 0) to androidx.compose.ui.unit.IntSize(cw, h)
+    } else {
+        val ch = (w / ratio).roundToInt(); IntOffset(0, (h - ch) / 2) to androidx.compose.ui.unit.IntSize(w, ch)
     }
 }
 
@@ -287,23 +476,29 @@ fun MosaicScreen() {
                 val cols = max(1, sqrt(items.size.toDouble()).roundToInt())
                 val w = constraints.maxWidth.toFloat()
                 val h = constraints.maxHeight.toFloat()
-                val firstCol = kotlin.math.floor(-ox.value / (tileW + gap)).toInt() - 1
-                val firstRow = kotlin.math.floor(-oy.value / (tileH + gap)).toInt() - 1
+                // 4.5.0 (smoother): the wall moves as one layer (its offset is read while placing, not while
+                // composing), and the tiles are composed again only when a row or column comes into view
+                val firstCol by remember(tileW) { derivedStateOf { kotlin.math.floor(-ox.value / (tileW + gap)).toInt() - 1 } }
+                val firstRow by remember(tileH) { derivedStateOf { kotlin.math.floor(-oy.value / (tileH + gap)).toInt() - 1 } }
                 val nCols = (w / (tileW + gap)).toInt() + 3
                 val nRows = (h / (tileH + gap)).toInt() + 3
+                // a small copy of each thumbnail, just big enough (the server makes and keeps it)
+                val thumbW = listOf(160, 240, 320, 480, 640).firstOrNull { it >= tileW } ?: 0
+                Box(Modifier.offset { IntOffset(ox.value.roundToInt(), oy.value.roundToInt()) }) {
                 for (r in firstRow until firstRow + nRows) for (c in firstCol until firstCol + nCols) {
                     val idx = Math.floorMod(Math.floorMod(r, 100000) * cols + c, items.size)
                     val v = items[idx]
-                    val x = c * (tileW + gap) + ox.value
-                    val y = r * (tileH + gap) + oy.value
+                    val x = c * (tileW + gap)
+                    val y = r * (tileH + gap)
                     Column(Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.size(with(density) { tileW.toDp() }, with(density) { tileH.toDp() })
                         .clip(MaterialTheme.shapes.small).clickable { nav.go(Route.Video(v.str("id"))) }) {
                         Box(Modifier.fillMaxWidth().weight(1f)) {
-                            Thumb(if (v.optBoolean("thumbnail_path")) app.api.thumb(v.str("id"), v.str("thumbnail_updated_at")) else null, Modifier.fillMaxSize())
+                            Thumb(if (v.optBoolean("thumbnail_path")) app.api.thumb(v.str("id"), v.str("thumbnail_updated_at"), thumbW) else null, Modifier.fillMaxSize())
                         }
                         if (titles) Text(v.str("title"), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(horizontal = 4.dp, vertical = 3.dp))
                     }
+                }
                 }
             }
         }

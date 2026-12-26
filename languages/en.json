@@ -4,7 +4,7 @@
   "name": "English",
   "native": "English",
   "direction": "ltr",
-  "version": "4.4.0"
+  "version": "4.5.0"
  },
  "messages": {
   " (thorough)": " (thorough)",
@@ -2223,6 +2223,7 @@
   "on its way already — see Tasks": "on its way already — see Tasks",
   "On more than {pct} % of the videos, so they'd join almost everything:": "On more than {pct} % of the videos, so they'd join almost everything:",
   "On PMVHaven": "On PMVHaven",
+  "On PMVHaven (found by the Radar)": "On PMVHaven (found by the Radar)",
   "On PMVStash": "On PMVStash",
   "on schedule": "on schedule",
   "On the site": "On the site",

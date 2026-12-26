@@ -78,6 +78,19 @@ class DevicePrefs(context: Context) {
     var loop: Boolean get() = b("loop", false); set(v) = write("loop", v)
     var controllerTimeout: Int get() = i("controllerTimeout", 3, 1, 15); set(v) = write("controllerTimeout", v)
 
+    // ---- 4.5.0: updates of the app (GitHub releases)
+    var updateCheck: String get() = s("updateCheck", "daily", listOf("open", "daily", "weekly", "never")); set(v) = write("updateCheck", v)
+    /** "newest" release, or the one matching the "server"'s version. */
+    var updateTarget: String get() = s("updateTarget", "newest", listOf("newest", "server")); set(v) = write("updateTarget", v)
+    var autoDownload: Boolean get() = b("autoDownload", false); set(v) = write("autoDownload", v)
+    var lastUpdateCheck: Long get() = read().optLong("lastUpdateCheck", 0L); set(v) = write("lastUpdateCheck", v)
+    var skippedVersion: String get() = s("skippedVersion", ""); set(v) = write("skippedVersion", v)
+    var updateToldFor: String get() = s("updateToldFor", ""); set(v) = write("updateToldFor", v)
+
+    // ---- 4.5.0: the device's own playlist of what's saved on it (ids in your order; new ones at the end)
+    var offlineOrder: List<String> get() = list("offlineOrder", emptyList()); set(v) = write("offlineOrder", v)
+    var offlineLoop: Boolean get() = b("offlineLoop", false); set(v) = write("offlineLoop", v)
+
     companion object {
         val THEMES = listOf("dark", "amoled", "light", "system")
         val HEX = Regex("^#[0-9A-Fa-f]{6}$")
