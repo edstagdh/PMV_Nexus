@@ -791,7 +791,9 @@ to that run as artifacts. To build on a Windows PC instead: install Inno Setup 6
 
 ### Android app
 The app is in `android/` (Kotlin, Jetpack Compose). The **Release** workflow's `android` job builds it with Gradle
-8.11.1 and JDK 17 on GitHub's Ubuntu runner (no Gradle wrapper is kept in the repository); its version is `VERSION`
+8.11.1 and JDK 17 on GitHub's Ubuntu runner (no Gradle wrapper is kept in the repository). Libraries come from Google's
+Maven and Google's mirror of Maven Central, and Maven Central itself only for what the mirror lacks, as Maven Central
+refuses GitHub's shared runners when they ask too much ("429 Too Many Requests"). Its version is `VERSION`
 (4.3.0 → version code 40300). A failed Android build never stops the Windows release — the release then comes
 without the APK.
 

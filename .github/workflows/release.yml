@@ -79,7 +79,14 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: gradle --no-daemon --stacktrace assembleRelease
+        # 4.3.1: libraries come from Google's mirror of Maven Central (android/settings.gradle.kts), as Maven Central
+        # rate-limits GitHub's runners; a failed download is tried once more after a minute.
+        run: |
+          gradle --no-daemon --stacktrace assembleRelease || {
+            echo "::warning::The Android build failed; trying once more in 60 s (a download may have been refused)"
+            sleep 60
+            gradle --no-daemon --stacktrace assembleRelease
+          }
 
       - name: Name it, its SHA-256 and its signature
         run: |

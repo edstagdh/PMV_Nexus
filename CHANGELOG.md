@@ -4,6 +4,13 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.3.1] - 2026-12-26
+
+### Fixed
+- **The Release workflow's Android build failed before compiling anything:** Maven Central answered GitHub's runner
+  with "429 Too Many Requests" (it rate-limits shared runners). The app's libraries now come from Google's mirror of
+  Maven Central, with Maven Central only as the fallback, and a failed build is tried once more after a minute.
+
 ## [4.3.0] - 2026-12-26
 <!-- summary: An Android app for phones, tablets and TV, a Radar that watches tags, uploaders and creators, PMVStash edits, WebP thumbnails, file names to your pattern and a setup wizard. -->
 
