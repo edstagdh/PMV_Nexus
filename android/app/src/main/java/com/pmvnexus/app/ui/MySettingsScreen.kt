@@ -127,20 +127,32 @@ fun MySettingsScreen(onSignedOut: () -> Unit) {
                         }
                     }
                     "player" -> {
-                        SectionTitle("This device")
-                        SwitchRow("Swipe for brightness and volume", prefs.gestures, hint = "Touch screens; not on a TV.") { prefs.gestures = it }
+                        // 4.6.0: in groups, autoplay first
+                        SectionTitle("Playing (this device)")
+                        SwitchRow("Autoplay", prefs.autoplayNext, hint = "Plays the next video by itself when one ends: in a playlist, or the related videos.") { prefs.autoplayNext = it }
+                        SwitchRow("Loop a video", prefs.loop, hint = "The player's loop button changes it for the video playing.") { prefs.loop = it }
+                        SwitchRow("Start muted", prefs.startMuted) { prefs.startMuted = it }
+                        ChoiceRow("Speed", prefs.speed.toString(), listOf("0.5", "0.75", "1.0", "1.25", "1.5", "2.0").map { it to "${it}×" }) { prefs.speed = it.toFloat() }
+                        ChoiceRow("Quality", prefs.quality, listOf("original" to "The original file", "720" to "Converted while watching (smaller)"),
+                            hint = "Converting needs the server's \"converting while watching\" switched on.") { prefs.quality = it }
+                        SectionTitle("Touch")
+                        SwitchRow("Swipe the player down for the mini-player", prefs.swipeToMini, hint = "On a video's page; swipe up for full screen.") { prefs.swipeToMini = it }
+                        SwitchRow("Swipe for brightness and volume", prefs.gestures, hint = "Full screen, touch screens; not on a TV.") { prefs.gestures = it }
                         ChoiceRow("Brightness on the", prefs.brightnessSide, listOf("left" to "Left half (volume right)", "right" to "Right half (volume left)")) { prefs.brightnessSide = it }
                         ChoiceRow("Double tap left / right skips", prefs.doubleTapSeek.toString(), listOf("0" to "Off", "5" to "5 s", "10" to "10 s", "15" to "15 s", "30" to "30 s")) { prefs.doubleTapSeek = it.toInt() }
                         ChoiceRow("Skip buttons", prefs.seekStep.toString(), listOf("5", "10", "15", "30", "60").map { it to "$it s" }) { prefs.seekStep = it.toInt() }
-                        ChoiceRow("Speed", prefs.speed.toString(), listOf("0.5", "0.75", "1.0", "1.25", "1.5", "2.0").map { it to "${it}×" }) { prefs.speed = it.toFloat() }
-                        SwitchRow("Play the next video by itself", prefs.autoplayNext, hint = "In a playlist, or the related videos.") { prefs.autoplayNext = it }
-                        SwitchRow("Loop a video", prefs.loop) { prefs.loop = it }
-                        SwitchRow("Start muted", prefs.startMuted) { prefs.startMuted = it }
+                        SectionTitle("Screen and phone")
+                        SwitchRow("Keep the screen on while a video plays", prefs.keepScreenOn, hint = "Also in the mini-player.") { prefs.keepScreenOn = it }
+                        ChoiceRow("Ask \"Are you still there?\"", prefs.stillThereMinutes.toString(),
+                            listOf("0" to "Never", "30" to "After 30 minutes", "60" to "After 1 hour", "90" to "After 1½ hours", "120" to "After 2 hours", "180" to "After 3 hours"),
+                            hint = "After that long playing without a touch; no answer within a minute pauses the video.") { prefs.stillThereMinutes = it.toInt() }
+                        SwitchRow("Pause when the phone is turned face down", prefs.faceDownPause, hint = "Like silencing a call; only while a video plays.") { prefs.faceDownPause = it }
                         ChoiceRow("Full screen turns", prefs.orientation, listOf("video" to "To suit the video", "landscape" to "Always landscape", "sensor" to "With the phone", "keep" to "Not at all")) { prefs.orientation = it }
-                        ChoiceRow("Quality", prefs.quality, listOf("original" to "The original file", "720" to "Converted while watching (smaller)"),
-                            hint = "Converting needs the server's \"converting while watching\" switched on.") { prefs.quality = it }
                         SwitchRow("Keep playing in a small window", prefs.pip, hint = "When you leave the app during a full-screen video.") { prefs.pip = it }
                         SliderRow("Controls hide after", prefs.controllerTimeout.toFloat(), 1f..15f, steps = 13, format = { "${it.toInt()} s" }) { prefs.controllerTimeout = it.toInt() }
+                        SectionTitle("Mosaic")
+                        ChoiceRow("A tap on a poster", prefs.mosaicTap, listOf("preview" to "Plays its preview (a second tap opens it)", "open" to "Opens it")) { prefs.mosaicTap = it }
+                        SwitchRow("Previews with sound", prefs.mosaicSound) { prefs.mosaicSound = it }
                         SectionTitle("Shared with the web pages (your account)")
                         SwitchRow("Continue where I left off", shared.resumePlayback) { share("resumePlayback", it) }
                     }
@@ -152,10 +164,10 @@ fun MySettingsScreen(onSignedOut: () -> Unit) {
                         InfoRow("This app", appVersion(context))
                         InfoRow("Server version", app.live.serverVersion)
                         if (app.session.can("self.password_reset")) GhostButton("Change my password", icon = Ic.Key) { pwDialog = true }
-                        GhostButton("Sign out", icon = Ic.Logout, modifier = Modifier.padding(top = 8.dp)) {
-                            entry.task(context) { app.api.signOut(); onSignedOut() }
-                        }
-                        SectionTitle("On this device")
+                        var askSignOut by remember { mutableStateOf(false) }
+                        GhostButton("Sign out", icon = Ic.Logout, modifier = Modifier.padding(top = 8.dp)) { askSignOut = true }
+                        if (askSignOut) SignOutDialog(onDismiss = { askSignOut = false }, onSignedOut = onSignedOut)
+                        SectionTitle("This device")
                         InfoRow("Downloaded videos", "${app.downloads.items.size}")
                         GhostButton("Reset this device's settings", icon = Ic.Refresh) { resetAsk = true }
                     }
@@ -293,4 +305,31 @@ private fun PasswordDialog(onDismiss: () -> Unit) {
             }) { Text("Change") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+
+/** 4.6.0: signing out keeps the downloads (they play signed out too) unless you tick to delete them. */
+@Composable
+fun SignOutDialog(onDismiss: () -> Unit, onSignedOut: () -> Unit) {
+    val app = LocalApp.current
+    val entry = LocalEntry.current
+    val context = LocalContext.current
+    val n = app.downloads.items.size
+    var wipe by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss, title = { Text("Sign out?") },
+        text = {
+            Column {
+                Text(if (n == 0) "You can sign in again with your account." else "Your $n downloaded videos stay on this device and still play without signing in, unless you delete them.",
+                    style = MaterialTheme.typography.bodyMedium)
+                if (n > 0) SwitchRow("Also delete the $n downloads", wipe) { wipe = it }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = {
+            onDismiss()
+            entry.task(context) {
+                if (wipe) { app.playback.stop(); app.downloads.removeAll(); app.ui.offlineOrder = emptyList() }
+                app.api.signOut(); onSignedOut()
+            }
+        }) { Text("Sign out") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } })
 }

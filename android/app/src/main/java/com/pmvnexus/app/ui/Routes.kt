@@ -12,6 +12,8 @@ data class PlayItem(
     val startMs: Long,
     /** The next videos (a playlist, the related ones): ids, played after this one when autoplay is on. */
     val queue: List<String> = emptyList(),
+    /** 4.6.0: the playlist the queue comes from (empty: related videos). */
+    val queueName: String = "",
     /** Where you stop is saved (a library video; not a Radar video). */
     val track: Boolean = true,
     /** An HLS stream (the Radar's, or one the server converts while you watch). */
@@ -26,7 +28,8 @@ data class PlayItem(
 sealed interface Route {
     /** query: the library's filters ("tags" -> [..], "search" -> [".."], ...); title: what the bar says. */
     data class Library(val query: Map<String, List<String>> = emptyMap(), val title: String = "") : Route
-    data class Video(val id: String, val startAt: Double? = null, val queue: List<String> = emptyList()) : Route
+    /** 4.6.0: queueName = the playlist being played (its queue shows on the page); empty = related videos. */
+    data class Video(val id: String, val startAt: Double? = null, val queue: List<String> = emptyList(), val queueName: String = "") : Route
     data object Performers : Route
     data class Performer(val name: String) : Route
     data object Playlists : Route
@@ -85,7 +88,7 @@ object Places {
         Place("mosaic", "Mosaic", Ic.Posters, { it.can("library.view") }) { Route.Mosaic },
         Place("radar", "Radar", Ic.Radar, { it.can("radar.view") }) { Route.Radar },
         Place("playing", "Currently Playing", Ic.Play, { it.can("live.view") }) { Route.Playing },
-        Place("downloads", "On this device", Ic.Download, { true }) { Route.Downloads },
+        Place("downloads", "Downloads", Ic.Download, { true }) { Route.Downloads },
         Place("add", "Add videos", Ic.Plus, { it.can("videos.add") }) { Route.Add },
         Place("upload", "Upload", Ic.Upload, { it.can("videos.upload") }) { Route.Upload },
         Place("tasks", "Tasks", Ic.Tasks, { it.can("tasks.view") }) { Route.Tasks },

@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pmvnexus.app.Api
 import com.pmvnexus.app.NexusApp
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.text.withStyle
 import com.pmvnexus.app.Session
 import com.pmvnexus.app.dbl
 import com.pmvnexus.app.num
@@ -135,20 +137,16 @@ fun VideoCard(item: JSONObject, modifier: Modifier = Modifier, selected: Boolean
                             .padding(horizontal = 8.dp, vertical = 3.dp))
                 }
             }
+            // 4.6.0: every card the same height -- the progress bar over the picture's edge, two lines of title
+            // and one line under it always (empty or not)
             if (item.str("status") == "downloading") {
-                LinearProgressIndicator(progress = { ((item.num("progress_percent") ?: 0.0) / 100.0).toFloat() }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { ((item.num("progress_percent") ?: 0.0) / 100.0).toFloat() }, modifier = Modifier.fillMaxWidth().height(3.dp).offset(y = (-3).dp))
             }
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = if (menu.isEmpty()) 10.dp else 0.dp)) {
-                    Text(item.title(), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val sub = buildList {
-                        if ("creator" in shows) item.makers().firstOrNull()?.let { add(it) }
-                        if ("performers" in shows) item.strs("performers").take(2).joinToString(", ").takeIf { it.isNotEmpty() }?.let { add(it) }
-                        if ("views" in shows) item.obj("site_stats")?.num("views")?.let { add(Fmt.compact(it) + " views") }
-                        if ("added" in shows) item.num("created_at")?.let { add(Fmt.ago(it)) }
-                    }
-                    if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(item.title(), style = MaterialTheme.typography.titleSmall, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(cardLine(app, item, shows, MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, minLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (menu.isNotEmpty() && !selecting) OverflowMenu(menu)
             }
@@ -177,9 +175,11 @@ fun VideoRow(item: JSONObject, modifier: Modifier = Modifier, selected: Boolean 
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text(item.title(), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(item.makers().firstOrNull(), Fmt.quality(item.str("tech_resolution")).takeIf { it.isNotEmpty() },
-                item.str("tech_filesize").takeIf { it.isNotEmpty() }).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // 4.6.0: the creator and performers in their colours, as on the cards
+            Text(cardLine(app, item, listOf("creator", "performers"), MaterialTheme.colorScheme.onSurfaceVariant), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val tech = listOfNotNull(Fmt.quality(item.str("tech_resolution")).takeIf { it.isNotEmpty() }, item.str("tech_filesize").takeIf { it.isNotEmpty() }).joinToString(" · ")
+            if (tech.isNotEmpty()) Text(tech, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             item.workStatus()?.let { (label, kind) ->
                 Text(label, style = MaterialTheme.typography.labelSmall, color = if (kind == "failed") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, maxLines = 1)
             }
@@ -276,3 +276,26 @@ fun SelectionBar(count: Int, onClear: () -> Unit, onAll: () -> Unit, actions: Li
 val RelatedThumb = 128
 @Composable
 fun Gap(h: Int = 8) = Box(Modifier.size(h.dp))
+
+
+/** 4.6.0: the line under a card's title: the creator and the performers in their own colours (My Settings ->
+ *  Look -> Coloured badges; else the theme's), then views and when it was added. */
+@Composable
+fun cardLine(app: NexusApp, item: JSONObject, shows: List<String>, plain: Color): androidx.compose.ui.text.AnnotatedString {
+    val creatorColor = if (app.shared.chipColorsOn) parseColor(app.shared.chipColor("creator")) else MaterialTheme.colorScheme.primary
+    val others = if (app.shared.chipColorsOn) null else MaterialTheme.colorScheme.tertiary
+    return androidx.compose.ui.text.buildAnnotatedString {
+        var first = true
+        fun sep() { if (!first) withStyle(androidx.compose.ui.text.SpanStyle(color = plain)) { append(" · ") }; first = false }
+        if ("creator" in shows) item.makers().firstOrNull()?.let { c -> sep(); withStyle(androidx.compose.ui.text.SpanStyle(color = creatorColor, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { append(c) } }
+        if ("performers" in shows) item.strs("performers").take(3).takeIf { it.isNotEmpty() }?.let { names ->
+            sep()
+            names.forEachIndexed { i, n ->
+                if (i > 0) withStyle(androidx.compose.ui.text.SpanStyle(color = plain)) { append(", ") }
+                withStyle(androidx.compose.ui.text.SpanStyle(color = others ?: performerColor(app, n))) { append(n) }
+            }
+        }
+        if ("views" in shows) item.obj("site_stats")?.num("views")?.let { sep(); withStyle(androidx.compose.ui.text.SpanStyle(color = plain)) { append(Fmt.compact(it) + " views") } }
+        if ("added" in shows) item.num("created_at")?.let { sep(); withStyle(androidx.compose.ui.text.SpanStyle(color = plain)) { append(Fmt.ago(it)) } }
+    }
+}

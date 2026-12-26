@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4.6.0: a lower bar under the video (the player's own 60 dp bar took a third of a phone's inline player). -->
+<resources>
+    <dimen name="exo_styled_bottom_bar_height">44dp</dimen>
+    <dimen name="exo_styled_bottom_bar_margin_top">2dp</dimen>
+    <dimen name="exo_styled_bottom_bar_time_padding">6dp</dimen>
+    <dimen name="exo_styled_progress_margin_bottom">38dp</dimen>
+    <dimen name="exo_small_icon_height">40dp</dimen>
+    <dimen name="exo_small_icon_width">40dp</dimen>
+    <dimen name="exo_small_icon_padding_horizontal">9dp</dimen>
+    <dimen name="exo_small_icon_padding_vertical">9dp</dimen>
+    <color name="exo_bottom_bar_background">#80000000</color>
+</resources>

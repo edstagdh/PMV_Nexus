@@ -84,11 +84,12 @@ fun PlaylistsScreen() {
 /** Plays a playlist from the start (or shuffled): its first video's page, the rest as the queue. */
 suspend fun playPlaylist(app: com.pmvnexus.app.NexusApp, nav: Nav, id: String, shuffle: Boolean, startId: String? = null) {
     val p = app.api.get("/api/playlists/${Api.enc(id)}")
+    p.objs("items").forEach { app.playback.known[it.str("id")] = it }   // 4.6.0: titles for the queue
     var ids = p.objs("items").filter { it.isDone() }.map { it.str("id") }
     if (shuffle) ids = ids.shuffled()
     if (startId != null) ids = ids.dropWhile { it != startId }
     val first = ids.firstOrNull() ?: throw Exception("Nothing to play in this playlist")
-    nav.go(Route.Video(first, queue = ids.drop(1)))
+    nav.go(Route.Video(first, queue = ids.drop(1), queueName = p.str("name").ifEmpty { "Playlist" }))
 }
 
 @Composable
@@ -172,7 +173,8 @@ fun PlaylistScreen(id: String) {
                             VideoRow(v, thumbWidth = 120, menu = if (reorder) emptyList() else itemActions(v, dialogs) + if (canEdit && manual) listOf(MenuItem("Remove from this playlist", Ic.X) {
                                 entry.task(context, "Removed from the playlist") { app.api.post("/api/playlists/${Api.enc(id)}/items/remove", jo("item_ids" to listOf(v.str("id")))); load.reload(quiet = true) }
                             }) else emptyList()) {
-                                if (v.isDone()) nav.go(Route.Video(v.str("id"), queue = items.drop(i + 1).filter { it.isDone() }.map { it.str("id") }))
+                                items.forEach { app.playback.known[it.str("id")] = it }
+                                if (v.isDone()) nav.go(Route.Video(v.str("id"), queue = items.drop(i + 1).filter { it.isDone() }.map { it.str("id") }, queueName = pl.str("name").ifEmpty { "Playlist" }))
                             }
                         }
                         if (reorder) {

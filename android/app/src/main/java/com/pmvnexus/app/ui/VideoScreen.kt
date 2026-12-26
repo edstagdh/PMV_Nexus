@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -105,7 +107,7 @@ fun VideoScreen(route: Route.Video) {
     // start playing once it can play (the same video already playing carries on)
     LaunchedEffect(id, playable) {
         if (!playable || item == null) return@LaunchedEffect
-        if (app.playback.current?.id == id) { app.playback.current?.let { app.playback.play(context, it.copy(queue = route.queue.ifEmpty { it.queue })) }; return@LaunchedEffect }
+        if (app.playback.current?.id == id) { app.playback.current?.let { app.playback.play(context, it.copy(queue = route.queue.ifEmpty { it.queue }, queueName = route.queueName.ifEmpty { it.queueName })) }; return@LaunchedEffect }
         val saved = app.downloads.find(id)
         val local = saved != null && app.downloads.playable(saved)
         val serverPos = item.obj("watch")?.let { w -> if (w.dbl("dur") > 0 && w.dbl("pos") / w.dbl("dur") < 0.95) w.dbl("pos") else 0.0 } ?: 0.0
@@ -123,7 +125,7 @@ fun VideoScreen(route: Route.Video) {
                 if (r.str("playlist").isNotEmpty()) { uri = app.api.abs(r.str("playlist")); hls = true; sid = r.str("session") }
             }
         }
-        app.playback.play(context, PlayItem(id, item.title(), uri, online = true, startMs = start, queue = q, hls = hls, liveSession = sid))
+        app.playback.play(context, PlayItem(id, item.title(), uri, online = true, startMs = start, queue = q, queueName = route.queueName, hls = hls, liveSession = sid))
     }
     DisposableEffect(id) {
         app.playback.onPage = id
@@ -180,6 +182,9 @@ private fun VideoBody(item: JSONObject, meta: VideoMeta?, playable: Boolean, aro
                 }
             }
         }
+        // 4.6.0: playing a playlist: what's next, to jump to, take out or move
+        val cur = app.playback.current
+        if (cur != null && cur.id == id && cur.queueName.isNotEmpty()) item { QueuePanel(cur.queueName, cur.queue) }
         item {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                 Text(item.title(), style = MaterialTheme.typography.titleLarge)
@@ -205,7 +210,7 @@ private fun VideoBody(item: JSONObject, meta: VideoMeta?, playable: Boolean, aro
                         Chip("Playlist", icon = Ic.Playlist) { dialogs.open("playlist", item) }
                         if (app.session.can("library.stream")) {
                             val saved = app.downloads.find(id)
-                            Chip(if (saved == null) "Download" else "On this device", icon = Ic.Download, selected = saved != null) {
+                            Chip(if (saved == null) "Download" else "Downloaded", icon = Ic.Download, selected = saved != null) {
                                 if (saved == null) runCatching { app.downloads.start(com.pmvnexus.app.VideoItem.fromJson(item)) }
                                     .onSuccess { context.toast("Downloading — see the notifications") }.onFailure { context.toast(it.message ?: "Couldn't start", long = true) }
                                 else nav.go(Route.Downloads)
@@ -415,3 +420,46 @@ fun FacesPanel(item: JSONObject) {
 
 /** Number of related videos to ask for. */
 fun Int.atLeast(n: Int) = if (this < n) n else this
+
+
+/** 4.6.0: the playlist being played: the videos after this one (the playback's queue). */
+@Composable
+private fun QueuePanel(name: String, queue: List<String>) {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    var open by keepState("queueOpen") { true }
+    // titles and thumbnails: from the playlist they came from, else asked for (a few at a time)
+    val missing = queue.take(40).filter { it !in app.playback.known }
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(missing) {
+        missing.take(12).forEach { mid -> runCatching { app.playback.known[mid] = app.api.get("/api/library/${Api.enc(mid)}") }; tick++ }
+    }
+    Surface(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(10.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ic.Playlist, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Hint(if (queue.isEmpty()) "This is the last video" else "${queue.size} more" + if (app.ui.autoplayNext) "" else " · autoplay is off")
+                }
+                TextButton(onClick = { app.playback.clearPlaylist() }) { Text("Stop the playlist") }
+                Icon(if (open) Ic.ArrowUp else Ic.ArrowDown, if (open) "Hide" else "Show", Modifier.size(18.dp))
+            }
+            if (open) tick.let {
+                queue.take(40).forEachIndexed { i, qid ->
+                    val v = app.playback.known[qid]
+                    Row(Modifier.fillMaxWidth().clickable { nav.replace(Route.Video(qid, queue = queue.drop(i + 1), queueName = name)) }.padding(vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("${i + 1}", modifier = Modifier.width(24.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Box(Modifier.width(88.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) { Thumb(v?.thumbUrl(app.api), Modifier.fillMaxSize()) }
+                        Text(v?.title() ?: "…", maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                        IconButton(onClick = { app.playback.setQueue(queue.toMutableList().also { l -> if (i > 0) l.add(i - 1, l.removeAt(i)) }) }, enabled = i > 0) { Icon(Ic.ArrowUp, "Earlier", Modifier.size(18.dp)) }
+                        IconButton(onClick = { app.playback.setQueue(queue.filterIndexed { j, _ -> j != i }) }) { Icon(Ic.X, "Take out", Modifier.size(18.dp)) }
+                    }
+                }
+                if (queue.size > 40) Hint("…and ${queue.size - 40} more")
+            }
+        }
+    }
+}

@@ -163,6 +163,21 @@ jobs:
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
 
+      - name: Fetch the Android APK
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: PMV-Nexus-Android-${{ env.APP_VERSION }}
+          path: dist/android
+
+      # 4.6.0: Setup.exe ships the APK too (runtime\android), so phones get the app and its updates from the server
+      - name: Put the APK in Setup.exe
+        if: needs.android.result == 'success'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer/windows/build/android | Out-Null
+          Copy-Item "dist/android/PMV-Nexus-Android-$env:APP_VERSION.apk*" installer/windows/build/android/
+
       - name: Build Setup.exe
         shell: pwsh
         run: |
@@ -173,13 +188,6 @@ jobs:
           $exe = "installer/windows/build/out/PMV-Nexus-Setup-$env:APP_VERSION.exe"
           (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() + "  " + (Split-Path $exe -Leaf) |
             Out-File -Encoding ascii "$exe.sha256"
-
-      - name: Fetch the Android APK
-        if: needs.android.result == 'success'
-        uses: actions/download-artifact@v4
-        with:
-          name: PMV-Nexus-Android-${{ env.APP_VERSION }}
-          path: dist/android
 
       # 4.3.0: Setup.exe and the APK to VirusTotal; the results go into the release notes. Needs the repository
       # secret VIRUSTOTAL_API_KEY (a free account's key); skipped when not set. Never fails the release.
@@ -220,7 +228,8 @@ jobs:
                     "**Linux / macOS:** download the source code below and run ``./install.sh``."
           if (Test-Path "dist/android/PMV-Nexus-Android-$env:APP_VERSION.apk") {
             $notes += "`n**Android (phone, tablet, TV):** download ``PMV-Nexus-Android-$env:APP_VERSION.apk`` and open it " +
-                      "(allow installing from your browser or file manager when asked)."
+                      "(allow installing from your browser or file manager when asked). Your server offers it too " +
+                      "(**Help -> About -> Android app**), and the app updates itself from your server."
             if ("${{ needs.android.outputs.signed }}" -ne "yes") {
               $notes += " This build has a test signature: remove the old app before installing it."
             }

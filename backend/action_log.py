@@ -193,6 +193,7 @@ _LABELS = {
     "set_backup_password": "Change the backup password",
     "save_backup_settings": "Backups: settings (split size, backup before installing)",
     "check_for_update": "Check for updates",
+    "android_app_fetch": "Get the Android app from GitHub",
     "capture_snapshot_now": "Stats snapshot",
     "clear": "Clear notifications",
     "delete_notification": "Delete a notification",

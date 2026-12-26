@@ -847,6 +847,9 @@
  "and": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "Android app": [
+  "ui/src/views/HelpView.vue"
+ ],
  "And…": [
   "ui/src/components/radar/RadarWatch.vue"
  ],
@@ -2472,6 +2475,9 @@
  "Couldn't copy the link": [
   "ui/src/views/RadarView.vue"
  ],
+ "Couldn't get the Android app: {why}": [
+  "backend/routers/android.py"
+ ],
  "Couldn't get the details of {title}": [
   "backend/library_mixins/download_worker.py"
  ],
@@ -3012,6 +3018,9 @@
  ],
  "Download queue position": [
   "ui/src/views/TasksView.vue"
+ ],
+ "Download the app ({size})": [
+  "ui/src/views/HelpView.vue"
  ],
  "Download the matching entries as JSON Lines (one JSON object per line)": [
   "ui/src/views/admin/LogsView.vue"
@@ -4162,8 +4171,20 @@
  "Get it back: keep both": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Get it from GitHub now": [
+  "ui/src/views/HelpView.vue"
+ ],
  "Get languages from GitHub": [
   "ui/src/components/LanguageSettings.vue"
+ ],
+ "Get version {version} from GitHub": [
+  "ui/src/views/HelpView.vue"
+ ],
+ "Getting it…": [
+  "ui/src/views/HelpView.vue"
+ ],
+ "Getting the Android app from GitHub": [
+  "backend/routers/android.py"
  ],
  "Getting the photos of {name}": [
   "backend/library_mixins/photo_picks.py"
@@ -6761,6 +6782,9 @@
  ],
  "not there yet": [
   "ui/src/views/admin/MaintenanceView.vue"
+ ],
+ "not this server's version ({version})": [
+  "ui/src/views/HelpView.vue"
  ],
  "Not used": [
   "ui/src/components/admin/ProxyPanel.vue"
@@ -9499,6 +9523,9 @@
  "several on PMVStash with this name — pick on the site": [
   "ui/src/components/scenes/SceneDraftDialog.vue"
  ],
+ "SHA-256": [
+  "ui/src/views/HelpView.vue"
+ ],
  "Shape": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -10534,6 +10561,9 @@
  "The admin role always has every permission": [
   "backend/routers/users.py"
  ],
+ "The Android app is on the server now": [
+  "ui/src/views/HelpView.vue"
+ ],
  "The app": [
   "ui/src/views/admin/MonitoringView.vue"
  ],
@@ -10905,6 +10935,12 @@
  ],
  "The score is how alike two faces are (0–100; 36 is where OpenCV says “the same person”). Faces from the same photo shoot score in the 60s and up; small, blurred or turned faces score lower. Each face counts for one performer only — the one it looks most like — and a face of a performer the video already lists suggests nobody else. Changing what's read reads every video again at the next scan; changing the matching only compares again. Not them is never asked again for that video.": [
   "ui/src/views/admin/FacesView.vue"
+ ],
+ "The server doesn't have the Android app": [
+  "backend/routers/android.py"
+ ],
+ "The server doesn't have the app (Setup.exe brings it; install.sh and the daily update check get it from GitHub).": [
+  "ui/src/views/HelpView.vue"
  ],
  "The server is low on disk space — uploads wait until there's room again": [
   "backend/library_mixins/local_upload.py"

@@ -4,6 +4,43 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.6.0] - 2026-12-26
+<!-- summary: The server keeps the Android app (Setup.exe ships it), so phones install and update it from the server; and many Android player and library improvements. -->
+
+### Added
+- **The Android app from your server:** the server keeps the APK of its version (`runtime/android`): Setup.exe ships
+  it, install.sh and the daily update check get it from the version's GitHub release (checked against its SHA-256),
+  `python -m Tools.get_android_app` by hand. **Help → About → Android app** downloads it (and admins can get it from
+  GitHub now). The app updates from your server first (My Settings → App updates → Get updates from: your server, else
+  GitHub / only your server / only GitHub), so phones without internet can update; the server passes on what its own
+  update check knows of GitHub.
+- **Android → playlists while playing:** the video page shows the playlist's queue (jump, take out, move up, stop
+  the playlist); full screen shows the device playlist's place with the same choices.
+- **Android → pause when turned face down** (while playing; My Settings → Player).
+- **Android → the screen stays on while a video plays** (also in the mini-player), and **"Are you still there?"**
+  after a long time without a touch (1½ hours by default; 30 minutes to 3 hours or never), pausing when nobody
+  answers within a minute.
+- **Android → swipe the player down** on a video's page: the video carries on in the mini-player; up: full screen.
+- **Android → Mosaic:** a tap plays the poster's preview (looping until it leaves the screen), a second tap opens it;
+  sound optional.
+- **Android → Connections:** a picked video's thumbnail fades into its preview and back.
+- **Android → Downloads:** the room they take and what's free on the device.
+- **Android → signing out** can also delete the downloads.
+
+### Changed
+- **Android → "On this device" is now "Downloads".**
+- **Android → player:** a lower bar under the video, a loop button (and shuffle / loop all for a playlist), the
+  gear's empty "Audio" entry gone; the mini-player is half as high again.
+- **Android → library:** all cards the same height; the creator and the performers in their colours (cards and list).
+- **Android → My Settings → Player** in groups, Autoplay first.
+- **Android → Connections:** thumbnails grow with the zoom (and are sharper).
+- A downloaded app update is deleted once it's installed.
+- `.gitignore`: your IDE's project files; `android/.gitignore`: Kotlin's `.kotlin/` folder.
+
+### Security
+- Dependabot's alert for Pillow (GHSA-rr9w-vmjp-9cg9, ImageMath integer divide / modulo): PMV Nexus never uses
+  `ImageMath`, so it can't be reached here; no Pillow release with the fix was available yet (Pillow stays 13.0.0).
+
 ## [4.5.0] - 2026-12-26
 <!-- summary: The Android app updates itself from the GitHub releases and plays what's saved on the device as its own playlist; Currently Playing gets a badge and counts Radar videos; a smoother Mosaic. -->
 

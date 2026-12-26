@@ -1735,6 +1735,10 @@ Made for a home network or VPN. What the app does to stay safe there:
 to allow installing from your browser or file manager the first time. On a TV, use a file manager app or
 `adb install`.
 
+- **From your server (4.6.0):** the server keeps the app of its own version — Setup.exe brings it, and on Linux /
+  macOS install.sh (and the server's daily update check) gets it from GitHub. In the browser on the phone, open
+  **Help → About → Android app → Download the app**: no GitHub or internet needed, only the server. Admins can also
+  **Get it from GitHub now** there.
 - **Sign in** with your server's address — as you open PMV Nexus in the browser, e.g. `192.168.1.20:8676` (`http://`
   is added when you leave it out; `https://` works too, also with your own certificate installed on the device) — and
   your account. It stays signed in as long as a sign-in in the browser lasts. What you see follows your account's
@@ -1771,16 +1775,39 @@ to allow installing from your browser or file manager the first time. On a TV, u
   fit instead of being cut off. **Connections:** tap a performer (or tag) to put them in the middle with their videos
   as thumbnails, as in the browser — **Who they're with** adds the others in those videos, tapping someone moves them
   to the middle, a video shows its details with **Open**, and the graph button (or Back) returns to everyone.
+- **4.6.0:**
+  - **Player:** a lower bar, the gear has the speed (the empty "Audio" entry is gone), and a **loop** button
+    (a playlist: shuffle, and loop all too).
+  - **Mini-player:** swipe the video page's player **down** and the video carries on in the mini-player (half as high
+    again as before); swipe **up** for full screen.
+  - **Screen:** stays on while a video plays (also in the mini-player); after a long time without a touch (1½ hours by
+    default) **Are you still there?** asks, and pauses the video when nobody answers within a minute.
+  - **Turned face down**, the phone pauses the video (as it silences a call).
+  - **Playlists:** playing a playlist shows its queue on the video page (jump to a video, take one out, move it up,
+    stop the playlist); the device's playlist shows **n / total** in full screen, for the same.
+  - **Mosaic:** a tap plays the poster's preview, again and again until it leaves the screen, and a second tap opens
+    it (or a tap opens it, as before), with or without sound.
+  - **Connections:** a performer's video thumbnails grow with the zoom, and a picked video's thumbnail fades into
+    its preview and back.
+  - **Library:** cards are all the same height; the creator and the performers show in their colours.
+  - All of these are in **My Settings → Player**, grouped (Autoplay first).
 - **Offline:** the download button on a video (or **Download all** on a playlist) saves it on the device (in the app's
   own folder, which other apps can't open), with Android's download notifications; it carries on when the app is
   closed. Downloaded videos play without a connection — also when signed out — and **Delete** (or Downloads → ⋮ →
   **Delete all downloads**) removes the copy; the video stays on the server.
-- **The device's playlist (4.5.0):** **On this device** is also a playlist of everything saved there: **▶** plays them
+- **Signing out** keeps the downloads (they still play signed out) unless you tick **Also delete the downloads**
+  (4.6.0). **Removing the app** deletes everything it kept: downloads, settings, the sign-in and any downloaded
+  update (Android removes an app's own folders; backups of the app are off). A downloaded update is deleted once
+  it's installed.
+- **Downloads (4.6.0, was "On this device"):** shows how much room the downloads take, and what's free on the device.
+- **The device's playlist (4.5.0):** **Downloads** is also a playlist of everything saved there: **▶** plays them
   all, one after the other (the player's next / previous buttons work), **🔀** in a random order, and tapping a video
   plays from there. ⋮ → **Arrange the order** (up / down), **Newest first** or **By title** sets the order, and
   **Repeat the list** starts again at the end. The order is kept on the device.
-- **App updates (4.5.0):** menu → **App updates** shows the version on the device, your server's and the newest
-  release, and looks for a newer app on this project's GitHub releases — each time the app opens, daily (the default),
+- **App updates (4.5.0; from your server 4.6.0):** menu → **App updates** shows the version on the device, your
+  server's, the app your server keeps and the newest release. **Get updates from**: your server, else GitHub (the
+  default), only your server (phones without internet: the server also tells what GitHub's newest release is, from
+  its own update check), or only GitHub. It looks for a newer app — each time the app opens, daily (the default),
   weekly or only when you tap ↻. **Which version**: the newest release, or the one matching your server's version.
   **Download** fetches the APK (checked against the release's SHA-256), **Install** hands it to Android, which asks you
   to confirm; the first time, Android asks you to allow installing from PMV Nexus. **Download by itself** fetches an

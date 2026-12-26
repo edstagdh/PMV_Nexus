@@ -25,7 +25,9 @@ import java.util.concurrent.TimeUnit
 
 /** A release of the app on GitHub that has an APK. */
 data class AppRelease(val version: String, val name: String, val notes: String, val page: String, val publishedAt: String,
-                      val apkUrl: String, val apkName: String, val apkSize: Long, val shaUrl: String?)
+                      val apkUrl: String, val apkName: String, val apkSize: Long, val shaUrl: String?,
+                      /** 4.6.0: the APK kept on your server (downloaded from it, signed in; its SHA-256 given here). */
+                      val fromServer: Boolean = false, val sha256: String = "")
 
 /**
  * 4.5.0: updates for the app itself. Looks at this project's GitHub releases (published ones only, as the
@@ -37,6 +39,10 @@ data class AppRelease(val version: String, val name: String, val notes: String, 
 class Updater(private val app: NexusApp) {
     var checking by mutableStateOf(false); private set
     var releases by mutableStateOf<List<AppRelease>>(emptyList()); private set
+    /** 4.6.0: the APK kept on your server, and what the server's own update check knows of GitHub. */
+    var onServer by mutableStateOf<AppRelease?>(null); private set
+    var serverKnowsLatest by mutableStateOf(""); private set
+    var serverError by mutableStateOf(""); private set
     var lastError by mutableStateOf(""); private set
     var downloading by mutableStateOf(false); private set
     var progress by mutableFloatStateOf(0f); private set
@@ -48,11 +54,32 @@ class Updater(private val app: NexusApp) {
     private val client = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
     private val folder get() = File(app.cacheDir, "updates").apply { mkdirs() }
 
+    init {   // 4.6.0: a downloaded update that's installed now (or older) isn't kept
+        runCatching {
+            File(app.cacheDir, "updates").listFiles()?.forEach { f ->
+                val v = Regex("PMV-Nexus-Android-([0-9.]+)\\.apk").find(f.name)?.groupValues?.get(1)
+                if (f.name.endsWith(".part") || (v != null && compare(v, installed) <= 0)) f.delete()
+            }
+        }
+    }
+
     val installed: String get() = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "0"
+
+    /** Every APK that may be offered, by "Get updates from": your server's and / or GitHub's, newest first
+     *  (your server's first of two of the same version: no internet needed). */
+    fun candidates(): List<AppRelease> {
+        val local = onServer?.let { listOf(it) }.orEmpty()
+        val list = when (app.ui.updateSource) {
+            "server" -> local
+            "github" -> releases
+            else -> local + releases.filter { r -> local.none { it.version == r.version } }
+        }
+        return list.sortedWith { a, b -> compare(b.version, a.version) }
+    }
 
     /** The release to offer: the newest, or the server's version when that's chosen (and it exists). */
     fun target(): AppRelease? {
-        val list = releases
+        val list = candidates()
         if (app.ui.updateTarget == "server") {
             val sv = app.live.serverVersion ?: return list.firstOrNull()
             return list.firstOrNull { it.version == sv }
@@ -73,9 +100,33 @@ class Updater(private val app: NexusApp) {
         if (app.ui.autoDownload && offered() != null && ready == null) runCatching { download() }
     }
 
+    /** 4.6.0: the APK kept on your server (Help -> About on the web), when signed in and reachable. */
+    private suspend fun checkServer() {
+        if (!app.prefs.signedIn) { onServer = null; return }
+        try {
+            val d = app.api.get("/api/android/app")
+            val a = d.optJSONObject("app")
+            onServer = a?.let {
+                AppRelease(it.optString("version"), "On your server", "", "", "", app.api.abs(d.optString("download", "/api/android/app.apk")),
+                    it.optString("name"), it.optLong("size"), null, fromServer = true, sha256 = it.optString("sha256"))
+            }
+            serverKnowsLatest = d.optJSONObject("github")?.optString("latest").orEmpty().let { if (it == "null") "" else it }
+            serverError = ""
+        } catch (e: Exception) {
+            serverError = e.message ?: e.javaClass.simpleName
+        }
+    }
+
     suspend fun check() {
         if (checking) return
         checking = true
+        if (app.ui.updateSource != "github") checkServer()
+        if (app.ui.updateSource == "server") {   // your server only: no internet needed
+            app.ui.lastUpdateCheck = System.currentTimeMillis()
+            lastError = serverError
+            checking = false
+            return
+        }
         try {
             val body = withContext(Dispatchers.IO) {
                 client.newCall(Request.Builder().url(RELEASES).header("Accept", "application/vnd.github+json").build()).execute().use { r ->
@@ -108,7 +159,9 @@ class Updater(private val app: NexusApp) {
             app.ui.lastUpdateCheck = System.currentTimeMillis()
             lastError = ""
         } catch (e: Exception) {
-            lastError = e.message ?: e.javaClass.simpleName
+            // no internet is fine when your server has the app
+            lastError = if (onServer != null) "" else e.message ?: e.javaClass.simpleName
+            if (onServer != null) app.ui.lastUpdateCheck = System.currentTimeMillis()
         } finally {
             checking = false
         }
@@ -125,7 +178,8 @@ class Updater(private val app: NexusApp) {
             val file = withContext(Dispatchers.IO) {
                 folder.listFiles()?.forEach { it.delete() }   // earlier downloads
                 val part = File(folder, rel.apkName + ".part")
-                client.newCall(Request.Builder().url(rel.apkUrl).build()).execute().use { r ->
+                val http = if (rel.fromServer) app.api.streamClient else client   // your server: signed in
+                http.newCall(Request.Builder().url(rel.apkUrl).build()).execute().use { r ->
                     if (!r.isSuccessful) throw IllegalStateException("The download failed (${r.code})")
                     val body = r.body ?: throw IllegalStateException("The download was empty")
                     val total = body.contentLength().takeIf { it > 0 } ?: rel.apkSize
@@ -145,6 +199,7 @@ class Updater(private val app: NexusApp) {
                         }
                     }
                     val hash = digest.digest().joinToString("") { "%02x".format(it) }
+                    if (rel.sha256.length == 64 && rel.sha256.lowercase() != hash) { part.delete(); throw IllegalStateException("The download doesn't match the server's SHA-256: not installed") }
                     rel.shaUrl?.let { url ->
                         val want = client.newCall(Request.Builder().url(url).build()).execute().use { s -> s.body?.string().orEmpty() }
                             .trim().split(Regex("\\s+")).firstOrNull()?.lowercase().orEmpty()

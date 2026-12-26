@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -147,7 +149,7 @@ fun DownloadsScreen(offline: Boolean, onSignIn: () -> Unit, onRetry: () -> Unit)
         app.ui.offlineOrder = ids
     }
     Screen(
-        title = "On this device",
+        title = "Downloads",   // 4.6.0: the usual name (it was "On this device")
         subtitle = "${list.size} videos" + if (offline) " · offline" else "",
         actions = {
             if (offline) TextButton(onClick = onSignIn) { Text("Sign in") }
@@ -169,6 +171,32 @@ fun DownloadsScreen(offline: Boolean, onSignIn: () -> Unit, onRetry: () -> Unit)
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Not connected to your server — your downloads still play.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = onRetry) { Text("Try again") }
+                }
+            }
+            // 4.6.0: how much room the downloads take, and what's left on the device
+            if (list.isNotEmpty()) tick.let {
+                val used = list.sumOf { s -> File(s.file).takeIf { it.isFile }?.length() ?: 0L }
+                val dir = context.getExternalFilesDir("videos")
+                val free = dir?.let { d -> runCatching { android.os.StatFs(d.path).availableBytes }.getOrNull() }
+                val total = dir?.let { d -> runCatching { android.os.StatFs(d.path).totalBytes }.getOrNull() }
+                Surface(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Column(Modifier.padding(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("${list.count { playable(it) }} downloaded · ${Fmt.bytes(used.toDouble())}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                            if (free != null) Text("${Fmt.bytes(free.toDouble())} free", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (total != null && total > 0 && free != null) {
+                            val usedShare = (used.toFloat() / total).coerceIn(0f, 1f)
+                            val otherShare = ((total - free - used).toFloat() / total).coerceIn(0f, 1f - usedShare)
+                            Row(Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                if (usedShare > 0f) Box(Modifier.fillMaxHeight().weight(usedShare.coerceAtLeast(0.005f)).background(MaterialTheme.colorScheme.primary))
+                                if (otherShare > 0f) Box(Modifier.fillMaxHeight().weight(otherShare).background(MaterialTheme.colorScheme.outline))
+                                val rest = 1f - usedShare.coerceAtLeast(0.005f) - otherShare
+                                if (rest > 0f) Box(Modifier.fillMaxHeight().weight(rest))
+                            }
+                            Hint("Downloads · other apps and files · free, of ${Fmt.bytes(total.toDouble())} on this device")
+                        }
+                    }
                 }
             }
             if (list.isEmpty()) Empty("Nothing downloaded yet. A video's ⋮ menu (or the Download button on its page) keeps it on this device, to watch without a connection.", Ic.Download)

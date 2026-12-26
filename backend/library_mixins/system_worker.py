@@ -139,6 +139,9 @@ class SystemWorkerMixin:
             logger.warning("Update check failed: {}", result["error"])
         self.update_notices(result)
         await self.prune_installer_backups()   # 3.13.0: once a day with the update check
+        if not result.get("error"):            # 4.6.0: the server's version of the Android app, for phones to get here
+            from .. import android_app
+            await android_app.ensure_current()
         return result
 
     async def prune_installer_backups(self) -> int:

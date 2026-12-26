@@ -30,7 +30,21 @@ class MainActivity : FragmentActivity() {
         locked.value = app.prefs.hasPin
         applySecureWindow()
         takeShare(intent)
-        setContent { NexusTheme(app.ui) { AppUi(app, this) } }
+        setContent {
+            // 4.6.0: the screen stays on while a video plays (page, full screen or mini-player; My Settings -> Player)
+            val playing = app.playback.playing
+            androidx.compose.runtime.LaunchedEffect(playing) {
+                if (playing && app.ui.keepScreenOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+            NexusTheme(app.ui) { AppUi(app, this) }
+        }
+    }
+
+    /** 4.6.0: any touch or key: someone is there (the "Are you still there?" question waits). */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        app.playback.touched()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

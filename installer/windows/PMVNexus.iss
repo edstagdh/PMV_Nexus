@@ -79,6 +79,9 @@ Source: "app.ico"; DestDir: "{app}\installer"; Flags: ignoreversion
 ; "pythonw" (3.2.0; installer\windows\launcher, built by build_launcher.ps1). 3.7.0: a copy in
 ; .venv\Scripts (InstallAfterFiles) runs Python itself, so the running app is "PMV Nexus" too.
 Source: "build\PMVNexus.exe"; DestDir: "{app}"; Flags: ignoreversion
+; The Android app of this version (4.6.0), for phones to install and update from the server; the Release
+; workflow puts it in installer\windows\build\android (none in a build without it).
+Source: "build\android\*.apk*"; DestDir: "{app}\runtime\android"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "build\PMVNexusService.exe"; DestDir: "{app}\runtime\service"; Flags: ignoreversion; Tasks: service
 Source: "PMVNexusService.xml"; DestDir: "{app}\runtime\service"; Flags: ignoreversion; Tasks: service
 ; Closes a running app before an update (PrepareToInstall), run from {tmp} with the installed app's Python (2.33.0).
@@ -119,6 +122,8 @@ Filename: "{app}\PMVNexus.exe"; Parameters: "-m Tools.open_app --page /help/chan
 Type: filesandordirs; Name: "{app}\backend"
 Type: filesandordirs; Name: "{app}\frontend"
 Type: filesandordirs; Name: "{app}\Tools"
+; 4.6.0: the previous version's Android app (only this version's is kept)
+Type: files; Name: "{app}\runtime\android\PMV-Nexus-Android-*"
 Type: filesandordirs; Name: "{app}\userscript"
 Type: filesandordirs; Name: "{app}\docs"
 Type: filesandordirs; Name: "{app}\languages"
@@ -136,6 +141,8 @@ Type: filesandordirs; Name: "{app}\runtime"
 Type: filesandordirs; Name: "{app}\backend"
 Type: filesandordirs; Name: "{app}\frontend"
 Type: filesandordirs; Name: "{app}\Tools"
+; 4.6.0: the previous version's Android app (only this version's is kept)
+Type: files; Name: "{app}\runtime\android\PMV-Nexus-Android-*"
 Type: filesandordirs; Name: "{app}\userscript"
 Type: filesandordirs; Name: "{app}\docs"
 Type: filesandordirs; Name: "{app}\languages"

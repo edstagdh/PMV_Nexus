@@ -53,6 +53,11 @@ set +e
 "$VPY" -m Tools.get_face_models >/dev/null 2>&1 || say "      The face models couldn't be downloaded now (Faces won't work until they are): run  .venv/bin/python -m Tools.get_face_models  later."
 set -e
 
+# ---- 2a+. The Android app (4.6.0): kept with the server so phones get it (and its updates) from here -----
+set +e
+"$VPY" -m Tools.get_android_app >/dev/null 2>&1 || say "      The Android app couldn't be downloaded now (the server's daily update check tries again; or run  .venv/bin/python -m Tools.get_android_app)."
+set -e
+
 # ---- 2b. An update: what it changes in the library (3.12.0) ---------------------------
 if [ -f config.yaml ]; then
   set +e

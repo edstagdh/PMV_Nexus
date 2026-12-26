@@ -835,6 +835,14 @@ screen, mini player and picture-in-picture), and `ui/` with one file per area (`
 `PerformerScreens`, `RadarScreens`, `AdminScreens`, `ServerSettingsScreen` …). `ui/Icons.kt` is generated from the
 web's icon set.
 
+**The app from your server (4.6.0):** the server keeps the APK of its own version in `runtime/android`
+(`backend/android_app.py`): Setup.exe ships it (the Release workflow builds the APK first and puts it in the
+installer), and install.sh, the daily update check or `python -m Tools.get_android_app` download it from that
+version's release, checked against its `.apk.sha256`. `GET /api/android/app` tells its version and SHA-256 (and what
+the server's update check knows of GitHub), `GET /api/android/app.apk` serves it (signed in), and
+`POST /api/android/app/fetch` (admins) gets it now; Help → About shows it with a download button. The app updates
+from your server first, so phones without internet can update too.
+
 **Updates of the app (4.5.0):** the app reads this repository's published releases
 (`api.github.com/repos/edstagdh/PMV_Nexus/releases`, like the server's own update check), downloads
 `PMV-Nexus-Android-<version>.apk`, checks it against the release's `.apk.sha256` and its signature against the installed

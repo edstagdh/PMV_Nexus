@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -297,8 +298,8 @@ private fun FocusScreen(d: JSONObject, mode: String, focus: String, withCo: Bool
         // the pictures: small copies (videos: the server's 160 px thumbnails)
         g.nodes.filter { it.img.isNotEmpty() && it.img !in pictures }.forEach { n ->
             launch {
-                val url = app.api.abs(n.img) + if (n.kind == "video") "&w=160" else ""
-                val req = coil.request.ImageRequest.Builder(context).data(url).size(160).allowHardware(false).build()
+                val url = app.api.abs(n.img) + if (n.kind == "video") "&w=320" else ""   // 4.6.0: sharp when zoomed in
+                val req = coil.request.ImageRequest.Builder(context).data(url).size(320).allowHardware(false).build()
                 val res = app.imageLoader.execute(req)
                 res.drawable?.let { dr -> pictures[n.img] = ((dr as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: dr.toBitmap(160, 160)).asImageBitmap() }
             }
@@ -331,7 +332,8 @@ private fun FocusScreen(d: JSONObject, mode: String, focus: String, withCo: Bool
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val w = constraints.maxWidth.toFloat()
                 val h = constraints.maxHeight.toFloat()
-                fun size(n: GNode): Float = when (n.kind) { "center" -> 46f; "video" -> 26f; else -> 18f } * scale.coerceIn(0.5f, 2.5f)
+                // 4.6.0: pictures grow with the zoom as much as the spaces between them
+                fun size(n: GNode): Float = when (n.kind) { "center" -> 46f; "video" -> 26f; else -> 18f } * scale
                 Canvas(Modifier.fillMaxSize()
                     .pointerInput(g) { detectTransformGestures { _, p, zoom, _ -> scale = (scale * zoom).coerceIn(0.3f, 6f); pan += p } }
                     .pointerInput(g, scale, pan) {
@@ -391,7 +393,9 @@ private fun FocusScreen(d: JSONObject, mode: String, focus: String, withCo: Bool
             val v = picked
             Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
                 if (v != null) Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Thumb(v.str("thumb").ifEmpty { null }?.let { app.api.abs(it) }, Modifier.size(width = 112.dp, height = 63.dp).clip(MaterialTheme.shapes.small))
+                    // 4.6.0: the thumbnail, then its preview fading in and out
+                    PreviewOver(v.str("thumb").ifEmpty { null }?.let { app.api.abs(it) }, app.api.preview(v.str("id")),
+                        Modifier.size(width = 160.dp, height = 90.dp).clip(MaterialTheme.shapes.small), loop = false)
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text(v.str("title"), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Hint(listOf(v.str("creator"), v.str("length")).filter { it.isNotEmpty() }.joinToString(" · "))
@@ -436,6 +440,7 @@ fun MosaicScreen() {
     val ui = app.shared.ui
     var shuffle by keepState("shuffle") { ui.str("postersOrder") == "shuffle" }
     var size by keepState("size") { ui.int("postersSize", 300).coerceIn(120, 480) * 0.6f }
+    var previewCell by remember { mutableStateOf<Pair<Int, Int>?>(null) }   // 4.6.0: the poster playing its preview
     val shape = ui.str("postersShape", "wide")
     val titles = ui.optBoolean("postersTitles", true)
     val load = rememberLoad("posters", shuffle) {
@@ -484,6 +489,12 @@ fun MosaicScreen() {
                 val nRows = (h / (tileH + gap)).toInt() + 3
                 // a small copy of each thumbnail, just big enough (the server makes and keeps it)
                 val thumbW = listOf(160, 240, 320, 480, 640).firstOrNull { it >= tileW } ?: 0
+                // 4.6.0: a tap plays the poster's preview (looping) and a second tap opens it (My Settings -> Player ->
+                // Mosaic); the preview stops when its poster leaves the screen
+                LaunchedEffect(firstCol, firstRow, nCols, nRows) {
+                    val cell = previewCell
+                    if (cell != null && (cell.first !in firstCol + 1 until firstCol + nCols - 1 || cell.second !in firstRow + 1 until firstRow + nRows - 1)) previewCell = null
+                }
                 Box(Modifier.offset { IntOffset(ox.value.roundToInt(), oy.value.roundToInt()) }) {
                 for (r in firstRow until firstRow + nRows) for (c in firstCol until firstCol + nCols) {
                     val idx = Math.floorMod(Math.floorMod(r, 100000) * cols + c, items.size)
@@ -491,9 +502,16 @@ fun MosaicScreen() {
                     val x = c * (tileW + gap)
                     val y = r * (tileH + gap)
                     Column(Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.size(with(density) { tileW.toDp() }, with(density) { tileH.toDp() })
-                        .clip(MaterialTheme.shapes.small).clickable { nav.go(Route.Video(v.str("id"))) }) {
+                        .clip(MaterialTheme.shapes.small).clickable {
+                            if (app.ui.mosaicTap == "open" || previewCell == (c to r)) { previewCell = null; nav.go(Route.Video(v.str("id"))) }
+                            else previewCell = c to r
+                        }) {
+                        val thumb = if (v.optBoolean("thumbnail_path")) app.api.thumb(v.str("id"), v.str("thumbnail_updated_at"), thumbW) else null
                         Box(Modifier.fillMaxWidth().weight(1f)) {
-                            Thumb(if (v.optBoolean("thumbnail_path")) app.api.thumb(v.str("id"), v.str("thumbnail_updated_at"), thumbW) else null, Modifier.fillMaxSize())
+                            if (previewCell == (c to r)) {
+                                PreviewOver(thumb, app.api.preview(v.str("id")), Modifier.fillMaxSize(), loop = true, sound = app.ui.mosaicSound)
+                                Box(Modifier.matchParentSize().border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small))
+                            } else Thumb(thumb, Modifier.fillMaxSize())
                         }
                         if (titles) Text(v.str("title"), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.fillMaxWidth().background(Color(0xFF111111)).padding(horizontal = 4.dp, vertical = 3.dp))

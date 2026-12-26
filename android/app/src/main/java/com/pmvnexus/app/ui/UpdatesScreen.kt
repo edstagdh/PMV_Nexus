@@ -61,7 +61,9 @@ fun UpdatesScreen() {
                 Column {
                     InfoRow("On this device", up.installed)
                     InfoRow("Your server", app.live.serverVersion ?: "—")
-                    InfoRow("Newest release", up.releases.firstOrNull()?.version ?: if (up.checking) "Looking…" else "—")
+                    InfoRow("App on your server", up.onServer?.version ?: if (up.checking) "Looking…" else "—")
+                    InfoRow("Newest release", up.releases.firstOrNull()?.version ?: up.serverKnowsLatest.ifEmpty { if (up.checking) "Looking…" else "—" }
+                        + if (up.releases.isEmpty() && up.serverKnowsLatest.isNotEmpty()) " (as your server knows)" else "")
                     if (prefs.lastUpdateCheck > 0) Hint("Checked " + Fmt.ago(prefs.lastUpdateCheck / 1000.0))
                     app.live.serverVersion?.let { sv ->
                         val d = Updater.compare(up.installed, sv)
@@ -83,7 +85,7 @@ fun UpdatesScreen() {
                         }
                     }
                 }
-                offer != null -> Panel("Version ${offer.version} is available", subtitle = listOfNotNull(offer.publishedAt.take(10).ifEmpty { null },
+                offer != null -> Panel("Version ${offer.version} is available", subtitle = listOfNotNull(if (offer.fromServer) "from your server" else "from GitHub", offer.publishedAt.take(10).ifEmpty { null },
                     if (offer.apkSize > 0) Fmt.bytes(offer.apkSize.toDouble()) else null).joinToString(" · ")) {
                     Column {
                         if (Updater.compare(offer.version, up.installed) < 0) Hint("This is older than the app you have: it matches your server's version.")
@@ -92,7 +94,7 @@ fun UpdatesScreen() {
                             Hint("Downloading… ${(up.progress * 100).toInt()} %")
                         } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PrimaryButton("Download") { scope.launch { runCatching { up.download(offer) } } }
-                            GhostButton("What's new") { notesOf = offer }
+                            if (!offer.fromServer || up.releases.any { it.version == offer.version }) GhostButton("What's new") { notesOf = up.releases.firstOrNull { it.version == offer.version } ?: offer }
                             if (prefs.skippedVersion != offer.version) GhostButton("Skip it") { prefs.skippedVersion = offer.version }
                         }
                         if (prefs.skippedVersion == offer.version) Hint("Skipped: you won't be told about this version again (a newer one will show).")
@@ -109,9 +111,10 @@ fun UpdatesScreen() {
             Panel("When and what") {
                 Column {
                     ChoiceRow("Look for updates", prefs.updateCheck, listOf("open" to "Each time the app opens", "daily" to "Once a day", "weekly" to "Once a week", "never" to "Only when I check")) { prefs.updateCheck = it }
+                    ChoiceRow("Get updates from", prefs.updateSource, listOf("both" to "My server, else GitHub", "server" to "Only my server (no internet)", "github" to "Only GitHub")) { prefs.updateSource = it }
                     ChoiceRow("Which version", prefs.updateTarget, listOf("newest" to "The newest release", "server" to "The server's version")) { prefs.updateTarget = it }
                     SwitchRow("Download by itself", prefs.autoDownload, hint = "When an update is found, it downloads in the background; installing still asks you.") { prefs.autoDownload = it }
-                    Hint("Updates come from the project's GitHub releases (${Updater.REPO}): published releases only. An update installs over this app only when both are signed with the same key.")
+                    Hint("Your server keeps the app of its own version (Setup.exe brings it; otherwise the server gets it from GitHub), so phones without internet can update from it. GitHub: the project's published releases (${Updater.REPO}). An update installs over this app only when both are signed with the same key.")
                     TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Updater.RELEASES_PAGE))) }) { Text("All releases on GitHub") }
                 }
             }

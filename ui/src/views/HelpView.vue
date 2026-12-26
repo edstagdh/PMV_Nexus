@@ -10,6 +10,7 @@ import { api } from "../lib/api.js";
 import { renderMarkdown } from "../lib/markdown.js";
 import { session } from "../stores/session.js";
 import { toast } from "../stores/toast.js";
+import { formatBytes } from "../lib/format.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -36,7 +37,18 @@ async function loadDoc(key) {
 const info = ref(null);
 const license = ref("");
 const checking = ref(false);
+// 4.6.0: the Android app kept with the server (phones install it and its updates from here)
+const android = ref(null);
+const fetchingApp = ref(false);
+async function loadAndroid() { try { android.value = await api("/api/android/app"); } catch { android.value = null; } }
+async function fetchAndroid() {
+  fetchingApp.value = true;
+  try { await api("/api/android/app/fetch", { method: "POST" }); await loadAndroid(); toast(t("The Android app is on the server now"), { type: "success" }); }
+  catch (err) { toast(err.message, { type: "error" }); }
+  finally { fetchingApp.value = false; }
+}
 async function loadAbout() {
+  loadAndroid();
   info.value = await api("/api/system/info");
   try { license.value = await loadDoc("license"); } catch { license.value = ""; }
 }
@@ -145,6 +157,18 @@ function onArticleClick(e) {
             <a v-if="info.update?.update_available && (info.update.release_url || info.releases_url)" :href="info.update.release_url || info.releases_url" target="_blank" rel="noopener noreferrer">{{ $t("See what's new and download") }}</a>
             <button class="btn btn-sm" :disabled="checking" @click="checkUpdate">{{ checking ? $t("Checking…") : $t("Check now") }}</button>
           </dd>
+          <dt>{{ $t("Android app") }}</dt>
+          <dd v-if="android?.app">
+            <a class="btn btn-sm" :href="android.download" :download="android.app.name">{{ $t("Download the app ({size})", { size: formatBytes(android.app.size) }) }}</a>
+            <span class="muted">{{ $t("Version {version}", { version: android.app.version }) }}<template v-if="android.app.version !== android.server_version"> · {{ $t("not this server's version ({version})", { version: android.server_version }) }}</template></span>
+            <span class="muted small sha" :title="$t('SHA-256')">{{ android.app.sha256 }}</span>
+            <button v-if="android.can_fetch && android.app.version !== android.server_version" class="btn btn-sm" :disabled="fetchingApp" @click="fetchAndroid">{{ fetchingApp ? $t("Getting it…") : $t("Get version {version} from GitHub", { version: android.server_version }) }}</button>
+          </dd>
+          <dd v-else-if="android">
+            <span class="muted">{{ $t("The server doesn't have the app (Setup.exe brings it; install.sh and the daily update check get it from GitHub).") }}</span>
+            <button v-if="android.can_fetch" class="btn btn-sm" :disabled="fetchingApp" @click="fetchAndroid">{{ fetchingApp ? $t("Getting it…") : $t("Get it from GitHub now") }}</button>
+          </dd>
+          <dd v-else class="muted">…</dd>
           <dt>{{ $t("License") }}</dt><dd>{{ info.license || "MIT" }}</dd>
           <dt>{{ $t("Source code") }}</dt><dd><a :href="info.repo_url" target="_blank" rel="noopener noreferrer">{{ info.repo_url }}</a></dd>
           <dt>{{ $t("Report a bug") }}</dt><dd><a :href="issueUrl" target="_blank" rel="noopener noreferrer">{{ $t("Open a prefilled GitHub issue") }}</a></dd>
@@ -238,4 +262,6 @@ function onArticleClick(e) {
 }
 @media (max-width: 56rem) { .help { padding: 0.75rem 1rem 1.5rem; } .facts { grid-template-columns: 1fr; gap: 0.125rem 0; } .facts dd { margin-bottom: 0.5rem; } }
 .upg { display: block; }
+.sha { font-family: var(--mono); font-size: 0.7rem; overflow-wrap: anywhere; }
+.small { font-size: 0.78rem; }
 </style>

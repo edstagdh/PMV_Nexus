@@ -86,6 +86,7 @@ fun AppUi(app: NexusApp, activity: MainActivity) {
                 !signedIn -> OfflineShell(app, onSignIn = { askSignIn = true }, onRetry = { session++ })
                 else -> key(session) { Shell(app, onSignedOut = { app.playback.stop(); app.session.clear(); session++ }) }
             }
+            if (app.playback.askStillThere && !locked) StillThereDialog(app)
         }
     }
 }
@@ -136,7 +137,7 @@ private fun Shell(app: NexusApp, onSignedOut: () -> Unit) {
     LaunchedEffect(Unit) {
         app.playback.onNext = { id ->
             val q = app.playback.current?.queue.orEmpty()
-            nav.replace(Route.Video(id, queue = q.drop(1)))
+            nav.replace(Route.Video(id, queue = q.drop(1), queueName = app.playback.current?.queueName.orEmpty()))
         }
     }
 
@@ -173,6 +174,8 @@ private fun Shell(app: NexusApp, onSignedOut: () -> Unit) {
     val bar = prefs.barItems.mapNotNull { Places.byKey(it) }.filter { it.allowed(app.session) }
     val tasks = app.session.summary?.optJSONObject("tasks")
     val taskCount = (tasks?.optInt("active_total") ?: 0) + (tasks?.optInt("queued_total") ?: 0)
+    var askSignOut by remember { mutableStateOf(false) }
+    if (askSignOut) SignOutDialog(onDismiss = { askSignOut = false }, onSignedOut = onSignedOut)
     // 4.5.0: videos being played right now (Currently Playing) and an update of the app waiting
     val playingCount = app.session.summary?.optInt("playing") ?: 0
     val update = app.updater.offered()
@@ -209,7 +212,7 @@ private fun Shell(app: NexusApp, onSignedOut: () -> Unit) {
                         }
                         Spacer(Modifier.size(12.dp))
                         NavigationDrawerItem(label = { Text("Sign out") }, icon = { Icon(Ic.Logout, null) }, selected = false, onClick = {
-                            scope.launch { drawer.close(); app.api.signOut(); onSignedOut() }
+                            scope.launch { drawer.close(); askSignOut = true }
                         })
                         Spacer(Modifier.size(24.dp))
                     }
@@ -315,3 +318,18 @@ fun LabelRow(text: String, modifier: Modifier = Modifier) {
 
 /** Space for system bars on pages without a Scaffold. */
 val Modifier.systemBars: Modifier get() = this.statusBarsPadding().navigationBarsPadding()
+
+
+/** 4.6.0: after a long time playing without a touch: carry on, or it pauses in a minute (My Settings -> Player). */
+@Composable
+private fun StillThereDialog(app: NexusApp) {
+    var left by remember { mutableStateOf(60) }
+    LaunchedEffect(Unit) {
+        while (left > 0) { kotlinx.coroutines.delay(1000); left-- }
+        app.playback.stillThere(false)
+    }
+    androidx.compose.material3.AlertDialog(onDismissRequest = {}, title = { Text("Are you still there?") },
+        text = { Text("The video pauses in $left s unless you carry on.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { app.playback.stillThere(true) }) { Text("Keep playing") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { app.playback.stillThere(false) }) { Text("Pause") } })
+}

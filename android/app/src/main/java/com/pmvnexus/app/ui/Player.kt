@@ -54,7 +54,8 @@ import kotlinx.coroutines.delay
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerSurface(modifier: Modifier = Modifier, fullscreen: Boolean = false, controls: Boolean = true, onFullscreen: (() -> Unit)? = null) {
+fun PlayerSurface(modifier: Modifier = Modifier, fullscreen: Boolean = false, controls: Boolean = true, onFullscreen: (() -> Unit)? = null,
+                  onSwipe: ((Int) -> Unit)? = null) {
     val app = LocalApp.current
     val context = LocalContext.current
     val activity = context as? MainActivity
@@ -62,7 +63,8 @@ fun PlayerSurface(modifier: Modifier = Modifier, fullscreen: Boolean = false, co
     val tv = remember { isTv(context) }
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     var hint by remember { mutableStateOf("") }
-    val player = app.playback.player
+    val player = app.playback.viewPlayer   // 4.6.0: without the gear's empty "Audio" entry
+    val playlist = app.playback.current?.playlist.orEmpty().isNotEmpty()
     val swipe = remember { floatArrayOf(0f, 0f) }    // [brightness (1) / volume (0), value at the start]
     LaunchedEffect(hint) { if (hint.isNotEmpty()) { delay(900); hint = "" } }
 
@@ -70,7 +72,7 @@ fun PlayerSurface(modifier: Modifier = Modifier, fullscreen: Boolean = false, co
         AndroidView(
             factory = { ctx ->
                 lateinit var pv: PlayerView
-                val frame = GestureFrame(ctx, gestures = !tv && prefs.gestures && controls,
+                val frame = GestureFrame(ctx, gestures = !tv && controls && (prefs.gestures || onSwipe != null),
                     onStart = { left ->
                         val brightness = left == (prefs.brightnessSide == "left")
                         swipe[0] = if (brightness) 1f else 0f
@@ -106,11 +108,17 @@ fun PlayerSurface(modifier: Modifier = Modifier, fullscreen: Boolean = false, co
                             pv.post { pv.hideController() }
                         }
                     })
+                frame.onSwipe = onSwipe
                 pv = PlayerView(ctx).apply {
-                    this.player = app.playback.player
+                    this.player = app.playback.viewPlayer
                     useController = controls
                     controllerShowTimeoutMs = prefs.controllerTimeout * 1000
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    // 4.6.0: the loop button (this video; a playlist: all of it too), and shuffle for a playlist
+                    setRepeatToggleModes(androidx.media3.common.util.RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE or
+                        if (playlist) androidx.media3.common.util.RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL else 0)
+                    setShowShuffleButton(playlist)
+                    setShowSubtitleButton(false)
                     if (onFullscreen != null) {
                         setFullscreenButtonState(fullscreen)
                         setFullscreenButtonClickListener { onFullscreen() }
@@ -125,7 +133,11 @@ fun PlayerSurface(modifier: Modifier = Modifier, fullscreen: Boolean = false, co
             update = { frame ->
                 val pv = frame.getChildAt(0) as PlayerView
                 if (pv.player !== player) pv.player = player
-                frame.gestures = !tv && prefs.gestures && controls
+                frame.onSwipe = onSwipe
+                frame.gestures = !tv && controls && (prefs.gestures || onSwipe != null)
+                pv.setShowShuffleButton(playlist)
+                pv.setRepeatToggleModes(androidx.media3.common.util.RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE or
+                    if (playlist) androidx.media3.common.util.RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL else 0)
             },
             onRelease = { frame -> (frame.getChildAt(0) as? PlayerView)?.player = null },
             modifier = Modifier.fillMaxSize(),
@@ -159,7 +171,6 @@ fun PlayerScreen(item: PlayItem?) {
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val before = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         fun turn(size: VideoSize?) {
             if (tv || activity == null) return
@@ -181,7 +192,6 @@ fun PlayerScreen(item: PlayItem?) {
             p?.removeListener(listener)
             app.playback.fullscreen = false
             controller?.show(WindowInsetsCompat.Type.systemBars())
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             window?.let { w ->
                 val attrs = w.attributes
                 attrs.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -190,9 +200,22 @@ fun PlayerScreen(item: PlayItem?) {
             if (activity != null) activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
+    var showQueue by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         PlayerSurface(Modifier.fillMaxSize(), fullscreen = true, onFullscreen = { nav.back() })
+        // 4.6.0: the device's playlist: what plays, and what's next
+        val cur = app.playback.current
+        if (cur != null && cur.playlist.isNotEmpty() && !tv) {
+            Surface(onClick = { showQueue = true }, shape = MaterialTheme.shapes.small, color = Color(0x99000000), contentColor = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Ic.Playlist, null, Modifier.size(18.dp))
+                    Text("  ${cur.playlist.indexOfFirst { it.id == cur.id } + 1} / ${cur.playlist.size}", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
+    if (showQueue) DeviceQueueSheet(onDismiss = { showQueue = false })
 }
 
 /** The mini-player: what plays while you look elsewhere. Tap: back to its page; ×: stop. */
@@ -205,8 +228,8 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
         Row(Modifier.clickable {
             if (item.online && item.track) nav.go(Route.Video(item.id, queue = item.queue)) else nav.go(Route.Player(item))
-        }.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-            PlayerSurface(Modifier.width(114.dp).aspectRatio(16f / 9f), controls = false)
+        }.height(96.dp), verticalAlignment = Alignment.CenterVertically) {   // 4.6.0: half as high again
+            PlayerSurface(Modifier.width(171.dp).aspectRatio(16f / 9f), controls = false)
             Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
             val p = app.playback.player
@@ -223,14 +246,41 @@ fun MiniPlayer(modifier: Modifier = Modifier) {
 fun InlinePlayer(modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     val app = LocalApp.current
-    PlayerSurface(modifier.fillMaxWidth().aspectRatio(16f / 9f), onFullscreen = {
-        app.playback.current?.let { nav.go(Route.Player(it)) }
-    })
+    val full = { app.playback.current?.let { nav.go(Route.Player(it)) }; Unit }
+    // 4.6.0: swipe the player down -> it goes on in the mini-player (as YouTube's app); up -> full screen
+    PlayerSurface(modifier.fillMaxWidth().aspectRatio(16f / 9f), onFullscreen = full,
+        onSwipe = if (app.ui.swipeToMini) { dir -> if (dir > 0) nav.back() else full() } else null)
 }
 
 /** A spacer the size of the mini-player, for lists that end under it. */
 @Composable
 fun MiniPlayerGap() {
     val app = LocalApp.current
-    if (app.playback.showMini) Box(Modifier.size(72.dp))
+    if (app.playback.showMini) Box(Modifier.size(104.dp))
+}
+
+
+/** 4.6.0: the device's playlist while it plays: jump to a video, take it out, move it up or down. */
+@Composable
+fun DeviceQueueSheet(onDismiss: () -> Unit) {
+    val app = LocalApp.current
+    val cur = app.playback.current ?: return
+    androidx.compose.material3.AlertDialog(onDismissRequest = onDismiss, title = { Text("Playing from this device") },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.height(420.dp)) {
+                items(cur.playlist.size, key = { cur.playlist[it].id }) { i ->
+                    val it = cur.playlist[i]
+                    val now = it.id == cur.id
+                    Row(Modifier.fillMaxWidth().clickable { app.playback.playlistJump(it.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (now) "▶" else "${i + 1}", modifier = Modifier.width(28.dp), color = if (now) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(it.title, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                            color = if (now) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+                        IconButton(onClick = { app.playback.playlistMove(it.id, -1) }, enabled = i > 0) { Icon(Ic.ArrowUp, "Earlier") }
+                        IconButton(onClick = { app.playback.playlistMove(it.id, 1) }, enabled = i < cur.playlist.size - 1) { Icon(Ic.ArrowDown, "Later") }
+                        IconButton(onClick = { app.playback.playlistRemove(it.id) }, enabled = !now) { Icon(Ic.X, "Take out") }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } })
 }

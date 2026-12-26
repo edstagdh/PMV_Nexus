@@ -77,12 +77,24 @@ class DevicePrefs(context: Context) {
     var startMuted: Boolean get() = b("startMuted", false); set(v) = write("startMuted", v)
     var loop: Boolean get() = b("loop", false); set(v) = write("loop", v)
     var controllerTimeout: Int get() = i("controllerTimeout", 3, 1, 15); set(v) = write("controllerTimeout", v)
+    // 4.6.0
+    var faceDownPause: Boolean get() = b("faceDownPause", true); set(v) = write("faceDownPause", v)
+    /** "Are you still there?" after this many minutes playing without a touch (0 = never). */
+    var stillThereMinutes: Int get() = i("stillThereMinutes", 90, 0, 600); set(v) = write("stillThereMinutes", v)
+    var keepScreenOn: Boolean get() = b("keepScreenOn", true); set(v) = write("keepScreenOn", v)
+    /** The Mosaic: a tap plays the poster's preview, a second tap opens it ("preview"), or a tap opens it ("open"). */
+    var mosaicTap: String get() = s("mosaicTap", "preview", listOf("preview", "open")); set(v) = write("mosaicTap", v)
+    var mosaicSound: Boolean get() = b("mosaicSound", false); set(v) = write("mosaicSound", v)
+    /** The video page's minimise gesture (swipe the player down: mini-player; up: full screen). */
+    var swipeToMini: Boolean get() = b("swipeToMini", true); set(v) = write("swipeToMini", v)
 
     // ---- 4.5.0: updates of the app (GitHub releases)
     var updateCheck: String get() = s("updateCheck", "daily", listOf("open", "daily", "weekly", "never")); set(v) = write("updateCheck", v)
     /** "newest" release, or the one matching the "server"'s version. */
     var updateTarget: String get() = s("updateTarget", "newest", listOf("newest", "server")); set(v) = write("updateTarget", v)
     var autoDownload: Boolean get() = b("autoDownload", false); set(v) = write("autoDownload", v)
+    /** 4.6.0: "both" = your server's APK, else GitHub's; "server" = your server only (no internet); "github". */
+    var updateSource: String get() = s("updateSource", "both", listOf("both", "server", "github")); set(v) = write("updateSource", v)
     var lastUpdateCheck: Long get() = read().optLong("lastUpdateCheck", 0L); set(v) = write("lastUpdateCheck", v)
     var skippedVersion: String get() = s("skippedVersion", ""); set(v) = write("skippedVersion", v)
     var updateToldFor: String get() = s("updateToldFor", ""); set(v) = write("updateToldFor", v)

@@ -31,6 +31,15 @@ import kotlinx.coroutines.launch
 class Playback(private val app: NexusApp) {
     var player by mutableStateOf<ExoPlayer?>(null)
         private set
+    /** 4.6.0: what the on-screen controls get: the player without track choosing (the gear had an
+     *  "Audio" entry with nothing to choose); speed and the loop button stay. */
+    var viewPlayer by mutableStateOf<Player?>(null)
+        private set
+    /** 4.6.0: "Are you still there?" -- asked after a long time playing without a touch. */
+    var askStillThere by mutableStateOf(false)
+    private var lastTouch = System.currentTimeMillis()
+    /** Information about videos in queues (title, thumbnail…), by id, from the lists they came from. */
+    val known = HashMap<String, org.json.JSONObject>()
     var current by mutableStateOf<PlayItem?>(null)
         private set
     var playing by mutableStateOf(false)
@@ -43,11 +52,20 @@ class Playback(private val app: NexusApp) {
     /** Called when a video ends and autoplay picks the next one (the page opens it). */
     var onNext: ((String) -> Unit)? = null
     private var ticker: Job? = null
+    private var wasPlaying = false
+    /** 4.6.0: turned face down while playing -> pause (as Android silences a call). */
+    private val faceDown = FaceDown(app) { player?.pause() }
     /** This app's "tab" for Currently Playing (POST /api/now-playing). */
     private val tab = "android-" + java.util.UUID.randomUUID().toString().replace("-", "").take(16)
 
     private val listener = object : Player.Listener {
-        override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying; report() }
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            playing = isPlaying
+            report()
+            faceDown.watch(isPlaying && app.ui.faceDownPause)
+            if (isPlaying && !wasPlaying) lastTouch = System.currentTimeMillis()   // a new stretch of playing
+            wasPlaying = isPlaying
+        }
         override fun onPlayerError(e: PlaybackException) {
             error = "Can't play this (${e.errorCodeName})"
         }
@@ -82,6 +100,12 @@ class Playback(private val app: NexusApp) {
             .build()
         p.addListener(listener)
         player = p
+        viewPlayer = object : androidx.media3.common.ForwardingPlayer(p) {
+            override fun getAvailableCommands(): Player.Commands =
+                super.getAvailableCommands().buildUpon().remove(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS).build()
+            override fun isCommandAvailable(command: Int): Boolean =
+                command != Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS && super.isCommandAvailable(command)
+        }
         return p
     }
 
@@ -122,6 +146,8 @@ class Playback(private val app: NexusApp) {
                 delay(15_000)
                 if (player?.isPlaying == true) savePosition()
                 report()
+                val limit = app.ui.stillThereMinutes * 60_000L
+                if (limit > 0 && player?.isPlaying == true && !askStillThere && System.currentTimeMillis() - lastTouch > limit) askStillThere = true
             }
         }
     }
@@ -165,13 +191,88 @@ class Playback(private val app: NexusApp) {
         fullscreen = false
     }
 
+    /** The screen was touched (or a remote key pressed): someone is there. */
+    fun touched() { lastTouch = System.currentTimeMillis() }
+
+    fun stillThere(yes: Boolean) {
+        askStillThere = false
+        lastTouch = System.currentTimeMillis()
+        if (!yes) player?.pause()
+    }
+
+    /** 4.6.0: the queue after this video (a playlist, related videos) changed on the page. */
+    fun setQueue(queue: List<String>) { current = current?.copy(queue = queue) }
+    fun clearPlaylist() { current = current?.copy(queue = emptyList(), queueName = "") }
+
+    /** 4.6.0: the device's playlist -- jump to, remove from or move within what plays. */
+    fun playlistJump(id: String) {
+        val p = player ?: return
+        val i = current?.playlist?.indexOfFirst { it.id == id } ?: -1
+        if (i >= 0) { p.seekTo(i, 0L); p.play() }
+    }
+    fun playlistRemove(id: String) {
+        val p = player ?: return
+        val item = current ?: return
+        val i = item.playlist.indexOfFirst { it.id == id }
+        if (i < 0 || item.id == id) return
+        p.removeMediaItem(i)
+        current = item.copy(playlist = item.playlist.filterNot { it.id == id })
+    }
+    fun playlistMove(id: String, by: Int) {
+        val p = player ?: return
+        val item = current ?: return
+        val list = item.playlist.toMutableList()
+        val i = list.indexOfFirst { it.id == id }; val j = i + by
+        if (i < 0 || j !in list.indices) return
+        p.moveMediaItem(i, j)
+        list.add(j, list.removeAt(i))
+        current = item.copy(playlist = list)
+    }
+
     fun release() {
+        faceDown.watch(false)
         stop()
         player?.removeListener(listener)
         player?.release()
         player = null
+        viewPlayer = null
     }
 
     /** The mini-player shows: something plays (or is paused) and no page shows it in place. */
     val showMini: Boolean get() = current != null && onPage != current?.id && !fullscreen
+}
+
+
+/**
+ * 4.6.0: notices the phone turned face down (screen to the table) while a video plays, the way Android
+ * silences a ringing call. Listens to the accelerometer only while playing (My Settings -> Player).
+ * Lying face down already when playing starts doesn't count: it has to be turned over.
+ */
+class FaceDown(context: Context, private val onFaceDown: () -> Unit) : android.hardware.SensorEventListener {
+    private val sensors = context.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+    private val accel = sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+    private var on = false
+    private var wasUp = false
+    private var downSince = 0L
+
+    fun watch(yes: Boolean) {
+        if (yes == on || accel == null) return
+        on = yes
+        wasUp = false
+        downSince = 0L
+        if (yes) sensors.registerListener(this, accel, android.hardware.SensorManager.SENSOR_DELAY_NORMAL)
+        else sensors.unregisterListener(this)
+    }
+
+    override fun onSensorChanged(e: android.hardware.SensorEvent) {
+        val (x, y, z) = Triple(e.values[0], e.values[1], e.values[2])
+        val down = z < -8.0f && kotlin.math.abs(x) < 3f && kotlin.math.abs(y) < 3f
+        if (!down) { if (z > -4f) wasUp = true; downSince = 0L; return }
+        if (!wasUp) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (downSince == 0L) downSince = now
+        else if (now - downSince > 600) { wasUp = false; downSince = 0L; onFaceDown() }
+    }
+
+    override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
 }
