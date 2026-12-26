@@ -23,7 +23,8 @@ performers who aren't favourites, tags, uploaders and creators, and combinations
 is a set of conditions that must ALL match ("Ellie Nova" + tag "BBC"); rules are alternatives. What
 they exclude (a performer, tag, uploader or creator) never shows for them, favourites included
 (library.db radar_watch; normalize_watch). A look reads for everyone's lists at once; the page
-works out per user what each video was found for (_radar_hits).
+works out per user what each video was found for (_radar_hits). 4.4.0: each rule has its own
+name, colour and on/off switch, and shows as its own chip on the page.
 
 What's found is kept in derived.db (radar_videos; can always be found again), forgotten after
 settings.radar.keep_days -- the page reads it from there, not from PMVHaven. With
@@ -79,6 +80,8 @@ MAX_RULES = 100
 MAX_PARTS = 6              # conditions in one rule
 MAX_EXCLUDE = 200
 MAX_VALUE = 100
+MAX_NAME = 60              # 4.4.0: a rule's name
+RULE_COLORS = ("amber", "rose", "sky", "violet", "lime", "teal", "orange", "pink", "red", "indigo")   # 4.4.0
 _RULE_ID = re.compile(r"^[a-z0-9]{1,16}$")
 
 
@@ -100,10 +103,11 @@ def _part_key(part: dict) -> tuple[str, str]:
 
 
 def normalize_watch(raw) -> dict:
-    """4.3.0: a watch list as stored: {"favourites": bool, "rules": [{"id", "all": [parts]}],
-    "exclude": [parts]}, a part being {"field": performer|tag|uploader|creator, "value": text}.
-    Unknown fields and empty values are dropped, repeated conditions / rules / exclusions kept
-    once, and the counts capped."""
+    """4.3.0: a watch list as stored: {"favourites": bool, "rules": [{"id", "name", "color", "on",
+    "all": [parts]}], "exclude": [parts]}, a part being {"field": performer|tag|uploader|creator,
+    "value": text}. 4.4.0: name ("" = shown as its parts), color (one of RULE_COLORS, "" = the
+    default) and on (a switched-off rule is kept but finds nothing). Unknown fields and empty
+    values are dropped, repeated conditions / rules / exclusions kept once, and the counts capped."""
     raw = raw if isinstance(raw, dict) else {}
     out = {"favourites": raw.get("favourites") is not False, "rules": [], "exclude": []}
     seen_rules, ids = set(), set()
@@ -124,7 +128,9 @@ def normalize_watch(raw) -> dict:
         while not rid or rid in ids:
             rid = secrets.token_hex(4)
         ids.add(rid)
-        out["rules"].append({"id": rid, "all": parts})
+        name = " ".join(str(rule.get("name") or "").split())[:MAX_NAME]
+        color = rule.get("color") if rule.get("color") in RULE_COLORS else ""
+        out["rules"].append({"id": rid, "name": name, "color": color, "on": rule.get("on") is not False, "all": parts})
     keys = set()
     for part in raw.get("exclude") or []:
         part = _clean_part(part)
@@ -132,6 +138,11 @@ def normalize_watch(raw) -> dict:
             keys.add(_part_key(part))
             out["exclude"].append(part)
     return out
+
+
+def live_rules(watch: dict) -> list[dict]:
+    """4.4.0: the rules that look for something (switched-off ones are only kept)."""
+    return [r for r in watch["rules"] if r.get("on", True)]
 
 
 def _view(data: dict, people) -> dict[str, set]:
@@ -155,7 +166,7 @@ def _radar_hits(watch: dict, fav_keys: set[str], view: dict[str, set]) -> list[t
     if any(has(p) for p in watch["exclude"]):
         return []
     hits = [("fav", k) for k in sorted(fav_keys & view["performer"])] if watch["favourites"] else []
-    hits += [("rule", r["id"]) for r in watch["rules"] if all(has(p) for p in r["all"])]
+    hits += [("rule", r["id"]) for r in live_rules(watch) if all(has(p) for p in r["all"])]
     return hits
 
 
@@ -228,9 +239,9 @@ class RadarMixin:
 
     def _radar_watch_mark(self, watchers: dict[str, dict]) -> str:
         """Changes when what the lists look for changes (rules or exclusions): a full read then."""
-        parts = sorted({json.dumps([sorted(_part_key(p) for p in r["all"]) for r in w["rules"]] +
+        parts = sorted({json.dumps([sorted(_part_key(p) for p in r["all"]) for r in live_rules(w)] +
                                    [["x"] + list(_part_key(p)) for p in w["exclude"]]) for w in watchers.values()
-                        if w["rules"] or w["exclude"]})
+                        if live_rules(w) or w["exclude"]})
         return hashlib.sha1("\n".join(parts).encode()).hexdigest()[:16] if parts else ""
 
     def _radar_people(self, user_id: Optional[str] = None) -> dict[str, dict]:
@@ -244,7 +255,7 @@ class RadarMixin:
         for uid, raw in saved.items():
             if user_id is not None and uid != user_id:
                 continue
-            for rule in normalize_watch(raw)["rules"]:
+            for rule in live_rules(normalize_watch(raw)):
                 names += [(uid, p["value"]) for p in rule["all"] if p["field"] == "performer"]
         people: dict[str, dict] = {}
         for uid, name in names:
@@ -284,7 +295,7 @@ class RadarMixin:
     def _radar_user_performers(self, user_id: str) -> set[str]:
         """4.3.0: every performer the user watches: favourites and the ones in their rules."""
         keys = self._radar_user_keys(user_id)
-        for rule in self.radar_watch(user_id)["rules"]:
+        for rule in live_rules(self.radar_watch(user_id)):
             keys |= {_part_key(p)[1] for p in rule["all"] if p["field"] == "performer"}
         return keys
 
@@ -364,7 +375,7 @@ class RadarMixin:
             people = {k: v for k, v in people.items() if k == only}
             if not people:
                 return {"skipped": L("Nobody has favourite performers yet")}
-        elif not people and not any(w["rules"] for w in watchers.values()):
+        elif not people and not any(live_rules(w) for w in watchers.values()):
             return {"skipped": L("Nobody watches anything on the Radar yet")}
         match = self._radar_matcher(people)
         favs: dict[str, set[str]] = {}
@@ -541,7 +552,7 @@ class RadarMixin:
                 last = {"at": now, "read": state["read"], "pages": state["page"], "back_to": oldest, "found": len(rows),
                         "new": new, "limited": limited, "incremental": incremental, "errors": errors,
                         "stopped": stop["now"], "favourites": len(people), "per_performer": per_person,
-                        "rules": sum(len(w["rules"]) for w in watchers.values())}
+                        "rules": sum(len(live_rules(w)) for w in watchers.values())}
                 self.db.set_app_state("radar_last", last)
             self.db._note_change(["radar"])
         if cfg.notify and rows and only is None:
@@ -551,7 +562,7 @@ class RadarMixin:
         if only is None:
             logger.info("Radar: read {} uploads on {} page(s) back to {} ({}) for {} performer(s) and {} rule(s) -- {} found{}",
                         state["read"], state["page"], back, "since the last look" if incremental else "the whole window",
-                        len(people), sum(len(w["rules"]) for w in watchers.values()), len(rows), f": {found}" if found else "")
+                        len(people), sum(len(live_rules(w)) for w in watchers.values()), len(rows), f": {found}" if found else "")
         else:
             logger.info("Radar: looked for {} ({} uploads on {} page(s), back to {}) -- {} found, {} new",
                         who, state["read"], state["page"], back, len(rows), new)
@@ -589,7 +600,10 @@ class RadarMixin:
 
     @staticmethod
     def _rule_label(rule: dict, names: dict[str, str]) -> str:
-        """"Ellie Nova + Tag: BBC" -- a rule as the page and the notifications show it."""
+        """"Ellie Nova + Tag: BBC" -- a rule as the page and the notifications show it (4.4.0: its
+        name when it has one)."""
+        if rule.get("name"):
+            return rule["name"]
         kinds = {"tag": L("Tag"), "uploader": L("Uploader"), "creator": L("Creator")}
         out = []
         for p in rule["all"]:
@@ -732,6 +746,7 @@ class RadarMixin:
                                   | {_part_key(p)[1] for r in watch["rules"] for p in r["all"] if p["field"] == "performer"}, user_id)
         rule_by_id = {r["id"]: r for r in watch["rules"]}
         labels = {rid: self._rule_label(r, names) for rid, r in rule_by_id.items()}
+        rule_info = {rid: {"id": rid, "label": labels[rid], "color": r.get("color") or ""} for rid, r in rule_by_id.items()}
         videos, counts = [], {}
         for row, hits in mine_rows:
             item = self._items.get(row["id"])
@@ -741,15 +756,14 @@ class RadarMixin:
             is_hidden = row["id"] in hidden
             if is_hidden and not show_hidden:
                 continue
-            # 4.3.0: "watch" = the chips it counts for: "p:<name>" a performer (favourite or in a rule),
-            # "r:<rule id>" any other rule
+            # 4.3.0: "watch" = the chips it counts for: "p:<name>" a favourite performer, "r:<rule id>"
+            # each rule it matched (4.4.0: every rule is its own chip, performers-only ones too)
             fav = [k for kind, k in hits if kind == "fav"]
             rule_people = {_part_key(p)[1] for kind, rid in hits if kind == "rule"
                            for p in rule_by_id[rid]["all"] if p["field"] == "performer"}
             shown = sorted(set(fav) | rule_people, key=lambda k: names.get(k, k).casefold())
-            chips = [f"p:{names.get(k, k)}" for k in shown]
-            chips += [f"r:{rid}" for kind, rid in hits if kind == "rule"
-                      and any(p["field"] != "performer" for p in rule_by_id[rid]["all"])]
+            chips = [f"p:{names.get(k, k)}" for k in sorted(fav, key=lambda k: names.get(k, k).casefold())]
+            chips += [f"r:{rid}" for kind, rid in hits if kind == "rule"]
             for c in chips:
                 counts[c] = counts.get(c, 0) + 1
             named = set(row["data"].get("named") or ())
@@ -760,6 +774,7 @@ class RadarMixin:
                  "named": [names.get(k, k) for k in shown if k in named],
                  "favs": [names.get(k, k) for k in fav],                       # 4.3.0: ♥ only for favourites
                  "why": [labels[rid] for kind, rid in hits if kind == "rule"],   # 4.3.0: the rules it matched
+                 "rules": [rule_info[rid] for kind, rid in hits if kind == "rule"],   # 4.4.0: with their colours
                  "watch": chips}
             if in_library:
                 v.update(self._radar_from_library(item))
@@ -768,13 +783,15 @@ class RadarMixin:
                     if self.radar_media_file(row["id"], kind):
                         v[field] = f"/api/radar/{quote(row['id'])}/{kind}"
             videos.append(v)
-        watched = []
-        for c, n in counts.items():
-            if c.startswith("p:"):
-                watched.append({"key": c, "label": c[2:], "performer": c[2:], "count": n})
-            else:
-                watched.append({"key": c, "label": labels.get(c[2:], c[2:]), "count": n})
+        watched = [{"key": c, "label": c[2:], "performer": c[2:], "count": n} for c, n in counts.items() if c.startswith("p:")]
         watched.sort(key=lambda w: (-w["count"], w["label"].casefold()))
+        # 4.4.0: then every rule that's on, in the order of the list (found nothing yet: 0), with its colour;
+        # a rule of one performer can be looked for on its own
+        for r in live_rules(watch):
+            one = r["all"][0] if len(r["all"]) == 1 and r["all"][0]["field"] == "performer" else None
+            watched.append({"key": f"r:{r['id']}", "label": labels[r["id"]], "rule": r["id"], "color": r.get("color") or "",
+                            "count": counts.get(f"r:{r['id']}", 0),
+                            **({"performer": names.get(_part_key(one)[1]) or one["value"]} if one else {})})
         job = next((j for j in self.db.list_scheduled_jobs() if j.get("system_key") == "radar"), None)
         return {
             "videos": videos,
@@ -782,7 +799,7 @@ class RadarMixin:
             # kept for 4.2 pages still open: the performers it found
             "people": [{"name": w["performer"], "count": w["count"]} for w in watched if w.get("performer")],
             "favourites": len(keys),
-            "watching": bool(keys or watch["rules"]),                     # 4.3.0: anything to look for
+            "watching": bool(keys or live_rules(watch)),                  # 4.3.0: anything to look for
             "rules": len(watch["rules"]), "excluded": len(watch["exclude"]),
             "hidden": len(hidden.keys() & {r for r in self.derived.radar_ids()}),
             # 4.2.0: the looks running now (the daily / Look now one, and one-performer looks)
@@ -824,7 +841,8 @@ class RadarMixin:
         suggest = {f: sorted(v.values(), key=str.casefold)[:3000] for f, v in values.items()}
         return {"watch": self.radar_watch(user_id),
                 "favourites": sorted(self.db.favorite_performers(user_id).values(), key=str.casefold),
-                "suggest": suggest, "limits": {"rules": MAX_RULES, "parts": MAX_PARTS, "exclude": MAX_EXCLUDE}}
+                "suggest": suggest, "limits": {"rules": MAX_RULES, "parts": MAX_PARTS, "exclude": MAX_EXCLUDE, "name": MAX_NAME},
+                "colors": list(RULE_COLORS)}
 
     @staticmethod
     def _radar_from_library(item) -> dict:

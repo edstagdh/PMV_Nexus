@@ -13,6 +13,17 @@ class NexusApp : Application() {
         private set
     lateinit var downloads: Downloads
         private set
+    /** 4.4.0: who is signed in, the live updates, this device's settings and the account's shared ones. */
+    lateinit var session: Session
+        private set
+    lateinit var live: Live
+        private set
+    lateinit var ui: DevicePrefs
+        private set
+    lateinit var shared: SharedUi
+        private set
+    lateinit var playback: Playback
+        private set
 
     /** Work that must finish after a screen closes (the player's last "where you were"). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -27,5 +38,10 @@ class NexusApp : Application() {
         prefs = Prefs(this)
         api = Api(prefs)
         downloads = Downloads(this, api)
+        session = Session(api)
+        live = Live(api, session)
+        ui = DevicePrefs(this)
+        shared = SharedUi(api)
+        playback = Playback(this)
     }
 }

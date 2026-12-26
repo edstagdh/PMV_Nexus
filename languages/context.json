@@ -299,7 +299,7 @@
  "A video of the library is matched with this PMVStash scene already: “{title}”": [
   "backend/library_mixins/upload_link.py"
  ],
- "A video shows up when it matches every part of a rule. One part watches a performer (favourite or not), a tag, an uploader or a creator; more parts make a combination, like a performer with a tag.": [
+ "A video shows up when it matches every part of the rule. One part watches a performer (favourite or not), a tag, an uploader or a creator; more parts make a combination, like a performer with a tag. Rules that share some parts are separate rules.": [
   "ui/src/components/radar/RadarWatch.vue"
  ],
  "A video starts playing when you open its details.": [
@@ -463,9 +463,6 @@
  ],
  "Add photos": [
   "ui/src/components/PerformerPhotos.vue"
- ],
- "Add rule": [
-  "ui/src/components/radar/RadarWatch.vue"
  ],
  "Add the Filester API key under Server Settings → Credentials first.": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -813,9 +810,6 @@
  "Also upload to Filester (a private folder)": [
   "ui/src/views/admin/BackupsView.vue"
  ],
- "Also watch": [
-  "ui/src/components/radar/RadarWatch.vue"
- ],
  "Also who they’re with": [
   "ui/src/views/SettingsView.vue",
   "ui/src/views/WallView.vue"
@@ -837,6 +831,9 @@
  ],
  "Always through this server": [
   "ui/src/components/admin/RadarSettings.vue"
+ ],
+ "Amber": [
+  "ui/src/lib/radarColors.js"
  ],
  "An edit was already suggested {time}:": [
   "ui/src/components/scenes/SceneEditDialog.vue"
@@ -1919,6 +1916,7 @@
   "ui/src/views/PlaylistsView.vue"
  ],
  "Colour": [
+  "ui/src/components/radar/RadarWatch.vue",
   "ui/src/views/SettingsView.vue"
  ],
  "Coloured chips": [
@@ -2789,6 +2787,9 @@
  "Delete my account…": [
   "ui/src/views/SettingsView.vue"
  ],
+ "Delete rule": [
+  "ui/src/components/radar/RadarWatch.vue"
+ ],
  "Delete selected": [
   "ui/src/views/admin/MaintenanceView.vue"
  ],
@@ -3137,6 +3138,7 @@
   "ui/src/views/admin/SchedulerView.vue"
  ],
  "Duplicate": [
+  "ui/src/components/radar/RadarWatch.vue",
   "ui/src/views/RadarView.vue"
  ],
  "Duplicate (already downloaded)": [
@@ -3295,7 +3297,8 @@
  ],
  "empty": [
   "backend/activity.py",
-  "backend/i18n.py"
+  "backend/i18n.py",
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "empty (0 bytes)": [
   "ui/src/components/admin/FileCheckPanel.vue"
@@ -4183,6 +4186,9 @@
  "Give the playlist a name": [
   "backend/library_mixins/playlists.py"
  ],
+ "Give the rule at least one part, or delete it": [
+  "ui/src/components/radar/RadarWatch.vue"
+ ],
  "Give the video a title": [
   "backend/library_mixins/local_upload.py"
  ],
@@ -4544,6 +4550,9 @@
  ],
  "Including the videos has to be confirmed": [
   "backend/routers/system.py"
+ ],
+ "Indigo": [
+  "ui/src/lib/radarColors.js"
  ],
  "Info": [
   "ui/src/views/admin/ServerSettingsView.vue"
@@ -5045,6 +5054,7 @@
   "ui/src/views/WallView.vue"
  ],
  "Lime": [
+  "ui/src/lib/radarColors.js",
   "ui/src/views/SettingsView.vue"
  ],
  "limit {limit} · heavy work waits from {at}": [
@@ -5230,6 +5240,9 @@
  ],
  "Look again": [
   "ui/src/components/admin/PmvStashPanel.vue"
+ ],
+ "Look for my favourite performers' new videos": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "Look for new videos": [
   "ui/src/components/admin/RadarSettings.vue"
@@ -5814,6 +5827,7 @@
   "ui/src/components/CompareDialog.vue"
  ],
  "Move down": [
+  "ui/src/components/radar/RadarWatch.vue",
   "ui/src/views/PlaylistView.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -5845,6 +5859,7 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "Move up": [
+  "ui/src/components/radar/RadarWatch.vue",
   "ui/src/views/PlaylistView.vue",
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -6091,6 +6106,9 @@
  "New role": [
   "ui/src/components/admin/AccessPanel.vue"
  ],
+ "New rule": [
+  "ui/src/components/radar/RadarWatch.vue"
+ ],
  "New smart playlist": [
   "ui/src/components/dialogs/PlaylistDialog.vue"
  ],
@@ -6268,6 +6286,9 @@
  ],
  "No other playlist matches — create it below.": [
   "ui/src/components/dialogs/PlaylistDialog.vue"
+ ],
+ "No parts yet — add one below.": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "No performers": [
   "ui/src/views/LibraryView.vue"
@@ -6870,6 +6891,7 @@
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
  "off": [
+  "ui/src/components/radar/RadarWatch.vue",
   "ui/src/views/admin/MonitoringView.vue"
  ],
  "Off = nothing is recorded anywhere.": [
@@ -6950,6 +6972,9 @@
  ],
  "On — refuse known-bad files": [
   "ui/src/views/admin/ServerSettingsView.vue"
+ ],
+ "On — this rule looks for videos": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "Once, {when}": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -7254,6 +7279,9 @@
  "Or watch other performers, tags, uploaders or creators: What I watch.": [
   "ui/src/views/RadarView.vue"
  ],
+ "Orange": [
+  "ui/src/lib/radarColors.js"
+ ],
  "Order": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -7356,6 +7384,9 @@
  ],
  "Part {n} ({size})": [
   "ui/src/views/admin/BackupsView.vue"
+ ],
+ "Parts": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "Parts can be 1.9 to 50 GB (or 0: one file)": [
   "backend/routers/system.py",
@@ -7668,6 +7699,9 @@
   "ui/src/components/PerformerDetailsForm.vue",
   "ui/src/views/PerformerView.vue",
   "ui/src/views/PerformersView.vue"
+ ],
+ "Pink": [
+  "ui/src/lib/radarColors.js"
  ],
  "pixels are left out": [
   "ui/src/views/admin/FacesView.vue"
@@ -8392,6 +8426,9 @@
  "Recording keys…": [
   "ui/src/components/PanicKeysSetting.vue"
  ],
+ "Red": [
+  "ui/src/lib/radarColors.js"
+ ],
  "Redo Frames": [
   "ui/src/lib/actions.js",
   "ui/src/views/LibraryView.vue"
@@ -8876,6 +8913,18 @@
  ],
  "Roles": [
   "ui/src/components/admin/AccessPanel.vue"
+ ],
+ "Rose": [
+  "ui/src/lib/radarColors.js"
+ ],
+ "Rule": [
+  "ui/src/views/RadarView.vue"
+ ],
+ "Rule name": [
+  "ui/src/components/radar/RadarWatch.vue"
+ ],
+ "Rules": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "Run now": [
   "ui/src/views/admin/SchedulerView.vue"
@@ -9738,6 +9787,9 @@
  "skips {n} dates": [
   "ui/src/views/admin/SchedulerView.vue"
  ],
+ "Sky": [
+  "ui/src/lib/radarColors.js"
+ ],
  "Sky Rivera": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -10153,6 +10205,9 @@
  "Switch off": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
+ "Switch this off to see only what your rules find.": [
+  "ui/src/components/radar/RadarWatch.vue"
+ ],
  "Switching a merged pair": [
   "ui/src/views/admin/ServerSettingsView.vue"
  ],
@@ -10266,6 +10321,7 @@
   "ui/src/views/PerformersView.vue"
  ],
  "Teal": [
+  "ui/src/lib/radarColors.js",
   "ui/src/views/SettingsView.vue"
  ],
  "Technical Details": [
@@ -10415,9 +10471,6 @@
  ],
  "That PMVStash scene is another PMVHaven video ({id}) -- check the two links": [
   "backend/library_mixins/upload_link.py"
- ],
- "That rule is in your list already": [
-  "ui/src/components/radar/RadarWatch.vue"
  ],
  "That suggestion was already handled": [
   "backend/routers/songs.py"
@@ -10716,6 +10769,9 @@
  ],
  "The music list (added to the description)": [
   "ui/src/components/admin/PmvStashSettings.vue"
+ ],
+ "The name shows on its chip on the Radar and in notifications. Empty: its parts are shown.": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "The new folder can't be inside the old one, or the other way round": [
   "backend/library_mixins/app_folders.py"
@@ -12174,6 +12230,7 @@
   "ui/src/views/SettingsView.vue"
  ],
  "Violet": [
+  "ui/src/lib/radarColors.js",
   "ui/src/views/SettingsView.vue"
  ],
  "Virus scan": [
@@ -12594,6 +12651,9 @@
  "You have {current}; {n} releases are newer, and this is the newest.": [
   "backend/library_mixins/system_worker.py"
  ],
+ "You have {n} favourite performers.": [
+  "ui/src/components/radar/RadarWatch.vue"
+ ],
  "You're told about the videos you added.": [
   "ui/src/views/SettingsView.vue"
  ],
@@ -12882,6 +12942,9 @@
  ],
  "{name} (by {owner})": [
   "ui/src/lib/playlistFilter.js"
+ ],
+ "{name} (copy)": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "{name} added to the video's performers": [
   "ui/src/components/faces/FacesOnVideo.vue"
@@ -13420,6 +13483,9 @@
  ],
  "“{name}” can't be uploaded: only {formats} video files are allowed.": [
   "ui/src/views/UploadView.vue"
+ ],
+ "“{name}” has exactly these parts already; only one of them is kept.": [
+  "ui/src/components/radar/RadarWatch.vue"
  ],
  "“{name}” is built in and can't be deleted": [
   "backend/library_mixins/playlists.py"

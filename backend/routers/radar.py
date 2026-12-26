@@ -155,6 +155,9 @@ class WatchPart(BaseModel):
 
 class WatchRule(BaseModel):
     id: str = Field("", max_length=32)
+    name: str = Field("", max_length=200)     # 4.4.0 (cut to 60 when saved)
+    color: str = Field("", max_length=20)     # 4.4.0: one of radar.RULE_COLORS
+    on: bool = True                           # 4.4.0
     all: list[WatchPart] = Field(..., min_length=1, max_length=20)
 
 

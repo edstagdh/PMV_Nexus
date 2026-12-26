@@ -64,8 +64,6 @@ data class VideoItem(
     }
 }
 
-data class LibraryPage(val items: List<VideoItem>, val total: Int, val page: Int, val totalPages: Int)
-
 /** The session cookie the server sets at sign-in, kept between app starts. */
 class PrefsCookieJar(private val prefs: Prefs) : CookieJar {
     private val cookies = mutableListOf<Cookie>()
@@ -116,7 +114,11 @@ class PrefsCookieJar(private val prefs: Prefs) : CookieJar {
     }
 }
 
-/** The PMV Nexus server's API (the same one the web pages use; signed in with the session cookie). */
+/**
+ * The PMV Nexus server's API (the same one the web pages use; signed in with the session cookie).
+ * 4.4.0: generic calls for every page -- get / post / put / patch / delete answer the server's JSON
+ * (a JSONObject, or a JSONArray for the few list answers) -- plus a streamed file upload.
+ */
 class Api(private val prefs: Prefs) {
     val cookies = PrefsCookieJar(prefs)
     val client: OkHttpClient = OkHttpClient.Builder()
@@ -124,14 +126,41 @@ class Api(private val prefs: Prefs) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
+    /** For the live updates (a stream that stays open). */
+    val streamClient: OkHttpClient = client.newBuilder().readTimeout(0, TimeUnit.SECONDS).build()
+    /** For uploads (a big file can take long). */
+    private val uploadClient: OkHttpClient = client.newBuilder().writeTimeout(0, TimeUnit.SECONDS).readTimeout(30, TimeUnit.MINUTES).build()
     private val json = "application/json; charset=utf-8".toMediaType()
 
     val base: String get() = prefs.server
 
     fun thumbnailUrl(v: VideoItem): String = "$base/api/library/${v.id}/thumbnail?v=${v.thumbVersion}"
-    fun streamUrl(id: String): String = "$base/api/library/$id/stream"
+    fun streamUrl(id: String): String = "$base/api/library/${enc(id)}/stream"
+    fun thumb(id: String, version: String = ""): String = "$base/api/library/${enc(id)}/thumbnail" + if (version.isNotEmpty()) "?v=$version" else ""
+    fun preview(id: String, version: String = ""): String = "$base/api/library/${enc(id)}/preview" + if (version.isNotEmpty()) "?v=$version" else ""
+    /** A path the server gave ("/api/...") or a full address, as a full address. */
+    fun abs(pathOrUrl: String): String = when {
+        pathOrUrl.isEmpty() -> ""
+        pathOrUrl.startsWith("http://") || pathOrUrl.startsWith("https://") -> pathOrUrl
+        pathOrUrl.startsWith("/") -> base + pathOrUrl
+        else -> "$base/$pathOrUrl"
+    }
 
-    private fun call(request: Request): JSONObject {
+    /** The full address of a path with its query; a list value is sent once per item, null is left out. */
+    fun url(path: String, query: List<Pair<String, Any?>> = emptyList()): String {
+        val b = (base + path).toHttpUrlOrNull()?.newBuilder() ?: throw ApiException("That isn't a server address")
+        for ((k, v) in query) {
+            when (v) {
+                null -> {}
+                is Iterable<*> -> v.forEach { x -> if (x != null) b.addQueryParameter(k, x.toString()) }
+                is Boolean -> b.addQueryParameter(k, if (v) "true" else "false")
+                else -> b.addQueryParameter(k, v.toString())
+            }
+        }
+        return b.build().toString()
+    }
+
+    private fun call(request: Request): Any {
         client.newCall(request).execute().use { r ->
             val text = r.body?.string().orEmpty()
             if (r.code == 401) {
@@ -139,11 +168,84 @@ class Api(private val prefs: Prefs) {
                 throw ApiException(detail(text) ?: "Signed out — sign in again", 401)
             }
             if (!r.isSuccessful) throw ApiException(detail(text) ?: "The server answered ${r.code}", r.code)
-            return if (text.isBlank()) JSONObject() else JSONObject(text)
+            val t = text.trim()
+            return when {
+                t.isEmpty() -> JSONObject()
+                t.startsWith("[") -> JSONArray(t)
+                t.startsWith("{") -> JSONObject(t)
+                else -> JSONObject().put("text", t)
+            }
         }
     }
 
-    private fun detail(text: String): String? = runCatching { JSONObject(text).optString("detail").takeIf { it.isNotBlank() } }.getOrNull()
+    private fun detail(text: String): String? = runCatching {
+        when (val d = JSONObject(text).opt("detail")) {
+            is String -> d.takeIf { it.isNotBlank() }
+            is JSONArray -> d.optJSONObject(0)?.optString("msg")?.takeIf { it.isNotBlank() }
+            is JSONObject -> d.optString("message").takeIf { it.isNotBlank() } ?: d.toString()
+            else -> null
+        }
+    }.getOrNull()
+
+    private fun body(value: Any?): okhttp3.RequestBody = when (value) {
+        null -> "{}".toRequestBody(json)
+        is JSONObject, is JSONArray -> value.toString().toRequestBody(json)
+        else -> toJson(value).toString().toRequestBody(json)
+    }
+
+    suspend fun request(method: String, path: String, payload: Any? = null, query: List<Pair<String, Any?>> = emptyList()): Any =
+        withContext(Dispatchers.IO) {
+            val b = Request.Builder().url(url(path, query))
+            when (method) {
+                "GET" -> b.get()
+                "DELETE" -> if (payload == null) b.delete() else b.delete(body(payload))
+                else -> b.method(method, body(payload))
+            }
+            call(b.build())
+        }
+
+    suspend fun get(path: String, vararg query: Pair<String, Any?>): JSONObject = request("GET", path, null, query.toList()) as? JSONObject ?: JSONObject()
+    suspend fun getQ(path: String, query: List<Pair<String, Any?>>): JSONObject = request("GET", path, null, query) as? JSONObject ?: JSONObject()
+    suspend fun getArray(path: String, vararg query: Pair<String, Any?>): JSONArray = when (val r = request("GET", path, null, query.toList())) {
+        is JSONArray -> r
+        is JSONObject -> r.optJSONArray("items") ?: JSONArray()
+        else -> JSONArray()
+    }
+    suspend fun post(path: String, payload: Any? = null, vararg query: Pair<String, Any?>): JSONObject = request("POST", path, payload ?: JSONObject(), query.toList()) as? JSONObject ?: JSONObject()
+    suspend fun put(path: String, payload: Any? = null): JSONObject = request("PUT", path, payload ?: JSONObject()) as? JSONObject ?: JSONObject()
+    suspend fun patch(path: String, payload: Any? = null): JSONObject = request("PATCH", path, payload ?: JSONObject()) as? JSONObject ?: JSONObject()
+    suspend fun delete(path: String, payload: Any? = null, vararg query: Pair<String, Any?>): JSONObject = request("DELETE", path, payload, query.toList()) as? JSONObject ?: JSONObject()
+
+    /** Sends a file (from the phone's storage) as the raw body of a PUT, reporting how much went. */
+    suspend fun upload(path: String, resolver: android.content.ContentResolver, uri: android.net.Uri, size: Long,
+                       onProgress: (Long) -> Unit): JSONObject = withContext(Dispatchers.IO) {
+        val body = object : okhttp3.RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+            override fun contentLength() = if (size > 0) size else -1L
+            override fun writeTo(sink: okio.BufferedSink) {
+                val input = resolver.openInputStream(uri) ?: throw java.io.IOException("Can't read the file")
+                input.use { s ->
+                    val buf = ByteArray(256 * 1024)
+                    var sent = 0L
+                    var last = 0L
+                    while (true) {
+                        val n = s.read(buf)
+                        if (n < 0) break
+                        sink.write(buf, 0, n)
+                        sent += n
+                        if (sent - last >= 1_000_000) { last = sent; onProgress(sent) }
+                    }
+                    onProgress(sent)
+                }
+            }
+        }
+        val req = Request.Builder().url(url(path)).put(body).build()
+        uploadClient.newCall(req).execute().use { r ->
+            val text = r.body?.string().orEmpty()
+            if (!r.isSuccessful) throw ApiException(detail(text) ?: "The server answered ${r.code}", r.code)
+            if (text.isBlank()) JSONObject() else runCatching { JSONObject(text) }.getOrDefault(JSONObject())
+        }
+    }
 
     /** Signs in and keeps the session. server: "http://host:port" (normalised by the caller). */
     suspend fun signIn(server: String, username: String, password: String): Unit = withContext(Dispatchers.IO) {
@@ -162,28 +264,11 @@ class Api(private val prefs: Prefs) {
         prefs.signedIn = false
     }
 
-    suspend fun library(page: Int, search: String, pageSize: Int = 60): LibraryPage = withContext(Dispatchers.IO) {
-        val url = ("$base/api/library").toHttpUrlOrNull()!!.newBuilder()
-            .addQueryParameter("page", page.toString())
-            .addQueryParameter("page_size", pageSize.toString())
-            .addQueryParameter("statuses", "done")
-            .addQueryParameter("sort_key", "created_at")
-            .addQueryParameter("sort_dir", "desc")
-            .apply { if (search.isNotBlank()) addQueryParameter("search", search.trim()) }
-            .build()
-        val o = call(Request.Builder().url(url).get().build())
-        val arr = o.optJSONArray("items") ?: JSONArray()
-        LibraryPage(
-            items = (0 until arr.length()).map { VideoItem.fromJson(arr.getJSONObject(it)) },
-            total = o.optInt("total"), page = o.optInt("page", page), totalPages = o.optInt("total_pages", 1),
-        )
-    }
-
     /** Where you are in a video, for the web pages' "continue watching" too. */
     suspend fun savePosition(id: String, positionSec: Double, durationSec: Double): Unit = withContext(Dispatchers.IO) {
         if (durationSec <= 0) return@withContext
         val body = JSONObject().put("position", positionSec.coerceAtLeast(0.0)).put("duration", durationSec).toString().toRequestBody(json)
-        call(Request.Builder().url("$base/api/library/$id/position").put(body).build())
+        call(Request.Builder().url("$base/api/library/${enc(id)}/position").put(body).build())
     }
 
     /** BLOCKING: a file from the server (a thumbnail for the offline list). */
@@ -198,5 +283,8 @@ class Api(private val prefs: Prefs) {
             if (s.isNotEmpty() && !s.startsWith("http://", true) && !s.startsWith("https://", true)) s = "http://$s"
             return s
         }
+
+        /** A path segment (a video id, a name) made safe for an address. */
+        fun enc(segment: String): String = java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
     }
 }

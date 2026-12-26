@@ -1,0 +1,295 @@
+package com.pmvnexus.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.pmvnexus.app.Saved
+import com.pmvnexus.app.SavedState
+import com.pmvnexus.app.int
+import com.pmvnexus.app.jo
+import com.pmvnexus.app.num
+import com.pmvnexus.app.objs
+import com.pmvnexus.app.str
+import kotlinx.coroutines.delay
+import java.io.File
+
+/** A link the server gave (a notification's "/video/<id>", "/radar"...) -> the app's page. */
+fun routeForLink(link: String): Route? {
+    val path = link.substringBefore("?").substringBefore("#")
+    val parts = path.trim('/').split("/").filter { it.isNotEmpty() }.map { java.net.URLDecoder.decode(it, "UTF-8") }
+    return when (parts.firstOrNull()) {
+        null -> Route.Library()
+        "video" -> parts.getOrNull(1)?.let { Route.Video(it) }
+        "performer" -> parts.getOrNull(1)?.let { Route.Performer(it) }
+        "performers" -> Route.Performers
+        "playlist" -> parts.getOrNull(1)?.let { Route.Playlist(it) }
+        "playlists" -> Route.Playlists
+        "radar" -> Route.Radar
+        "tasks" -> Route.Tasks
+        "playing" -> Route.Playing
+        "upload" -> Route.Upload
+        "settings" -> Route.MySettings
+        "help" -> Route.Help(parts.getOrNull(1) ?: "guide")
+        "mosaic", "posters" -> Route.Mosaic
+        "connections", "wall" -> Route.Connections
+        "admin" -> when (parts.getOrNull(1)) {
+            "server" -> Route.ServerSettings()
+            "setup" -> Route.SetupWizard
+            "portal" -> parts.getOrNull(2)?.let { Route.Admin(it) } ?: Route.Management
+            null -> Route.ServerSettings()
+            else -> Route.Admin(parts[1])
+        }
+        else -> null
+    }
+}
+
+@Composable
+fun PlayingScreen() {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val load = rememberLoad("playing") { app.api.get("/api/now-playing").objs("items") }
+    LaunchedEffect(Unit) { while (true) { delay(10_000); load.reload(quiet = true) } }
+    Screen(title = "Currently Playing", subtitle = "What's being watched right now") { pad ->
+        LoadView(load, Modifier.padding(pad)) { items ->
+            if (items.isEmpty()) Empty("Nothing is playing right now.", Ic.Play)
+            LazyVerticalGrid(videoColumns(app.ui, false), contentPadding = ListPadding, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(items, key = { it.str("id") }) { v -> VideoCard(v) { nav.go(Route.Video(v.str("id"))) } }
+            }
+        }
+    }
+}
+
+/** Videos saved on this device (watch without a connection). */
+@Composable
+fun DownloadsScreen(offline: Boolean, onSignIn: () -> Unit, onRetry: () -> Unit) {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(1500); tick++ } }
+    var confirmAll by remember { mutableStateOf(false) }
+    val list = app.downloads.items
+    Screen(
+        title = "On this device",
+        subtitle = "${list.size} videos" + if (offline) " · offline" else "",
+        actions = {
+            if (offline) TextButton(onClick = onSignIn) { Text("Sign in") }
+            if (list.isNotEmpty()) OverflowMenu(listOf(MenuItem("Delete all downloads", Ic.Trash, danger = true) { confirmAll = true }))
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            if (offline) Surface(color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Not connected to your server — your downloads still play.", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onRetry) { Text("Try again") }
+                }
+            }
+            if (list.isEmpty()) Empty("Nothing downloaded yet. A video's ⋮ menu (or the Download button on its page) keeps it on this device, to watch without a connection.", Ic.Download)
+            LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(list, key = { it.video.id }) { s: Saved ->
+                    val progress = tick.let { app.downloads.progress(s) }
+                    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable {
+                        if (progress.state == SavedState.DONE && File(s.file).isFile) {
+                            val start = if (app.shared.resumePlayback) app.prefs.position(s.video.id) else 0L
+                            nav.go(Route.Player(PlayItem(s.video.id, s.video.title, File(s.file).toURI().toString(), online = !offline, startMs = start)))
+                        } else context.toast("Not downloaded yet")
+                    }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(140.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
+                            Thumb(s.thumb.ifEmpty { null }?.let { File(it) }, Modifier.fillMaxSize())
+                            if (s.video.duration.isNotEmpty()) Badge(Fmt.shortDuration(s.video.duration), Modifier.align(Alignment.BottomEnd).padding(3.dp))
+                        }
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(s.video.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                            when (progress.state) {
+                                SavedState.RUNNING -> {
+                                    LinearProgressIndicator(progress = { progress.share }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                                    Hint(Fmt.bytes(progress.done.toDouble()) + if (progress.total > 0) " of " + Fmt.bytes(progress.total.toDouble()) else "")
+                                }
+                                SavedState.DONE -> Hint(listOf(s.video.creator, Fmt.bytes(File(s.file).length().toDouble())).filter { it.isNotEmpty() }.joinToString(" · "))
+                                SavedState.FAILED -> Text("Download failed", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        IconButton(onClick = { app.downloads.remove(s.video.id) }) { Icon(Ic.Trash, "Delete from this device") }
+                    }
+                }
+            }
+        }
+    }
+    if (confirmAll) ConfirmDialog("Delete all downloads?", "The videos stay on the server; only the copies on this device go.", confirm = "Delete", danger = true,
+        onDismiss = { confirmAll = false }) { app.downloads.removeAll() }
+}
+
+/** Add videos by their page addresses (one per line). */
+@Composable
+fun AddScreen() {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val entry = LocalEntry.current
+    val context = LocalContext.current
+    var text by keepState("text") { "" }
+    var results by keepState("results") { listOf<Pair<String, String>>() }
+    var busy by remember { mutableStateOf(false) }
+    Screen(title = "Add videos") { pad ->
+        Column(Modifier.padding(pad).padding(16.dp).verticalScroll(rememberScrollState())) {
+            Text("Paste video page addresses (PMVHaven, PornTubeAI, HMVHaven), one per line.", style = MaterialTheme.typography.bodyMedium)
+            Field(text, { text = it }, "Addresses", multiline = true, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                keyboard = androidx.compose.ui.text.input.KeyboardType.Uri)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton(if (busy) "Adding…" else "Add", enabled = !busy && text.isNotBlank(), icon = Ic.Plus) {
+                    val urls = text.split(Regex("\\s+")).map { it.trim() }.filter { it.startsWith("http") }.distinct()
+                    if (urls.isEmpty()) { context.toast("No addresses found"); return@PrimaryButton }
+                    busy = true
+                    entry.task(context) {
+                        val out = ArrayList<Pair<String, String>>()
+                        for (u in urls) {
+                            out += u to try {
+                                val r = app.api.post("/api/library", jo("url" to u))
+                                when (r.str("outcome")) { "exists" -> "Already in the library"; "readded" -> "Added again"; else -> "Added — downloading" }
+                            } catch (e: Exception) { errorText(e) }
+                        }
+                        results = out
+                        text = ""
+                        busy = false
+                    }
+                }
+                GhostButton("Paste") {
+                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.primaryClip?.getItemAt(0)?.text?.toString()?.let { text = (text + "\n" + it).trim() }
+                }
+                if (app.session.can("tasks.view")) GhostButton("Tasks") { nav.go(Route.Tasks) }
+            }
+            results.forEach { (u, r) ->
+                Column(Modifier.padding(top = 10.dp)) {
+                    Text(u, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(r, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            Hint("Tip: share a video page from your browser to PMV Nexus to add it.", Modifier.padding(top = 16.dp))
+        }
+    }
+}
+
+@Composable
+fun NotificationsScreen() {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val entry = LocalEntry.current
+    val context = LocalContext.current
+    var problems by keepState("problems") { false }
+    val load = rememberLoad("notes", problems) { app.api.get("/api/notifications", "problems" to problems) }
+    OnLive(match = { c -> c == null || "notifications" in c }) { load.reload(quiet = true) }
+    LaunchedEffect(load.data) {
+        if (load.data?.objs("items")?.any { it.int("read") == 0 } == true) runCatching { app.api.post("/api/notifications/read", jo("ids" to null)) }
+    }
+    Screen(
+        title = "Notifications",
+        actions = {
+            OverflowMenu(listOf(
+                MenuItem(if (problems) "Show everything" else "Only problems", Ic.Filter) { problems = !problems },
+                MenuItem("Clear all", Ic.Trash, danger = true) { entry.task(context) { app.api.delete("/api/notifications"); load.reload() } },
+            ))
+        },
+    ) { pad ->
+        LoadView(load, Modifier.padding(pad)) { d ->
+            val items = d.objs("items")
+            if (items.isEmpty()) Empty("No notifications.", Ic.Bell)
+            LazyColumn(contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(items, key = { it.int("id") }) { n ->
+                    val color = when (n.str("level")) { "error" -> MaterialTheme.colorScheme.error; "warning" -> Color(0xFFF59E0B); "success" -> Color(0xFF22C55E); else -> MaterialTheme.colorScheme.primary }
+                    Surface(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(enabled = n.str("link").isNotEmpty()) {
+                        val link = n.str("link")
+                        if (link.startsWith("http")) runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link))) }
+                        else routeForLink(link)?.let { nav.go(it) }
+                    }, color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.medium) {
+                        Row(Modifier.padding(12.dp)) {
+                            Box(Modifier.width(4.dp).fillMaxWidth(0f).background(color))
+                            Dot(color, 10.dp, Modifier.padding(top = 5.dp))
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(n.str("title"), style = MaterialTheme.typography.bodyMedium)
+                                if (n.str("body").isNotEmpty()) Text(n.str("body"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(Fmt.ago(n.num("created_at")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { entry.task(context) { app.api.delete("/api/notifications/${n.int("id")}"); load.reload(quiet = true) } }) { Icon(Ic.X, "Delete") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HelpScreen(tab: String) {
+    val app = LocalApp.current
+    var t by keepState("tab") { tab }
+    val doc = rememberLoad("doc", t) {
+        if (t == "about") null else parseMarkdown(app.api.get("/api/system/docs/$t").str("text"))
+    }
+    val info = rememberLoad("info") { app.api.get("/api/system/info") }
+    Screen(title = "Help") { pad ->
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            Segments(listOf("guide" to "Guide", "changelog" to "Changelog", "terms" to "Terms", "about" to "About"), t, Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { t = it }
+            if (t == "about") {
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+                    val i = info.data
+                    Text("PMV Nexus", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                    InfoRow("Server version", i.str("version"))
+                    InfoRow("This app", appVersion(LocalContext.current))
+                    InfoRow("License", i.str("license"))
+                    InfoRow("Python", i.str("python"))
+                    InfoRow("System", i.str("platform"))
+                    InfoRow("FFmpeg", i.str("ffmpeg"))
+                    val ctx = LocalContext.current
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
+                        listOf("Releases" to i.str("releases_url"), "Report an issue" to i.str("new_issue_url")).filter { it.second.isNotEmpty() }.forEach { (label, url) ->
+                            GhostButton(label, icon = Ic.External) { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }
+                        }
+                    }
+                }
+            } else LoadView(doc) { blocks ->
+                LazyColumn(contentPadding = ListPadding) { items(blocks.orEmpty().size) { k -> MdView(blocks!![k]) } }
+            }
+        }
+    }
+}
+
+/** The app's version (from the build: the server's VERSION file). */
+@Suppress("DEPRECATION")
+fun appVersion(context: android.content.Context): String =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""

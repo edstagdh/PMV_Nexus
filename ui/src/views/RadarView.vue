@@ -9,6 +9,7 @@ import { useRouter } from "vue-router";
 import Icon from "../components/Icon.vue";
 import RadarPlayer from "../components/radar/RadarPlayer.vue";
 import RadarWatch from "../components/radar/RadarWatch.vue";
+import { ruleColor } from "../lib/radarColors.js";
 import MultiSelect from "../components/MultiSelect.vue";
 import { api } from "../lib/api.js";
 import { session, savePref, hasPermission, RADAR_SORTS } from "../stores/session.js";
@@ -154,6 +155,9 @@ const mark = (v, p) => (isFav(v, p) ? "♥" : "◎");
 // the chips: what's watched (4.3.0), with the performer of a chip for "Look for … now"
 const chips = computed(() => data.value?.watched || (data.value?.people || []).map((p) => ({ key: `p:${p.name}`, label: p.name, performer: p.name, count: p.count })));
 const chipPerformer = computed(() => chips.value.find((c) => c.key === person.value)?.performer || "");
+// 4.4.0: the rules a video matched, each with its colour (4.3 data: its labels only)
+const ruleChips = (v) => v.rules || (v.why || []).map((label) => ({ id: label, label, color: "" }));
+const ruleStyle = (color) => ({ "--rc": ruleColor(color) });
 
 async function lookFor(name) {
   busy.value = "person";
@@ -284,8 +288,9 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
       <div class="rtools">
         <div class="people" role="group" :aria-label="$t('What I watch')">
           <button class="pchip" :class="{ on: !person }" @click="person = ''">{{ $t("Everything") }} <span>{{ formatNumber(data.videos.length) }}</span></button>
-          <button v-for="c in chips" :key="c.key" class="pchip" :class="{ on: person === c.key, rule: !c.performer }" dir="auto" @click="person = person === c.key ? '' : c.key">
-            {{ c.label }} <span>{{ formatNumber(c.count) }}</span></button>
+          <button v-for="c in chips" :key="c.key" class="pchip" :class="{ on: person === c.key, rule: c.rule || !c.performer, zero: !c.count }"
+                  :style="c.rule ? ruleStyle(c.color) : undefined" dir="auto" :title="c.rule ? $t('Rule') : undefined" @click="person = person === c.key ? '' : c.key">
+            <template v-if="c.rule">◆ </template>{{ c.label }} <span>{{ formatNumber(c.count) }}</span></button>
           <!-- 4.1.0: PMVHaven's videos of this performer now, through its performer filter -->
           <button v-if="chipPerformer" class="pchip look" :disabled="busy === 'person'" @click="lookFor(chipPerformer)">
             <Icon name="radar" :size="14" />{{ busy === "person" ? $t("Looking…") : $t("Look for {name} now", { name: chipPerformer }) }}</button>
@@ -376,7 +381,7 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
                 <span v-if="fresh(v) && !v.in_library" class="ribbon-s">{{ $t("NEW") }}</span>
                 <span v-if="v.hidden" class="hid">{{ $t("Hidden") }} · {{ reasonText(v.hidden_reason) }}</span></td>
               <td><span v-for="p in v.people" :key="p" class="star" :class="{ named: v.named?.includes(p) }">{{ mark(v, p) }} {{ p }}</span>
-                <span v-for="w in v.why || []" :key="w" class="star why" dir="auto">{{ w }}</span></td>
+                <span v-for="w in ruleChips(v)" :key="w.id" class="star why" :style="ruleStyle(w.color)" dir="auto">◆ {{ w.label }}</span></td>
               <td dir="auto">{{ v.uploader }}</td>
               <td class="nowrap" :title="formatDateTime(v.uploaded_ts)">{{ ago(v.uploaded_ts) }}</td>
               <td class="num">{{ v.seconds ? formatDuration(v.seconds) : "" }}</td>
@@ -417,7 +422,7 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
             <h3 :title="v.title" dir="auto">{{ v.title }}</h3>
             <div class="stars"><span v-for="p in v.people" :key="p" class="star" :class="{ named: v.named?.includes(p) }"
               :title="v.named?.includes(p) ? $t('Named in the title or description, not in its performer list') : undefined">{{ mark(v, p) }} {{ p }}<template v-if="v.named?.includes(p)"> · {{ $t("in the title") }}</template></span>
-              <span v-for="w in v.why || []" :key="w" class="star why" dir="auto" :title="$t('Matched your rule')">{{ w }}</span></div>
+              <span v-for="w in ruleChips(v)" :key="w.id" class="star why" :style="ruleStyle(w.color)" dir="auto" :title="$t('Matched your rule')">◆ {{ w.label }}</span></div>
             <div class="sub">
               <span dir="auto">{{ v.uploader }}</span>
               <span>· {{ ago(v.uploaded_ts) }}</span>
@@ -492,7 +497,7 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
             <section v-if="open.stars?.length"><h4>{{ $t("Performers") }}</h4>
               <div class="chips"><span v-for="s in open.stars" :key="s" class="rchip" :class="{ fav: isWatched(open, s) }" dir="auto">{{ isWatched(open, s) ? `${mark(open, s)} ` : "" }}{{ s }}</span></div></section>
             <section v-if="open.why?.length"><h4>{{ $t("Matched your rules") }}</h4>
-              <div class="chips"><span v-for="w in open.why" :key="w" class="rchip fav" dir="auto">{{ w }}</span></div></section>
+              <div class="chips"><span v-for="w in ruleChips(open)" :key="w.id" class="rchip rule" :style="ruleStyle(w.color)" dir="auto">◆ {{ w.label }}</span></div></section>
             <section v-if="open.named?.length"><h4>{{ $t("Named in the title or description") }}</h4>
               <div class="chips"><span v-for="s in open.named" :key="s" class="rchip fav" dir="auto">{{ mark(open, s) }} {{ s }}</span></div>
               <p class="note">{{ $t("PMVHaven doesn't list them as performers of this video.") }}</p></section>
@@ -649,8 +654,12 @@ const shape = (v) => (v.height && v.width && v.height > v.width ? "portrait" : "
 .meta h3 { margin: 0 0 0.35rem; font-size: 0.9375rem; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .stars { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.35rem; }
 .star.named { border-style: dashed; }
-.star.why { opacity: 0.9; font-style: italic; }
-.pchip.rule { font-style: italic; }
+.star.why { color: var(--rc, var(--r-accent)); border-color: color-mix(in srgb, var(--rc, var(--r-accent)) 55%, transparent); }
+/* 4.4.0: rules have their own colour (lib/radarColors.js), favourites the scheme's accent */
+.pchip.rule { color: var(--rc, var(--r-text)); border-color: color-mix(in srgb, var(--rc, var(--r-line)) 55%, transparent); }
+.pchip.rule.on { border-color: var(--rc, var(--r-accent)); background: color-mix(in srgb, var(--rc, var(--r-accent)) 18%, transparent); }
+.pchip.zero { opacity: 0.6; }
+.rchip.rule { border-color: var(--rc); color: var(--rc); }
 .pchip.look { display: inline-flex; align-items: center; gap: 0.35rem; border-style: dashed; color: var(--r-accent); }
 .note { margin: 0.35rem 0 0; font-size: 0.75rem; color: var(--r-text-dim); }
 .star { font-size: 0.75rem; color: var(--r-accent); border: 1px solid var(--r-line); border-radius: 999px; padding: 0.05rem 0.5rem; }

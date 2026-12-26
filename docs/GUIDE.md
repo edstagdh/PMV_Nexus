@@ -1003,6 +1003,12 @@ Notifications → Radar. Admins can **Look now** on the page.
   come from the Radar and your library.
 - **Never show** — performers, tags, uploaders or creators you never want: a video with any of them stays off your
   Radar, even with a favourite in it.
+**Named rules (4.4.0):** the editor lists your rules on the left (on a phone, above); each rule has its own section with
+a **name** (left empty, it's named after its parts), a **colour**, an **On** switch (a switched-off rule keeps its parts
+but finds nothing), its parts, **Duplicate** (to make a similar rule that shares some parts but not all), move up/down
+and **Delete rule**. Rules sharing parts stay separate: a video found by two rules shows both. On the Radar each rule is
+a chip of its own colour (◆, with its count, dim at 0) to show only what it found, and the same coloured chips mark
+the videos it found on cards, in the table and on the video's sheet.
 Up to 100 rules of up to 6 parts, and 200 exclusions. **Save and look now** (admins) starts a look right away; otherwise
 the next look finds what you added (the whole window is read again when a list changes). Performers in your rules show
 at the top with ◎ (favourites ♥) and can be looked for on their own; a video found only by a rule says which (**Found
@@ -1716,7 +1722,7 @@ Made for a home network or VPN. What the app does to stay safe there:
   permission" page that takes them back to the library after 5 seconds.
 - **Favorites** are private to their owner. Request bodies (which can hold passwords) are never logged.
 
-## Android app (4.3.0)
+## Android app (4.3.0, the full app 4.4.0)
 
 **PMV Nexus for Android** runs on phones, tablets and Android TV (Android 8 or newer). Download
 `PMV-Nexus-Android-<version>.apk` from the release (the same page as Setup.exe) and open it on the device; Android asks
@@ -1725,21 +1731,40 @@ to allow installing from your browser or file manager the first time. On a TV, u
 
 - **Sign in** with your server's address — as you open PMV Nexus in the browser, e.g. `192.168.1.20:8676` (`http://`
   is added when you leave it out; `https://` works too, also with your own certificate installed on the device) — and
-  your account. It stays signed in as long as a sign-in in the browser lasts. Your account needs the
-  **Play videos** permission.
-- **Library:** your downloaded videos, newest first, with search, thumbnails, length and how far you've watched; it
-  loads more as you scroll. **Downloaded** lists what's on this device.
-- **Player:** the device's own player (hardware decoding; seeking anywhere). On a touch screen, swipe up or down on the
-  **left half** for brightness and on the **right half** for the volume; tap for the controls. It plays full screen
-  and turns to landscape on a phone. On a TV the remote works the controls. Where you stop is saved on the device and
-  on the server, so the browser continues there too (and the other way round).
-- **Offline:** the download button on a video saves it on the device (in the app's own folder, which other apps can't
-  open), with Android's download notifications; it carries on when the app is closed. Downloaded videos play without
-  a connection — also when signed out — and **Delete** (or Settings → **Delete all downloads**) removes the copy; the
-  video stays on the server.
-- **App lock** (Settings): a **PIN** (4–12 digits, kept only as a salted hash), optionally **fingerprint or face**,
-  and when to lock again (at once, or after 1, 5 or 15 minutes in the background). Five wrong PINs: wait 30 seconds.
-  **Hide from recent apps and screenshots** (on by default) blanks the app in the recent-apps list.
+  your account. It stays signed in as long as a sign-in in the browser lasts. What you see follows your account's
+  permissions, as in the browser.
+- **Everything native (4.4.0):** the app has its own screens for almost every page of the web app — the **Library**
+  (search, sort, every filter, saved searches, picking videos for bulk actions: playlist, edit tags/performers/music,
+  repair, re-encode, songs, remove; **Save as a smart playlist**), the **video page** (player, details, performers,
+  tags, music, PMVStash scene, technical details, faces, related videos, rename, thumbnail, re-encode, media info),
+  **Performers** and each performer (photos, facts, links, similar, videos, add a photo), **Playlists** (play,
+  shuffle, reorder, smart playlists, download all), the **Radar** with **What I watch** (named rules), **Discover** (a random video),
+  **Connections** and the **Mosaic**, **Now playing**, **Add videos** and **Upload** (a file from the phone),
+  **Tasks**, **Notifications**, **Help**, and for admins **Server Settings**, the **setup wizard** and
+  **Management** (users, roles and groups, duplicates, names, songs, faces, maintenance, scheduler, backups,
+  monitoring, stats, logs, tools). Pages change live as the server works (the same live updates as the browser).
+  Sharing a PMVHaven link to the app adds it.
+- **Player:** the device's own player (hardware decoding) — inline on the video page, full screen, as a **mini
+  player** while you browse, and **picture-in-picture** when you leave the app. Swipes on a touch screen: brightness on
+  one half, volume on the other (which side is yours to choose), double-tap a side to skip; on a TV the remote works
+  the controls. It plays the next related or playlist video by itself when you want. Where you stop is saved on the
+  device and on the server, so the browser continues there too (and the other way round), and the browser's
+  **Now playing** shows what the app plays.
+- **Make it yours (My Settings, 4.4.0):** **Look** — theme (dark, AMOLED black, light, as the system), accent colour,
+  text size, rounded corners, card size and what cards show, grid or list; **Layout** — bottom bar on/off and its
+  items, the menu's order and what it hides, the start page, the library's sort and page size, asking before removing;
+  **Player** — gestures and their side, double-tap skip and its step, speed, orientation, quality (original or
+  re-encoded stream), picture-in-picture, start muted, loop, autoplay and how long the controls stay. These belong to
+  **this device** only. A few general ones are **shared with your account** and so with the browser: default sort,
+  related videos, resume playback, the watched bar, chip colours, Radar sort, saved searches, notifications (toasts)
+  and the language.
+- **Offline:** the download button on a video (or **Download all** on a playlist) saves it on the device (in the app's
+  own folder, which other apps can't open), with Android's download notifications; it carries on when the app is
+  closed. Downloaded videos play without a connection — also when signed out — and **Delete** (or Downloads → ⋮ →
+  **Delete all downloads**) removes the copy; the video stays on the server.
+- **App lock** (My Settings → Lock): a **PIN** (4–12 digits, kept only as a salted hash), optionally **fingerprint or
+  face**, and when to lock again (at once, or after 1, 5 or 15 minutes in the background). Five wrong PINs: wait 30
+  seconds. **Hide from recent apps and screenshots** (on by default) blanks the app in the recent-apps list.
 - **Updates:** a new version installs over the old one when both are from this project's releases. A build marked
   "test signature" in the release notes needs the old app removed first (its downloads go with it).
 

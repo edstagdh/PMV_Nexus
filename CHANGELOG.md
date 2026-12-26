@@ -4,6 +4,39 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.4.0] - 2026-12-26
+<!-- summary: The Android app becomes the whole app — native screens for almost every page, a mini player and picture-in-picture, its own look, layout and player settings — and Radar rules get names, colours and their own editor. -->
+
+### Added
+- **The full Android app.** Native screens for almost every page of the web app: the **Library** (search, sort, every
+  filter, saved searches, picking videos for bulk actions, **Save as a smart playlist**), the **video page** (inline
+  player, details, performers, tags, music, PMVStash scene with link/unlink and fingerprints, technical details, faces,
+  related videos, rename, thumbnail, re-encode, songs, media info, remove), **Performers** and each performer (photos,
+  facts, aliases, links, similar performers, videos, adding a photo from the phone or a link), **Playlists** (play,
+  shuffle, edit, reorder, smart playlists, download all), the **Radar** and **What I watch**, **Discover**,
+  **Connections**, the **Mosaic**, **Now playing**, **Add videos**, **Upload** (a file from the phone), **Tasks**,
+  **Notifications** and **Help**; for admins **Server Settings**, the **setup wizard** and **Management** (users,
+  roles and groups, duplicates, names, songs, faces, maintenance, scheduler, backups, monitoring, stats, logs, tools).
+  Pages follow your permissions and update live with the server's events. Sharing a link to the app adds it.
+- **Android player:** inline on the video page, full screen, a **mini player** while you browse and
+  **picture-in-picture**; double-tap to skip, brightness/volume swipes on the side you choose, plays the next video by
+  itself, original file or the re-encoded stream, and shows in the browser's Now playing.
+- **Android → My Settings: Look, Layout, Player** — theme (dark, AMOLED, light, system), accent, text size, cards,
+  grid or list; bottom bar and its items, menu order and hidden pages, start page, library sort and page size; gestures,
+  skip step, speed, orientation, quality, picture-in-picture, muted start, loop, autoplay, controls timeout. They belong
+  to the device; general ones (default sort, related videos, resume playback, watched bar, chip colours, Radar sort,
+  saved searches, toasts, language) are shared with your account and so with the browser. Your password can be
+  changed there too.
+- **Radar → What I watch: named rules.** Every rule has a **name** (empty = named after its parts), a **colour**, an
+  **On** switch and its own section in a new list-and-editor layout, with **Duplicate**, move up/down and
+  **Delete rule**, so rules that share some parts stay separate. Each rule is its own coloured chip on the Radar (with
+  its count), and the videos it found carry its coloured chip on cards, in the table and on the sheet.
+
+### Changed
+- The Android app was rewritten around the server's JSON API (`Api`, `Session`, `Live`, `Playback`, `UiPrefs`);
+  downloads, the app lock and signing are unchanged, so 4.4.0 installs over 4.3.x.
+- A Radar combination rule is now a chip of its own, not one chip per part.
+
 ## [4.3.1] - 2026-12-26
 
 ### Fixed

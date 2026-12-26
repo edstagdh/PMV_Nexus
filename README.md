@@ -147,10 +147,12 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Mini-player:** a playing video keeps going in a floating player while you browse.
 - **Phones and tablets:** the whole app works on a phone. In the player, tap to show the controls, double-tap to
   skip, swipe for brightness and volume in fullscreen, and the screen turns to suit each video.
-- **Android app** (4.3): PMV Nexus for Android phones, tablets and Android TV — your library from your server, played
-  by the device's own player (swipe for brightness and volume; the TV remote on a TV), **downloads to watch
-  offline**, and an app lock (PIN, fingerprint or face). Where you stopped carries over to the browser. The APK is on
-  each release; see [Android app](#android-app).
+- **Android app** (4.3; the full app 4.4): PMV Nexus for Android phones, tablets and Android TV with native screens
+  for almost every page — library, video pages, performers, playlists, Radar, Discover, uploads, tasks, settings and
+  Management — played by the device's own player (mini player, picture-in-picture, swipes for brightness and volume;
+  the TV remote on a TV), **downloads to watch offline**, an app lock (PIN, fingerprint or face), and its own look,
+  layout and player settings per device (a few general ones shared with your account). Where you stopped carries
+  over to the browser. The APK is on each release; see [Android app](#android-app).
 
 ### Radar (4.0)
 - **New videos with your favourite performers:** once a day the Radar reads PMVHaven's newest uploads through its
@@ -170,7 +172,8 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   and open in the library (or are left out, if you prefer).
 - **What I watch** (4.3): besides favourites, follow other performers, tags, uploaders and creators — or a
   combination (e.g. a performer *and* a tag) — and leave out what you never want (a tag, an uploader…). Each person
-  has their own list; every video says what it was found for.
+  has their own list; every video says what it was found for. Each rule (4.4) has a name, a colour of its own and an
+  on/off switch, and is managed in its own section, so rules that share some parts stay separate.
 - **Yours to set:** how many days count as new (1–30), how long finds are kept, how many pages of uploads a look may
   read (it reads only what's new since the last look), other names, the shortest video, notifications, the starting
   quality, and when the daily look runs (Scheduler). Server Settings → Radar; your own view in My Settings → Radar.
@@ -820,8 +823,15 @@ same key, so keep the key safe — a lost key means everyone removes the app bef
 Without these secrets the APK gets a test (debug) signature, which changes from build to build: it installs, but each
 new version then needs the old app removed first, and the release notes say so.
 
-To build it yourself: Android Studio (open `android/`), or Gradle 8.9+ with JDK 17 and the Android SDK:
-`cd android && gradle assembleRelease`.
+To build it yourself: Android Studio (open `android/`), or Gradle 8.9+ with JDK 17 (or newer) and the Android SDK
+(platform 35, build tools 34): `cd android && gradle assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
+
+How the app is put together (4.4.0, `android/app/src/main/java/com/pmvnexus/app/`): `Api` (the server's JSON API),
+`Session` (the account and its permissions), `Live` (the server's live updates), `UiPrefs` (`DevicePrefs`, this
+device's settings, and `SharedUi`, the account's shared `ui` settings), `Playback` (one player for the page, full
+screen, mini player and picture-in-picture), and `ui/` with one file per area (`LibraryScreen`, `VideoScreen`,
+`PerformerScreens`, `RadarScreens`, `AdminScreens`, `ServerSettingsScreen` …). `ui/Icons.kt` is generated from the
+web's icon set.
 
 Using it: install the APK (allow installing from your browser or file manager when asked), enter your server's
 address as you open it in the browser (e.g. `192.168.1.20:8676`) and your account. On a TV, install it with a file
