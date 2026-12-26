@@ -12,7 +12,7 @@ from ..models import LibraryItem
 from .. import sources
 from ..video_meta import VideoMetadata
 from ..log_store import get_log_store
-from ._helpers import cleanup_partial_download_file, safe_name, video_base_name
+from ._helpers import cleanup_partial_download_file, safe_name
 from .. import atomic
 
 
@@ -104,7 +104,7 @@ class MetadataWorkerMixin:
         creator_name = safe_name(meta.creator_name or "unknown")
         cache_creator_dir = self.settings.cache_dir / creator_name
         cache_creator_dir.mkdir(parents=True, exist_ok=True)
-        base_name = video_base_name(f"{meta.creator_name} - {meta.upload_date or 'unknown-date'} - {meta.title}", item.id)
+        base_name = self.file_base_from_meta(item, meta)   # 4.3.0: the naming pattern (same as the download's)
 
         # Precomputed thumbnail/preview destination paths -- known up
         # front (even though the actual download for each only happens
@@ -130,7 +130,7 @@ class MetadataWorkerMixin:
             if thumb_dl_path is not None:
                 try:
                     await sources.get(item.site).download(meta.thumbnail_url, thumb_dl_path)
-                    thumbnail_path = str(thumb_dl_path)
+                    thumbnail_path = str(await self._thumb_as_webp(thumb_dl_path))   # 4.3.0
                 except Exception:
                     logger.warning("Early thumbnail fetch failed for {}, will retry during download", item.id)
 

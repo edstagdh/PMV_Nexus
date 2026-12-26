@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android TV's launcher banner (320 x 180). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#FF17171C" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#FFF97316" android:pathData="M40,58h48a10,10 0,0 1,10 10v44a10,10 0,0 1,-10 10h-48a10,10 0,0 1,-10 -10v-44a10,10 0,0 1,10 -10z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M56,74L80,90L56,106Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M118,70h8l18,26v-26h8v40h-8l-18,-26v26h-8z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M160,70h26v8h-18v8h16v8h-16v8h18v8h-26z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M192,70h9l9,14l9,-14h9l-13,20l13,20h-9l-9,-14l-9,14h-9l13,-20z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M234,70h8v28a4,4 0,0 0,4 4h6a4,4 0,0 0,4 -4v-28h8v28a12,12 0,0 1,-12 12h-6a12,12 0,0 1,-12 -12z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M296,70h-14a10,10 0,0 0,0 20h6a2,2 0,0 1,0 4h-14v8h14a10,10 0,0 0,0 -20h-6a2,2 0,0 1,0 -4h14z" />
+</vector>

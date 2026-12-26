@@ -11,6 +11,7 @@ just where the frontend links to them from.
 from __future__ import annotations
 
 import asyncio
+import time
 
 import os
 import string
@@ -53,6 +54,8 @@ def get_app_settings(request: Request, user: AuthContext = Depends(require_permi
             "chunk_size_kb": settings.download.chunk_size_kb,
             "download_funscripts": settings.download.download_funscripts,
             "save_metadata_json": settings.download.save_metadata_json,
+            "thumbnails_webp": settings.download.thumbnails_webp,   # 4.3.0
+            "naming_pattern": library_manager.naming_pattern(),     # 4.3.0
             "min_free_percent": settings.download.min_free_percent,
         },
         "disk": library_manager.disk_guard_status(),
@@ -122,7 +125,15 @@ def set_duplicate_scan_settings(payload: DuplicateScanSettingsRequest, user: Aut
 
 @router.post("/api/settings/download")
 async def set_download_settings(payload: DownloadSettingsRequest, user: AuthContext = Depends(require_permission("settings.manage"))):
+    from ..library_mixins.naming import pattern_problem
+    payload.naming_pattern = " ".join(payload.naming_pattern.split())
+    problem = pattern_problem(payload.naming_pattern)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
+    before = library_manager.naming_pattern()
     save_overrides(download=payload.model_dump())
+    if library_manager.naming_pattern() != before:
+        logger.info("File names: pattern '{}' (was '{}') set by {}", library_manager.naming_pattern(), before, user.username)
     library_manager.check_disk_space()  # the limit may have changed
     library_manager._ensure_worker()  # "Downloads at once" changed: start any new lanes
     return {"ok": True}
@@ -355,3 +366,32 @@ def browse_dirs_mkdir(payload: BrowseMkdirRequest, user: AuthContext = Depends(r
         raise HTTPException(status_code=400, detail=L('Could not create folder: {error}', error=exc)) from exc
 
     return {"created": str(new_dir)}
+
+
+# ---- 4.3.0: the setup wizard (ui/src/views/admin/SetupWizardView.vue) ----
+WIZARD_STATE = "setup_wizard"
+WIZARD_STEPS = ("welcome", "keys", "downloads", "people", "upkeep", "done")
+
+
+class WizardBody(BaseModel):
+    status: str = Field("open", pattern="^(open|done|skipped)$")
+    step: str = Field("welcome", max_length=20)
+
+
+@router.get("/api/setup-wizard")
+def setup_wizard_state(user: AuthContext = Depends(require_permission("settings.manage"))):
+    """Where the wizard is; "offer": open it after signing in -- only for a new library that never
+    finished or skipped it (an existing one was set up already; Server Settings starts it any time)."""
+    state = library_manager.db.get_app_state(WIZARD_STATE)
+    offer = state is None and library_manager.db.count_items() == 0
+    return {"state": state, "offer": offer, "steps": list(WIZARD_STEPS)}
+
+
+@router.post("/api/setup-wizard")
+def set_setup_wizard_state(body: WizardBody, user: AuthContext = Depends(require_permission("settings.manage"))):
+    step = body.step if body.step in WIZARD_STEPS else "welcome"
+    state = {"status": body.status, "step": step, "at": time.time(), "by": user.username}
+    library_manager.db.set_app_state(WIZARD_STATE, state)
+    if body.status != "open":
+        logger.info("Setup wizard {} by {}", "finished" if body.status == "done" else "skipped", user.username)
+    return {"state": state}

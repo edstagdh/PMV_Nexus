@@ -148,6 +148,34 @@ def radar_hide(video_id: str, body: HideBody, user: AuthContext = Depends(requir
     return {"ok": True, "hidden": body.on}
 
 
+class WatchPart(BaseModel):
+    field: str = Field(..., pattern="^(performer|tag|uploader|creator)$")
+    value: str = Field(..., min_length=1, max_length=200)
+
+
+class WatchRule(BaseModel):
+    id: str = Field("", max_length=32)
+    all: list[WatchPart] = Field(..., min_length=1, max_length=20)
+
+
+class WatchBody(BaseModel):
+    favourites: bool = True
+    rules: list[WatchRule] = Field(default_factory=list, max_length=500)
+    exclude: list[WatchPart] = Field(default_factory=list, max_length=1000)
+
+
+@router.get("/api/radar/watch")
+def radar_watch(user: AuthContext = Depends(require_permission("radar.view"))):
+    """4.3.0: what you watch on the Radar besides (or instead of) your favourites."""
+    return library_manager.radar_watch_page(user.id)
+
+
+@router.put("/api/radar/watch")
+def set_radar_watch(body: WatchBody, user: AuthContext = Depends(require_permission("radar.view"))):
+    """Saved as given (repeats kept once, counts capped); the next look reads for it."""
+    return {"watch": library_manager.set_radar_watch(user.id, body.model_dump())}
+
+
 @router.post("/api/radar/{video_id}/add")
 async def radar_add(video_id: str, user: AuthContext = Depends(require_permission("videos.add"))):
     data = library_manager.radar_video(_video_id(video_id))

@@ -556,6 +556,13 @@ CREATE TABLE IF NOT EXISTS radar_hidden (
     at         REAL NOT NULL,
     PRIMARY KEY (user_id, video_id)
 );
+-- 4.3.0: what each user watches on the Radar besides their favourites: performers, tags, uploaders,
+-- creators and combinations of them, and what they never want to see (library_mixins/radar.py)
+CREATE TABLE IF NOT EXISTS radar_watch (
+    user_id    TEXT PRIMARY KEY,
+    data       TEXT NOT NULL,            -- JSON {"favourites": bool, "rules": [...], "exclude": [...]}
+    updated_at REAL NOT NULL
+);
 """
 
 
@@ -820,6 +827,10 @@ class LibraryDB:
             self._move_timelines(moved, items)
         return items
 
+    def count_items(self) -> int:
+        """4.3.0: every video in the library, whatever its state (the setup wizard: a new library?)."""
+        return self._conn.execute("SELECT COUNT(*) FROM library_items").fetchone()[0]
+
     def count_status(self, statuses: Iterable[str]) -> int:
         statuses = list(statuses)
         marks = ",".join("?" * len(statuses))
@@ -1040,6 +1051,29 @@ class LibraryDB:
         """4.2.0: video id -> the reason it was hidden ("" when none was given)."""
         return {r["video_id"]: r["reason"] or "" for r in
                 self._conn.execute("SELECT video_id, reason FROM radar_hidden WHERE user_id = ?", (user_id,))}
+
+    def radar_watch(self, user_id: str) -> Optional[dict]:
+        """4.3.0: the user's Radar watch list as saved (None: never saved -- favourites only)."""
+        row = self._conn.execute("SELECT data FROM radar_watch WHERE user_id = ?", (user_id,)).fetchone()
+        try:
+            return json.loads(row["data"]) if row else None
+        except (TypeError, ValueError):
+            return None
+
+    def all_radar_watches(self) -> dict[str, dict]:
+        """4.3.0: user id -> saved Radar watch list, for every user who saved one."""
+        out = {}
+        for r in self._conn.execute("SELECT user_id, data FROM radar_watch"):
+            try:
+                out[r["user_id"]] = json.loads(r["data"])
+            except (TypeError, ValueError):
+                continue
+        return out
+
+    def set_radar_watch(self, user_id: str, data: dict) -> None:
+        self._conn.execute("INSERT OR REPLACE INTO radar_watch (user_id, data, updated_at) VALUES (?, ?, ?)",
+                           (user_id, json.dumps(data, ensure_ascii=False), time.time()))
+        self._conn.commit()
 
     def set_radar_hidden(self, user_id: str, video_id: str, on: bool, reason: Optional[str] = None) -> None:
         if on:

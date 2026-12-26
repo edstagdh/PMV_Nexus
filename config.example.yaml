@@ -62,6 +62,11 @@ download:
   download_funscripts: true
   # Write a "<name>.json" metadata file next to every downloaded video.
   save_metadata_json: true
+  # 4.3.0: new thumbnails are stored as WebP (Maintenance -> Thumbnails converts the ones you have).
+  thumbnails_webp: true
+  # 4.3.0: how video files are named. Parts: {creator} {creators} {date} {year} {title} {performers} {site}.
+  # Maintenance -> Rename files renames the library to a new pattern.
+  naming_pattern: "{creator} - {date} - {title}"
 
   generated_preview_num_clips: 5
   generated_preview_clip_duration_seconds: 2.0

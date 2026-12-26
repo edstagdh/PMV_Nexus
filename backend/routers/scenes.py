@@ -15,6 +15,9 @@ Changing a match needs videos.edit.
   GET  /api/library/{id}/scene/draft        look PMVStash up again + the draft to review
   POST /api/library/{id}/scene/draft        send the reviewed draft -> {draft_id, url} (opened on PMVStash)
   POST /api/library/{id}/scene/fingerprints {"phash", "oshash", "md5"} a matched video's fingerprints
+4.3.0, edit suggestions for a matched scene -- same rules:
+  GET  /api/library/{id}/scene/edit         what the video has that the scene doesn't, with PMVStash's ids
+  POST /api/library/{id}/scene/edit         send the ticked changes as one edit -> {edit_id, url}
 """
 from __future__ import annotations
 
@@ -147,3 +150,38 @@ async def video_scene_draft_send(video_id: str, body: DraftBody, user: AuthConte
 @router.post("/api/library/{video_id}/scene/fingerprints")
 async def video_scene_fingerprints(video_id: str, body: FingerprintsBody, user: AuthContext = Depends(require_admin)):
     return await _run(library_manager.scene_fingerprints_submit(video_id, body.model_dump(), user.username))
+
+
+# ---- 4.3.0: edit suggestions for a matched scene (by hand, admins only) ----
+class EditPerformer(BaseModel):
+    id: str = Field(..., min_length=8, max_length=64)
+    # pydantic: "as" is a Python keyword
+    as_: Optional[str] = Field(None, alias="as", max_length=200)
+
+
+class EditUrl(BaseModel):
+    url: str = Field(..., min_length=8, max_length=1000)
+    site_id: str = Field(..., min_length=8, max_length=64)
+
+
+class EditBody(BaseModel):
+    title: Optional[str] = Field(None, max_length=500)
+    date: Optional[str] = Field(None, max_length=10)
+    details: Optional[str] = Field(None, max_length=20000)
+    duration: Optional[int] = Field(None, ge=1, le=86400)
+    studio_id: Optional[str] = Field(None, max_length=64)
+    performers: list[EditPerformer] = Field(default_factory=list, max_length=40)
+    tag_ids: list[str] = Field(default_factory=list, max_length=200)
+    urls: list[EditUrl] = Field(default_factory=list, max_length=5)
+    comment: str = Field("", max_length=1000)
+
+
+@router.get("/api/library/{video_id}/scene/edit")
+async def video_scene_edit(video_id: str, user: AuthContext = Depends(require_admin)):
+    return await _run(library_manager.scene_edit_preview(video_id))
+
+
+@router.post("/api/library/{video_id}/scene/edit")
+async def video_scene_edit_send(video_id: str, body: EditBody, user: AuthContext = Depends(require_admin)):
+    data = body.model_dump(by_alias=True)
+    return await _run(library_manager.scene_edit_submit(video_id, data, user.username))

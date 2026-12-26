@@ -558,6 +558,7 @@ class RepairWorkerMixin:
                 try:
                     await sources.get(item.site).download(meta.thumbnail_url, thumb_path)
                     if not is_broken_file(str(thumb_path)):
+                        thumb_path = await self._thumb_as_webp(thumb_path)   # 4.3.0
                         async with self._lock:
                             item.thumbnail_path = str(thumb_path)
                             item.thumbnail_updated_at = time.time()
@@ -581,6 +582,7 @@ class RepairWorkerMixin:
                                          self._repair_priority(item), {"item": item.id}):
                     ok = await asyncio.to_thread(media_tools.generate_thumbnail, str(video_path), str(local_thumb_path))
                 if ok:
+                    local_thumb_path = await self._thumb_as_webp(local_thumb_path)   # 4.3.0
                     async with self._lock:
                         item.thumbnail_path = str(local_thumb_path)
                         item.thumbnail_updated_at = time.time()

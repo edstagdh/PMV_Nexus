@@ -20,7 +20,7 @@ import Icon from "./components/Icon.vue";
 import AuthView from "./views/AuthView.vue";
 import { session, loadSession, hasAny, isAdmin, refreshPermissions } from "./stores/session.js";
 import { live, connectLive, disconnectLive, onLibraryChange } from "./stores/live.js";
-import { setUnauthorizedHandler, setUpgradingHandler } from "./lib/api.js";
+import { api, setUnauthorizedHandler, setUpgradingHandler } from "./lib/api.js";
 import UpgradingScreen from "./components/UpgradingScreen.vue";
 import { upgrade, checkUpgrade, upgradingSeen } from "./stores/upgrade.js";
 import { discover } from "./lib/discover.js";
@@ -75,6 +75,15 @@ loadSession();
 watch(() => session.user, (user) => {
   if (user) { connectLive(); startNotifications(); loadExtensions(true); loadFavorites(true); } else { disconnectLive(); stopNotifications(); }
 });
+// 4.3.0: a new library -- the setup wizard opens once after an admin signs in (not again this visit)
+watch(() => session.user, async (user) => {
+  if (!user || !isAdmin() || sessionStorage.getItem("pmv-wizard-offered")) return;
+  sessionStorage.setItem("pmv-wizard-offered", "1");
+  try {
+    const w = await api("/api/setup-wizard");
+    if (w.offer && router.currentRoute.value.name !== "setup-wizard") router.push({ name: "setup-wizard" });
+  } catch { /* the wizard stays in Server Settings */ }
+}, { immediate: true });
 
 // Lost the server (it's down, restarting, or the network dropped): a banner
 // after a few seconds, so a short blip doesn't flash one.

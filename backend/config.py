@@ -101,6 +101,10 @@ class DownloadConfig(BaseModel):
     chunk_size_kb: int = 512
     download_funscripts: bool = True
     save_metadata_json: bool = True
+    thumbnails_webp: bool = True   # 4.3.0: video thumbnails saved as WebP (smaller); Maintenance converts older ones
+    # 4.3.0: how video files are named (library_mixins/naming.py); " [<id>]" is always added. An
+    # unusable pattern counts as the default, which is the name every earlier version gave.
+    naming_pattern: str = "{creator} - {date} - {title}"
     min_free_percent: int = 10  # disk-space guard: downloads stop below this much free space (0 = off)
     # 3.12.0: folders of their own (Server Settings -> Download -> Folders); "" = where they were before
     performer_photos_dir: str = ""   # photos from ThePornDB / stash-box ("": <data>/performers)
@@ -485,9 +489,10 @@ PREFER_FIELDS = ("title", "description", "upload_date", "creator")   # models.PR
 
 
 class PmvStashContributeConfig(BaseModel):
-    """4.2.0: Server Settings -> Performers -> PMVStash -> Contributing (library_mixins/scene_contrib.py).
-    Always by hand, by an admin: a scene draft (finished and submitted on PMVStash) or a matched
-    video's fingerprints. The rest: what the draft's review starts with ticked."""
+    """4.2.0: Server Settings -> PMVStash (4.3.0: its own tab) -> Sending (library_mixins/scene_contrib.py).
+    By hand, by an admin: a scene draft (finished and submitted on PMVStash), an edit suggestion for
+    a matched scene (4.3.0) or a matched video's fingerprints. The rest: what the draft's review
+    starts with ticked."""
     enabled: bool = False
     description: bool = True     # the video's description in the draft's details
     music: bool = True           # its music list added to the details (PMVStash has no music field)
@@ -498,7 +503,10 @@ class PmvStashContributeConfig(BaseModel):
     phash: bool = True
     oshash: bool = True          # reads 128 KB of the file
     md5: bool = False            # reads the whole file
-    open_draft: str = "tab"      # after sending: "tab" opens the draft, "link" only shows its link
+    open_draft: str = "tab"      # after sending: "tab" opens the draft (4.3.0: or the edit), "link" only shows its link
+    # 4.3.0: after each matching run, a trusted match's perceptual hash and oshash (never md5) go to
+    # its scene by themselves, once per video and scene. Works without "enabled" (that's for by hand).
+    auto_fingerprints: bool = False
 
     @field_validator("open_draft")
     @classmethod

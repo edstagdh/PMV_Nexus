@@ -25,7 +25,7 @@ from ._helpers import (
     extract_tags_performers_music_from_meta_dict,
     parse_duration_seconds,
     parse_iso_to_epoch,
-    make_phash, safe_name, video_base_name)
+    make_phash, safe_name)
 
 
 class DownloadWorkerMixin:
@@ -241,7 +241,7 @@ class DownloadWorkerMixin:
         creator_dir = self.settings.output_dir / creator_name
         cache_creator_dir = self.settings.cache_dir / creator_name
         cache_creator_dir.mkdir(parents=True, exist_ok=True)
-        base_name = video_base_name(f"{meta.creator_name} - {meta.upload_date or 'unknown-date'} - {meta.title}", item.id)
+        base_name = self.file_base_from_meta(item, meta)   # 4.3.0: the naming pattern
         # What we write to disk is always a real video file, but the source
         # URL doesn't always look like one: HLS sources are a .m3u8
         # *playlist* URL (remuxed to .mp4 by ffmpeg, not saved as-is), and
@@ -327,7 +327,7 @@ class DownloadWorkerMixin:
                 # _download via the restart-fallback branch above).
                 try:
                     await sources.get(item.site).download(meta.thumbnail_url, thumb_path)
-                    item.thumbnail_path = str(thumb_path)
+                    item.thumbnail_path = str(await self._thumb_as_webp(thumb_path))   # 4.3.0
                     item.thumbnail_updated_at = time.time()
                 except Exception:
                     logger.warning("Thumbnail download failed for {}, continuing", item.id)

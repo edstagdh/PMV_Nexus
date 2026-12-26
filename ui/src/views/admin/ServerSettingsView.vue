@@ -11,14 +11,19 @@ import CredentialsPanel from "../../components/admin/CredentialsPanel.vue";
 import ProxyPanel from "../../components/admin/ProxyPanel.vue";
 import EmbedSettings from "../../components/admin/EmbedSettings.vue";
 import RadarSettings from "../../components/admin/RadarSettings.vue";
+import PmvStashSettings from "../../components/admin/PmvStashSettings.vue";
+import NamingPattern from "../../components/admin/NamingPattern.vue";
 import ExtensionsPanel from "../../components/admin/ExtensionsPanel.vue";
 import { ext } from "../../stores/extensions.js";
 import { orderTabs } from "../../lib/tabOrder.js";
 import TabBar from "../../components/TabBar.vue";
+import Icon from "../../components/Icon.vue";
 import TagInput from "../../components/TagInput.vue";
 import { api } from "../../lib/api.js";
 import { toast } from "../../stores/toast.js";
 
+// 4.3.0: the setup wizard shows one section at a time (only), without the page's heading and tabs
+const props = defineProps({ only: { type: String, default: "" }, embedded: Boolean });
 const route = useRoute();
 const router = useRouter();
 const BASE_TABS = [
@@ -30,6 +35,7 @@ const BASE_TABS = [
   { key: "logging", label: t("Logging") },
   { key: "proxy", label: t("Proxy") },
   { key: "performers", label: t("Performers") },
+  { key: "pmvstash", label: "PMVStash" },   // i18n-ignore: site name (4.3.0: its own tab)
   { key: "radar", label: t("Radar") },
   { key: "credentials", label: t("Credentials") },
   { key: "opening", label: t("Opening the app") },
@@ -38,7 +44,7 @@ const BASE_TABS = [
 // In your order (3.4.0, lib/tabOrder.js): the first one opens when no tab is asked for.
 const TABS = computed(() => orderTabs(ext.extensions.length || ext.panels.length
   ? [...BASE_TABS, { key: "extensions", label: t("Extensions") }] : BASE_TABS, "server"));
-const tab = computed(() => (TABS.value.some((tb) => tb.key === route.query.tab) ? route.query.tab : TABS.value[0].key));
+const tab = computed(() => props.only || (TABS.value.some((tb) => tb.key === route.query.tab) ? route.query.tab : TABS.value[0].key));
 const openTab = (key) => router.replace({ query: { ...route.query, tab: key } });
 
 const PRESETS = ["ultrafast", "superfast", "veryfast", "faster", "fast", "medium", "slow", "slower", "veryslow"];
@@ -81,20 +87,9 @@ function moveSite(i, d) {
   [order[i], order[i + d]] = [order[i + d], order[i]];
   perf.value = { ...perf.value, site_order: order };
 }
-// 3.17.10: the details a matched PMVStash scene's are used for instead of PMVHaven's
-const stashPrefer = ref([]);
-const PREFER = [["title", t("Title")], ["description", t("Description")], ["upload_date", t("Upload date")], ["creator", t("Creator")]];
-// 4.2.0: sending to PMVStash -- by hand, admins only (backend/library_mixins/scene_contrib.py)
-const contrib = ref({});
-const CONTRIB_TICKS = [["description", t("The description")], ["music", t("The music list (added to the description)")],
-  ["cover", t("The cover (the video's thumbnail)")], ["link", t("The PMVHaven address")], ["tags", t("The tags")],
-  ["unmatched_performers", t("Performers PMVStash doesn't know (by name)")]];
-const CONTRIB_HASHES = [["phash", t("Perceptual hash")], ["oshash", t("OSHash (reads 128 KB of the file)")], ["md5", t("MD5 (reads the whole file — slow for big files)")]];
-function togglePrefer(f, on) { stashPrefer.value = PREFER.map(([k]) => k).filter((k) => (k === f ? on : stashPrefer.value.includes(k))); }
 function savePerformers() {
   const v = perf.value;
   return run("performers", async () => {
-    await api("/api/settings/pmvstash", { method: "POST", body: { prefer: stashPrefer.value, contribute: { ...contrib.value } } });
     return api("/api/settings/performers", {
       method: "POST", body: { merge_aliases: !!v.merge_aliases, refresh_days: int(v.refresh_days, 7, 365),
         tpdb_timeout: int(v.tpdb_timeout, 10, 600), tpdb_retries: int(v.tpdb_retries, 0, 5), site_order: v.site_order,
@@ -137,13 +132,12 @@ async function load() {
     upl.value = { ...s.upload };
     lg.value = { ...s.logging };
     perf.value = { ...s.performers };
-    stashPrefer.value = [...(s.pmvstash?.prefer || [])];
-    contrib.value = { ...(s.pmvstash?.contribute || {}) };
     tray.value = { ...s.tray };
     work.value = { ...s.tasks };
     folders.value = { output: s.download.output_dir, outputMove: true, cache: s.download.cache_dir, cacheMove: true,
       performer_photos: s.download.performer_photos, own_photos: s.download.own_photos,
       generated: s.download.generated_in_cache ? "" : s.download.generated, backups: s.download.backups, appMove: true };
+    takeSnapshot();
     error.value = "";
   } catch (err) {
     error.value = err.message || t("Could not load the settings");
@@ -219,6 +213,8 @@ function saveDownload() {
       download_funscripts: !!d.download_funscripts,
       save_metadata_json: !!d.save_metadata_json,
       min_free_percent: int(d.min_free_percent, 0, 50),
+      thumbnails_webp: d.thumbnails_webp !== false,   // 4.3.0
+      naming_pattern: (d.naming_pattern || "").trim(),
     },
   }));
 }
@@ -309,18 +305,41 @@ async function saveLogging() {
   }));
 }
 function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
+
+// 4.3.0: changes not saved yet in a section (the setup wizard asks before going on). The sections
+// with a component of their own (Radar, PMVStash, Credentials, Proxy, details in the files) save
+// themselves and aren't counted here.
+const FORMS = () => ({ download: [[dl, saveDownload]], reencode: [[re, saveReencode], [pb, savePlayback]],
+  uploads: [[upl, saveUploads]], duplicates: [[dup, saveDuplicates]], work: [[work, saveWork]], logging: [[lg, saveLogging]],
+  performers: [[perf, savePerformers]], opening: [[tray, saveTray]] });
+const snapshot = new Map();
+function takeSnapshot() { for (const r of [dl, re, pb, upl, dup, work, lg, perf, tray]) snapshot.set(r, JSON.stringify(r.value)); }
+const dirtyForms = () => (FORMS()[tab.value] || []).filter(([r]) => snapshot.has(r) && JSON.stringify(r.value) !== snapshot.get(r));
+function unsaved() { return dirtyForms().length > 0; }
+async function saveUnsaved() {
+  const list = dirtyForms();
+  const keep = list.map(([r]) => JSON.parse(JSON.stringify(r.value)));
+  for (let i = 0; i < list.length; i++) {
+    list.forEach(([r], j) => { if (j >= i) r.value = keep[j]; });   // a save reloads every form: put the others back
+    await list[i][1]();
+  }
+  return !unsaved();
+}
+defineExpose({ unsaved, saveUnsaved });
 </script>
 
 <template>
-  <div class="page">
-    <header class="page-head">
+  <div :class="embedded ? 'embedded' : 'page'">
+    <header v-if="!embedded" class="page-head">
       <div>
         <h1>{{ $t("Server Settings") }}</h1>
         <p>{{ $t("App-wide settings for everyone. Your own interface preferences are under") }} <RouterLink to="/settings">{{ $t("My Settings") }}</RouterLink>.</p>
       </div>
+      <!-- 4.3.0 -->
+      <RouterLink :to="{ name: 'setup-wizard' }" class="btn btn-sm"><Icon name="wrench" :size="15" />{{ $t("Setup wizard") }}</RouterLink>
     </header>
 
-    <TabBar :tabs="TABS" :active="tab" page="server" :label="$t('Server settings')" @select="openTab" />
+    <TabBar v-if="!embedded" :tabs="TABS" :active="tab" page="server" :label="$t('Server settings')" @select="openTab" />
 
     <CredentialsPanel v-if="tab === 'credentials'" />
     <ExtensionsPanel v-else-if="tab === 'extensions'" />
@@ -408,7 +427,13 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
           <div class="toggles">
             <label class="switch"><input v-model="dl.download_funscripts" type="checkbox">{{ $t("Download funscripts when available") }}</label>
             <label class="switch"><input v-model="dl.save_metadata_json" type="checkbox">{{ $t("Save a metadata JSON next to each video") }}</label>
+            <!-- 4.3.0 -->
+            <label class="switch"><input v-model="dl.thumbnails_webp" type="checkbox">{{ $t("Save video thumbnails as WebP (about a third of the size; Maintenance → Thumbnails converts older ones)") }}</label>
           </div>
+        </div>
+        <div class="form-row">
+          <span class="label">{{ $t("File names") }}<small>{{ $t("How new downloads and uploads (and renamed videos) are named. The video's id is always added at the end, like [64f0…]: it's how the app knows a file again. Folders stay one per uploader.") }}</small></span>
+          <NamingPattern v-model="dl.naming_pattern" />
         </div>
         <div class="form-actions"><button class="btn btn-primary btn-sm" :disabled="busy === 'download'" @click="saveDownload">{{ $t("Save") }}</button></div>
       </section>
@@ -416,6 +441,7 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
     </template>
 
     <RadarSettings v-else-if="tab === 'radar' && settings" :settings="settings" @saved="load" />
+    <PmvStashSettings v-else-if="tab === 'pmvstash' && settings" :settings="settings" @saved="load" />
 
     <!-- ================= Re-encode ================= -->
     <section v-else-if="tab === 'reencode'" class="card panel">
@@ -641,30 +667,6 @@ function resetDuplicates() { dup.value = { ...dup.value, ...DUP_DEFAULTS }; }
       <div class="form-row">
         <span class="label">{{ $t("Aliases") }}<small>{{ $t("e.g. “Luna P” and “Luna Prism”, when ThePornDB says they're the same person.") }}</small></span>
         <label class="switch"><input v-model="perf.merge_aliases" type="checkbox">{{ $t("Show a performer's aliases as their main name everywhere (filters, chips, suggestions, related videos). A wrong merge can be split on the profile page.") }}</label>
-      </div>
-      <div class="form-row">
-        <span class="label">{{ $t("PMVStash's details") }}<small>{{ $t("For videos matched with a PMVStash scene (picked by you, exact, or marked “Looks right”): use the scene's instead of PMVHaven's. Your own edits still win; an upload can choose otherwise. Videos not from PMVHaven also get the scene's cover as thumbnail, unless you picked one.") }}</small></span>
-        <div class="prefer-boxes">
-          <label v-for="[f, name] in PREFER" :key="f" class="switch"><input type="checkbox" :checked="stashPrefer.includes(f)" @change="togglePrefer(f, $event.target.checked)">{{ name }}</label>
-        </div>
-      </div>
-      <!-- 4.2.0 -->
-      <div class="form-row">
-        <span class="label">{{ $t("Sending to PMVStash") }}<small>{{ $t("Always by hand, by an admin: a video's PMVStash section (and the Not found list in Maintenance → PMVStash) offers Submit to PMVStash…, which shows the whole draft for you to check first. The draft then opens on PMVStash, where you finish and submit it. A matched video can also send its fingerprints to its scene. Uses the PMVStash API key (your account).") }}</small></span>
-        <div class="contrib">
-          <label class="switch"><input v-model="contrib.enabled" type="checkbox">{{ $t("Allow sending to PMVStash") }}</label>
-          <template v-if="contrib.enabled">
-            <span class="muted small">{{ $t("Ticked to start with in the review (you can still change each one there):") }}</span>
-            <label v-for="[k, name] in CONTRIB_TICKS" :key="k" class="switch"><input v-model="contrib[k]" type="checkbox">{{ name }}</label>
-            <span class="muted small">{{ $t("Fingerprints:") }}</span>
-            <label v-for="[k, name] in CONTRIB_HASHES" :key="k" class="switch"><input v-model="contrib[k]" type="checkbox">{{ name }}</label>
-            <label class="inline-input small">{{ $t("After sending a draft") }}
-              <select v-model="contrib.open_draft" class="select select-sm">
-                <option value="tab">{{ $t("Open it on PMVStash in a new tab") }}</option>
-                <option value="link">{{ $t("Only show its link") }}</option>
-              </select></label>
-          </template>
-        </div>
       </div>
       <div class="form-row">
         <span class="label">{{ $t("Matching") }}</span>
@@ -896,7 +898,4 @@ section.feature { margin-bottom: 1rem; }
 .site-order li { display: flex; align-items: center; gap: 0.5rem; }
 .site-order strong { min-width: 7rem; }
 .site-order .num { width: 1.25rem; }
-.prefer-boxes { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }   /* 3.17.10 */
-.contrib { display: flex; flex-direction: column; gap: 0.45rem; }
-.contrib .small { font-size: 0.8rem; }
 </style>

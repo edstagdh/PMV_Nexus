@@ -1,15 +1,22 @@
-# Builds the Windows installer (2.26.0).
-#  - Push a tag vX.Y.Z (matching VERSION)  -> builds Setup.exe and publishes a GitHub Release
-#    with it, its SHA-256 and that version's CHANGELOG section as the notes.
+# Builds the Windows installer (2.26.0) and the Android app (4.3.0).
+#  - Push a tag vX.Y.Z (matching VERSION)  -> builds Setup.exe and the Android APK, sends both to
+#    VirusTotal (when VIRUSTOTAL_API_KEY is set) and publishes a GitHub Release with them, their
+#    SHA-256 and that version's CHANGELOG section as the notes.
 #    The same notes are posted to a Discord channel when that's set up (see the last steps).
-#  - Actions -> Release -> Run workflow   -> test build only: Setup.exe as a downloadable
-#    artifact of the run (nothing is published).
+#  - Actions -> Release -> Run workflow   -> test build only: Setup.exe and the APK as downloadable
+#    artifacts of the run (nothing is published; VirusTotal only when ticked).
+# A failed Android build never stops the Windows release: the release then comes without the APK.
 name: Release
 
 on:
   push:
     tags: ["v*.*.*"]
   workflow_dispatch:
+    inputs:
+      virustotal:
+        description: "Send the test build's files to VirusTotal (they're shared with VirusTotal's partners)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # create the release
@@ -23,7 +30,76 @@ env:
   WINSW_VERSION: "v2.12.0"    # Windows service wrapper (https://github.com/winsw/winsw)
 
 jobs:
+  # 4.3.0: PMV Nexus for Android (phones, tablets, Android TV), from android/. Signed with your own key
+  # from the repository secrets ANDROID_KEYSTORE_BASE64 (the .jks file, base64), ANDROID_KEYSTORE_PASSWORD,
+  # ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (README -> Android app). Without them the APK gets a test
+  # signature: it installs, but each new version then needs the old app removed first.
+  android:
+    runs-on: ubuntu-24.04
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        run: |
+          v=$(tr -d ' \r\n' < VERSION)
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match VERSION ($v)"; exit 1
+          fi
+          echo "APP_VERSION=$v" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # the Android SDK is already on GitHub's Ubuntu runners; no Gradle wrapper is kept in the repository
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Signing key
+        id: key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "signed=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the APK gets a test signature (see README -> Android app)"
+            echo "signed=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon --stacktrace assembleRelease
+
+      - name: Name it, its SHA-256 and its signature
+        run: |
+          mkdir -p dist
+          apk="dist/PMV-Nexus-Android-$APP_VERSION.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "$apk"
+          (cd dist && sha256sum "$(basename "$apk")" > "$(basename "$apk").sha256")
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk" | head -5 || true
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PMV-Nexus-Android-${{ env.APP_VERSION }}
+          path: dist/*
+          retention-days: 14
+
   windows-installer:
+    needs: android
+    if: ${{ !cancelled() }}   # also when the Android build failed: the release then comes without the APK
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -91,6 +167,26 @@ jobs:
           (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower() + "  " + (Split-Path $exe -Leaf) |
             Out-File -Encoding ascii "$exe.sha256"
 
+      - name: Fetch the Android APK
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: PMV-Nexus-Android-${{ env.APP_VERSION }}
+          path: dist/android
+
+      # 4.3.0: Setup.exe and the APK to VirusTotal; the results go into the release notes. Needs the repository
+      # secret VIRUSTOTAL_API_KEY (a free account's key); skipped when not set. Never fails the release.
+      - name: VirusTotal
+        if: github.ref_type == 'tag' || inputs.virustotal
+        continue-on-error: true
+        shell: pwsh
+        env:
+          VIRUSTOTAL_API_KEY: ${{ secrets.VIRUSTOTAL_API_KEY }}
+        run: >-
+          python .github/scripts/virustotal.py --out "$env:RUNNER_TEMP/virustotal.md" --wait 600
+          "installer/windows/build/out/PMV-Nexus-Setup-$env:APP_VERSION.exe"
+          "dist/android/PMV-Nexus-Android-$env:APP_VERSION.apk"
+
       - name: Release notes from CHANGELOG.md
         shell: pwsh
         run: |
@@ -115,6 +211,14 @@ jobs:
           $notes += "`n`n---`n**Windows:** download ``PMV-Nexus-Setup-$env:APP_VERSION.exe`` and run it. " +
                     "Windows may say it protected your PC (the installer isn't code-signed): **More info -> Run anyway**.`n" +
                     "**Linux / macOS:** download the source code below and run ``./install.sh``."
+          if (Test-Path "dist/android/PMV-Nexus-Android-$env:APP_VERSION.apk") {
+            $notes += "`n**Android (phone, tablet, TV):** download ``PMV-Nexus-Android-$env:APP_VERSION.apk`` and open it " +
+                      "(allow installing from your browser or file manager when asked)."
+            if ("${{ needs.android.outputs.signed }}" -ne "yes") {
+              $notes += " This build has a test signature: remove the old app before installing it."
+            }
+          }
+          if (Test-Path "$env:RUNNER_TEMP/virustotal.md") { $notes += "`n`n" + (Get-Content "$env:RUNNER_TEMP/virustotal.md" -Raw).Trim() }
           Set-Content -Encoding utf8 "$env:RUNNER_TEMP/notes.md" $notes
 
       - uses: actions/upload-artifact@v4
@@ -132,6 +236,8 @@ jobs:
           files: |
             installer/windows/build/out/PMV-Nexus-Setup-${{ env.APP_VERSION }}.exe
             installer/windows/build/out/PMV-Nexus-Setup-${{ env.APP_VERSION }}.exe.sha256
+            dist/android/PMV-Nexus-Android-${{ env.APP_VERSION }}.apk
+            dist/android/PMV-Nexus-Android-${{ env.APP_VERSION }}.apk.sha256
 
       # 3.5.0: the Discord server's locked voice channel shows the latest version ("📦 Latest: v3.5.0").
       # Needs the repository secret DISCORD_BOT_TOKEN (a bot with "Manage Channels" on that channel) and the

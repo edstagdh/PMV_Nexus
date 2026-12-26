@@ -49,6 +49,8 @@ export const router = createRouter({
     { path: "/help/:tab(guide|changelog|terms|about)?", name: "help", component: HelpView,
       meta: { title: (to) => ({ changelog: t("Changelog"), about: t("About") }[to.params.tab] || t("Help")) } },
     { path: "/admin/server", name: "server", component: ServerSettingsView, meta: { title: N_("Server Settings"), admin: true } },
+    // 4.3.0: the setup wizard (opens by itself once for a new library; Server Settings -> Setup wizard)
+    { path: "/admin/setup", name: "setup-wizard", component: () => import("./views/admin/SetupWizardView.vue"), meta: { title: N_("Setup wizard"), admin: true } },
     // Users, Duplicates, Maintenance, Scheduler, Backups, Stats, Logs, Tools: tabs of one page (2.7.0).
     { path: "/admin/portal/:tab?", name: "portal", component: AdminPortalView,
       meta: { title: (to) => PORTAL_TABS.find((tab) => tab.key === to.params.tab)?.label || t("Management") } },

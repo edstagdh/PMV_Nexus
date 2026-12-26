@@ -21,7 +21,7 @@ from ..media_tools import convert_preview_for_browser, generate_thumbnail, is_br
 from ..models import EDITABLE_DETAIL_FIELDS, EDITABLE_ITEM_FIELDS, SCALAR_EDIT_FIELDS, LibraryItem
 from .. import sources
 from ..spellings import spellings   # 3.17.8
-from ._helpers import extract_tags_performers_music_from_meta_dict, safe_name, video_base_name
+from ._helpers import extract_tags_performers_music_from_meta_dict, safe_name
 from .radar import MEDIA_FOLDER as RADAR_FOLDER
 
 
@@ -54,51 +54,15 @@ class ItemExtrasMixin:
             if item.status != "done" or not item.video_path:
                 raise ValueError(L('Only completed downloads can be renamed'))
 
-            old_path = Path(item.video_path)
             # 3.11.2: the name keeps the video's id (it's how a file is matched to its video
-            # again), shortened like a download's name when long
-            # 3.11.4: and the same "<creator> - <date> - <title>" as a download's name
+            # again), shortened like a download's name when long. 4.3.0: named by the naming pattern
+            # (Server Settings -> Download -> File names), and the kept original thumbnail follows
             title = " ".join(new_name.replace(f"[{video_id}]", " ").split())
-            head = f"{item.creator or 'unknown'} - {item.upload_date or 'unknown-date'} - {title}"
-            safe_new_name = video_base_name(head, video_id)
-            new_path = old_path.with_name(f"{safe_new_name}{old_path.suffix}")
-
-            if new_path.exists() and not new_path.samefile(old_path):   # same file: e.g. only the case changed
-                raise ValueError(L('A file with that name already exists'))
-
-            # Our own open streams would block the rename on Windows.
-            for p in (item.video_path, item.preview_path):
-                if p:
-                    open_files.release(p)
-            old_path.rename(new_path)
-            item.video_path = str(new_path)
-
-            # keep sidecar files (funscript/json) named to match the new title
-            if item.funscript_path:
-                old_fs = Path(item.funscript_path)
-                if old_fs.exists():
-                    new_fs = old_fs.with_name(f"{safe_new_name}{old_fs.suffix}")
-                    old_fs.rename(new_fs)
-                    item.funscript_path = str(new_fs)
-            if item.metadata_path:
-                old_meta = Path(item.metadata_path)
-                if old_meta.exists():
-                    new_meta = old_meta.with_name(f"{safe_new_name}.json")
-                    old_meta.rename(new_meta)
-                    item.metadata_path = str(new_meta)
-            if item.thumbnail_path:
-                old_thumb = Path(item.thumbnail_path)
-                if old_thumb.exists():
-                    new_thumb = old_thumb.with_name(f"{safe_new_name}{old_thumb.suffix}")
-                    old_thumb.rename(new_thumb)
-                    item.thumbnail_path = str(new_thumb)
-            if item.preview_path:
-                old_preview = Path(item.preview_path)
-                if old_preview.exists():
-                    new_preview = old_preview.with_name(f"{safe_new_name}_preview.mp4")
-                    old_preview.rename(new_preview)
-                    item.preview_path = str(new_preview)
-                    item.preview_updated_at = time.time()  # new URL, so browsers don't show the old clip
+            safe_new_name = self.file_base_for(item, title=title)
+            try:
+                self._rename_item_files(item, safe_new_name)
+            except FileExistsError:
+                raise ValueError(L('A file with that name already exists')) from None
 
             item.title = title
             item.touch()
@@ -445,12 +409,14 @@ class ItemExtrasMixin:
         new_thumb_path = cache_dir / f"{base_name}.{ext}"
 
         backed_up_this_call = False
+        # 4.3.0: also when the new picture gets the same file name (the original is a .webp and so is
+        # the new one -- every original is once thumbnails are WebP): it was overwritten unbacked,
+        # and Revert had nothing to go back to
         if (
                 current_source == "original"
                 and current_path
                 and current_path.exists()
                 and not backup_path
-                and current_path != new_thumb_path
         ):
             preserved = cache_dir / f"{base_name}_original{current_path.suffix}"
             current_path.rename(preserved)
@@ -477,6 +443,7 @@ class ItemExtrasMixin:
             if backed_up_this_call:  # roll back so the original isn't stranded mid-rename
                 backup_path.rename(current_path)
             raise
+        new_thumb_path = await self._thumb_as_webp(new_thumb_path)   # 4.3.0
 
         async with self._lock:
             item = self._items.get(video_id)

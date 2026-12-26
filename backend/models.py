@@ -417,6 +417,8 @@ class DownloadSettingsRequest(BaseModel):
     download_funscripts: bool
     save_metadata_json: bool
     min_free_percent: int = Field(10, ge=0, le=50)
+    thumbnails_webp: bool = True   # 4.3.0
+    naming_pattern: str = Field("{creator} - {date} - {title}", max_length=200)   # 4.3.0 (checked by the route)
 
 
 class ReencodeSettingsRequest(BaseModel):

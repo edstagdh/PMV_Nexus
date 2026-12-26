@@ -57,6 +57,11 @@ uses another port for one run.
 
 **First start:** the console window shows a **setup code**. Enter it in the browser together with a username and
 password to create the admin account. Then:
+0. (4.3.0) **The setup wizard** opens once for a new library (an admin, no videos yet): **Welcome**, **Site keys and
+   accounts**, **Downloads and playback**, **Performers, Radar and PMVStash**, **Upkeep**, **Done** — each step shows
+   the same settings as Server Settings, with **Save**; **Next** asks first when a step has changes that aren't saved.
+   **Skip for now** closes it (it isn't offered again); **Server Settings → Setup wizard** (top right) opens it any
+   time. The steps below are in it too.
 1. Open **Server Settings → Credentials** and enter your PMVHaven **API key** (from pmvhaven.com/api-keys), plus any
    other keys you use. The app uses the sites' API only — it never signs in to them or reads their pages.
 
@@ -362,9 +367,22 @@ app starts.
   video page, in **Edit details** (also right after you add one) and everywhere else. Music keeps its own writing.
 - Click a video to open its page with the player, details and actions (rename, thumbnail, re-encode,
   repair, remove, and any extensions' actions).
-- **Rename** changes the title and the names of the video's files, which keep the download's naming
-  (`<creator> - <date> - <title> [<id>]`, the title shortened when long). A video that's playing pauses for the
-  rename and continues from the same moment.
+- **Rename** changes the title and the names of the video's files, which follow the naming pattern (4.3.0, below;
+  by default the download's naming, `<creator> - <date> - <title> [<id>]`, the title shortened when long). A video
+  that's playing pauses for the rename and continues from the same moment.
+- **File names** (4.3.0, **Server Settings → Download → File names**): build the pattern from the parts — **who made
+  it** `{creator}` (all creators: `{creators}`), **upload date** `{date}` (or `{year}`), **title** `{title}`, **first 3
+  performers** `{performers}`, **site** `{site}` — with text of your own between them (the title has to be in it), and see an example from your
+  library as you type (**Default** puts the original back). The video's id is always added at the end, so two videos
+  never get the same name; characters a file name can't have are left out. New downloads, uploads and **Rename** use
+  it. **Management → Maintenance → File names** says how many videos aren't named by it and **Rename to the pattern**
+  renames them — with their thumbnails, previews, details files and kept originals — as one job on Tasks (it can be
+  stopped; nothing is re-encoded or moved to another folder, and videos being re-encoded or repaired wait). Other
+  programs that point at the old names (a media server) find them again at their next scan.
+- **Thumbnails as WebP** (4.3.0): new thumbnails — downloads, uploads, repairs, **Change thumbnail** — are saved as
+  WebP (about a third of a JPEG's size, the same look; at most 1920 px). **Server Settings → Download → Thumbnails as
+  WebP** switches it off. **Management → Maintenance → Thumbnails → Convert to WebP** converts the ones you have, as
+  one job on Tasks. The thumbnail a **Change thumbnail** replaces is still kept, so **Revert** works.
 
 ### The player
 
@@ -826,7 +844,8 @@ removed — and PMVStash is a performer site like the others (above).
 - **When**: the System job **Match videos with PMVStash** (Scheduler, daily at 05:37) looks up videos not matched yet,
   the ones not found again after 14 days, and reads matched scenes again after the performers' **Refresh after** days (a
   share of them each run). **Match now** / **Look again** (also the not found and to review ones) in Maintenance.
-- **Prefer PMVStash's details** (3.17.10, Server Settings → Performers → **PMVStash's details**): tick title,
+- **Prefer PMVStash's details** (3.17.10, **Server Settings → PMVStash → PMVStash's details**; 4.3.0 gave PMVStash
+  its own tab): tick title,
   description, upload date and/or creator to use the matched scene's instead of PMVHaven's on every matched video —
   matches picked by you, exact ones, and ones you marked **Looks right** (a near match changes nothing until then).
   Your own edits still win, a sync with PMVHaven doesn't undo it, and **Undo match** puts PMVHaven's back. Changing the
@@ -836,8 +855,8 @@ removed — and PMVStash is a performer site like the others (above).
   matched scene's cover, on the same terms, unless you picked or uploaded a thumbnail yourself; **Undo match** brings its
   own back. **Change thumbnail → Use the PMVStash cover** (and the upload's thumbnail step) uses it by hand.
 - **Library filter**: Filters → **On PMVStash**: matched with a scene / not matched.
-- **Sending to PMVStash** (4.2.0) — always by hand, only admins, and only after **Server Settings → Performers →
-  Sending to PMVStash → Allow sending to PMVStash** is on. It uses the PMVStash API key, so it's your PMVStash account
+- **Sending to PMVStash** (4.2.0) — always by hand, only admins, and only after **Server Settings → PMVStash →
+  Sending by hand → Allow sending to PMVStash** is on. It uses the PMVStash API key, so it's your PMVStash account
   that sends.
   - **Submit to PMVStash…** (a video's PMVStash section when it isn't matched, and the **Not found** list in
     Maintenance → PMVStash, one video at a time) first looks PMVStash up again — by perceptual hash, PMVHaven link and
@@ -855,9 +874,21 @@ removed — and PMVStash is a performer site like the others (above).
     the video.
   - A matched video: **Send my fingerprints…** adds your file's fingerprints and length to its scene, so others with
     the same file can match it.
+  - **Suggest an edit…** (4.3.0, a matched video's PMVStash section): compares the video with its scene and lists
+    what the video has that the scene doesn't — performers and tags PMVStash knows (exactly that name or alias),
+    the PMVHaven address, the studio, and a title, date, description or length that differ (each with what the scene
+    has now). Untick what shouldn't go, add a **note for the voters**, then **Suggest N changes**: it's an edit on
+    PMVStash that other users vote on (and opens there, or only shows its link — the same setting as drafts). Only what
+    you tick changes; the scene's other performers, tags and addresses stay. Names PMVStash doesn't have are listed but
+    left out. Once the edit is accepted, the next matching run brings the changes here. The video then says when an
+    edit was suggested and by whom.
   - The settings pick what the review starts with ticked (description, music, cover, address, tags, performers
-    PMVStash doesn't know, each kind of fingerprint) and whether the draft opens in a new tab. Nothing is ever sent
-    on its own.
+    PMVStash doesn't know, each kind of fingerprint) and whether the draft opens in a new tab. Drafts and edits are
+    never sent on their own.
+- **Fingerprints by themselves** (4.3.0, **Server Settings → PMVStash → Send fingerprints of sure matches by
+  themselves**, off by default): after each matching run, every video matched for sure (picked by you, exact, or
+  marked **Looks right**) sends its perceptual hash and OSHash — never MD5 — to its scene, once per video and scene
+  (up to 300 a run). It works without **Allow sending to PMVStash**, and the run's summary says how many were sent.
 - **Uploading with a PMVStash scene** (3.17.9): on the Upload page, **From a link** / **Link + my details** take a
   PMVStash scene address instead of the PMVHaven link, or as well. A scene that links a PMVHaven video still there brings
   that video's details too; a PMV that isn't on PMVHaven is added as your own video with the scene's title, studio
@@ -897,7 +928,8 @@ preview and how soon it starts, what a click or Enter does, the order (the libra
 
 ![The Radar](screenshots/radar.webp)
 
-**Radar** in the sidebar lists new videos on PMVHaven with your favourite performers (♥ on a performer's page) —
+**Radar** in the sidebar lists new videos on PMVHaven with your favourite performers (♥ on a performer's page) and
+whatever else you watch (4.3.0, below) —
 videos that aren't in your library, so it looks different on purpose: its own colours (teal, violet, lime or ocean:
 My Settings → Radar), and a "PMVHaven" label on everything. At the top are your favourites with how many new videos
 each has; click one to see only theirs. Sort by newest, most viewed, most liked, best rated or longest.
@@ -963,6 +995,19 @@ spellings were favourited. Each user gets one notification when new videos of th
 switched off for everyone under Server Settings → Radar → Notifications, or for yourself under My Settings →
 Notifications → Radar. Admins can **Look now** on the page.
 
+**What I watch (4.3.0):** **What I watch** at the top of the Radar sets what the Radar looks for, for you only:
+- **My favourite performers** — on by default; switch it off to follow only the rules below.
+- **Also watch** — rules: one part watches a **performer** (favourite or not), a **tag**, an **uploader** or a
+  **creator**; **And…** adds parts, so a rule can be a combination (a performer *with* a tag, a creator *with* a tag…).
+  A video shows when it matches every part of a rule. Names are matched like the library matches them; suggestions
+  come from the Radar and your library.
+- **Never show** — performers, tags, uploaders or creators you never want: a video with any of them stays off your
+  Radar, even with a favourite in it.
+Up to 100 rules of up to 6 parts, and 200 exclusions. **Save and look now** (admins) starts a look right away; otherwise
+the next look finds what you added (the whole window is read again when a list changes). Performers in your rules show
+at the top with ◎ (favourites ♥) and can be looked for on their own; a video found only by a rule says which (**Found
+for**, also a table column). The daily notification then says "{n} new videos on your Radar".
+
 **Server Settings → Radar** (admins): on/off; how many days count as new (1–30); how long found videos are kept
 (1–90 days); **pages per look** (1–500, 100 uploads each; a look stops there even if it hasn't reached the start of
 the window — the page and the log say so; PMVHaven allows 100 requests a minute); **other names** (the aliases of
@@ -1022,7 +1067,7 @@ your account, and the first tab is the one that opens when you come to the page.
 | Names | Every tag, performer and music name: rename, merge misspellings, remove from every video, likely typos, remembered fixes, upper/lower case spellings |
 | Songs | Songs heard in videos, waiting to be added to their Music; find songs in videos without music; settings |
 | Faces | Performers recognised in videos by their face: matches waiting for you, approved ones, "Not them"; Scan; settings (3.12.0, see *Faces* below) |
-| Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, **details in the video files** (4.0.0, see below), untracked files |
+| Maintenance | Sync from metadata files, sync with PMVHaven, repair everything, seekbar previews, video frames, **details in the video files** (4.0.0, see below), **thumbnails** and **file names** (4.3.0, see *Library*), untracked files |
 | Scheduler | Run jobs on a schedule or immediately, with run history and live progress. 4.2.0: **every day** at one or more times, **on days of the week** (any days, several times each), **on days of the month** (29–31: the last day of shorter months), **every few hours** — counted from the last run, or only **between two times** and on chosen days — **one time** at a date and time (it switches itself off after it ran) or **cron**; every kind but one time can **skip dates**. Show the jobs as **cards**, a **table** or a monthly **calendar** (what ran, solid with ✓ ✕ !; what's due, dashed; coloured by job; click a day for its list). **System** jobs are built in — Daily backup, Weekly backup, Check for updates (daily), Daily duplicate scan, Match & refresh performers (daily) and Daily stats snapshot; they can be changed or disabled, not deleted. Backup jobs have their own options: parts, how many to keep, copy folders, upload to Filester |
 | Backups | Back up and restore the database and settings; **Copies elsewhere** shows where backup jobs copy and upload theirs |
 | Monitoring | (3.17.13) Live CPU / memory (this app and the whole computer) / network and what's being worked on; **Drives** — every drive with a folder of the app on it (the app, database, videos, cache, generated files, both photo folders, backups, logs), each with its % free and which folders are on it; **Memory** — the app itself, its worker process for heavy jobs, FFmpeg, the limit, whether the library is in memory |
@@ -1670,6 +1715,33 @@ Made for a home network or VPN. What the app does to stay safe there:
 - **API documentation** (`/docs`, `/redoc`, `/openapi.json`) is for the admin only; anyone else gets a "no
   permission" page that takes them back to the library after 5 seconds.
 - **Favorites** are private to their owner. Request bodies (which can hold passwords) are never logged.
+
+## Android app (4.3.0)
+
+**PMV Nexus for Android** runs on phones, tablets and Android TV (Android 8 or newer). Download
+`PMV-Nexus-Android-<version>.apk` from the release (the same page as Setup.exe) and open it on the device; Android asks
+to allow installing from your browser or file manager the first time. On a TV, use a file manager app or
+`adb install`.
+
+- **Sign in** with your server's address — as you open PMV Nexus in the browser, e.g. `192.168.1.20:8676` (`http://`
+  is added when you leave it out; `https://` works too, also with your own certificate installed on the device) — and
+  your account. It stays signed in as long as a sign-in in the browser lasts. Your account needs the
+  **Play videos** permission.
+- **Library:** your downloaded videos, newest first, with search, thumbnails, length and how far you've watched; it
+  loads more as you scroll. **Downloaded** lists what's on this device.
+- **Player:** the device's own player (hardware decoding; seeking anywhere). On a touch screen, swipe up or down on the
+  **left half** for brightness and on the **right half** for the volume; tap for the controls. It plays full screen
+  and turns to landscape on a phone. On a TV the remote works the controls. Where you stop is saved on the device and
+  on the server, so the browser continues there too (and the other way round).
+- **Offline:** the download button on a video saves it on the device (in the app's own folder, which other apps can't
+  open), with Android's download notifications; it carries on when the app is closed. Downloaded videos play without
+  a connection — also when signed out — and **Delete** (or Settings → **Delete all downloads**) removes the copy; the
+  video stays on the server.
+- **App lock** (Settings): a **PIN** (4–12 digits, kept only as a salted hash), optionally **fingerprint or face**,
+  and when to lock again (at once, or after 1, 5 or 15 minutes in the background). Five wrong PINs: wait 30 seconds.
+  **Hide from recent apps and screenshots** (on by default) blanks the app in the recent-apps list.
+- **Updates:** a new version installs over the old one when both are from this project's releases. A build marked
+  "test signature" in the release notes needs the old app removed first (its downloads go with it).
 
 ## Updates
 

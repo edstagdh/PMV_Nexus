@@ -442,6 +442,87 @@ async def submit_fingerprint(box: str, scene_id: str, hash_: str, algorithm: str
     return bool(data.get("submitFingerprint"))
 
 
+# ------------------------------------------------------------------ edit suggestions (4.3.0, PMVStash)
+# By hand only (library_mixins/scene_contrib.py). In a MODIFY edit (stash-box
+# internal/service/edit/scene.go) a list that is sent is the scene's complete new list -- it's
+# compared with what the scene has -- a list left out stays as it is, and a list sent as null is
+# emptied; single values the same. So an edit sends the scene's own entries plus the additions,
+# and leaves out what it doesn't change.
+_SCENE_FOR_EDIT = ("id title details duration deleted release_date studio { id name } tags { id name } "
+                   "performers { as performer { id name deleted } } urls { url site { id name } }")
+
+
+async def scene_for_edit(box: str, scene_id: str) -> dict:
+    """A scene with the ids an edit needs (tags, performers, the sites of its addresses)."""
+    sid = scene_id_of(scene_id)
+    if not sid:
+        raise StashBoxError(L("Not found on {site}", site=BOXES.get(box, {}).get("label", "")))
+    data = await _query(box, "query($id: ID!) { findScene(id: $id) { " + _SCENE_FOR_EDIT + " } }", {"id": sid})
+    s = data.get("findScene")
+    if not isinstance(s, dict) or not s.get("id") or s.get("deleted"):
+        raise StashBoxError(L("Not found on {site}", site=BOXES[box]["label"]))
+    return s
+
+
+async def tags_by_name(box: str, names: list[str]) -> dict[str, Optional[dict]]:
+    """name -> {"id", "name"} of the tag with exactly that name or alias (any case), or None.
+    One request per 50 names (GraphQL aliases)."""
+    out: dict[str, Optional[dict]] = {}
+    names = [n for n in dict.fromkeys(" ".join(str(x).split())[:120] for x in names) if n]
+    for k in range(0, len(names), 50):
+        chunk = names[k:k + 50]
+        fields = " ".join(f"t{i}: findTagOrAlias(name: $n{i}) {{ id name deleted }}" for i in range(len(chunk)))
+        query = "query(" + ", ".join(f"$n{i}: String!" for i in range(len(chunk))) + ") { " + fields + " }"
+        data = await _query(box, query, {f"n{i}": n for i, n in enumerate(chunk)})
+        for i, n in enumerate(chunk):
+            t = data.get(f"t{i}")
+            out[n] = {"id": str(t["id"]), "name": t.get("name") or n} if isinstance(t, dict) and t.get("id") and not t.get("deleted") else None
+    return out
+
+
+_sites_cache: dict[str, tuple[float, list[dict]]] = {}
+
+
+async def scene_sites(box: str) -> list[dict]:
+    """The sites a scene's addresses can belong to: [{"id", "name", "regex"}] (kept an hour)."""
+    hit = _sites_cache.get(box)
+    if hit and time.monotonic() - hit[0] < 3600:
+        return hit[1]
+    data = await _query(box, "query { querySites { sites { id name url regex valid_types } } }", {})
+    sites = [{"id": str(x["id"]), "name": x.get("name") or "", "regex": x.get("regex") or "", "url": x.get("url") or ""}
+             for x in (data.get("querySites") or {}).get("sites") or []
+             if isinstance(x, dict) and x.get("id") and "SCENE" in (x.get("valid_types") or [])]
+    _sites_cache[box] = (time.monotonic(), sites)
+    return sites
+
+
+def site_for_url(sites: list[dict], url: str) -> Optional[dict]:
+    """The site whose pattern matches the address (its own regex, else its address as a prefix)."""
+    for x in sites:
+        try:
+            if x["regex"] and re.search(x["regex"], url):
+                return x
+        except re.error:
+            continue
+    low = url.lower()
+    for x in sites:
+        base = x.get("url", "").lower().rstrip("/")
+        if base and (low == base or low.startswith(base + "/")):
+            return x
+    return None
+
+
+async def submit_scene_edit(box: str, scene_id: str, details: dict, comment: str) -> str:
+    """The edit's id (opens at <site>/edits/<id>); other users vote on it."""
+    data = await _query(box, "mutation($input: SceneEditInput!) { sceneEdit(input: $input) { id } }",
+                        {"input": {"edit": {"id": scene_id, "operation": "MODIFY", "comment": comment},
+                                   "details": details}})
+    edit_id = (data.get("sceneEdit") or {}).get("id")
+    if not edit_id:
+        raise StashBoxError(L("{site} didn't take the edit", site=BOXES[box]["label"]))
+    return str(edit_id)
+
+
 async def studio_by_name(box: str, name: str) -> Optional[dict]:
     """A studio with exactly this name (None: none, or the site doesn't say)."""
     try:

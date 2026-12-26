@@ -18,6 +18,13 @@ Requests go through the site's own client (pmv_client: your API key when set, th
 on, a pause between requests and waiting out "too many requests"). What a look read and found is
 logged (per performer) and kept for the page (app state "radar_last").
 
+4.3.0, watch lists: besides their favourites (which can be switched off), each user can watch
+performers who aren't favourites, tags, uploaders and creators, and combinations of them -- a rule
+is a set of conditions that must ALL match ("Ellie Nova" + tag "BBC"); rules are alternatives. What
+they exclude (a performer, tag, uploader or creator) never shows for them, favourites included
+(library.db radar_watch; normalize_watch). A look reads for everyone's lists at once; the page
+works out per user what each video was found for (_radar_hits).
+
 What's found is kept in derived.db (radar_videos; can always be found again), forgotten after
 settings.radar.keep_days -- the page reads it from there, not from PMVHaven. With
 settings.radar.save_media each video's thumbnail and hover preview are saved too (generated files,
@@ -34,7 +41,10 @@ of the streams found here (hardening.set_media_hosts).
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 import re
+import secrets
 import time
 from datetime import datetime
 from pathlib import Path
@@ -61,7 +71,92 @@ MEDIA_FOLDER = ".radar"    # saved thumbnails and previews, in the generated fil
 MEDIA_MAX = 40 * 2**20     # a bigger "preview" isn't kept
 MEDIA_KINDS = {"thumb": "thumbnail", "preview": "preview"}   # file name part -> the data field it replaces
 _SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-KEPT = ("id", "title", "page", "seconds", "uploaded", "stars")   # what a downloaded video's row keeps
+# what a downloaded video's row keeps (4.3.0: what watch lists match on too)
+KEPT = ("id", "title", "page", "seconds", "uploaded", "stars", "tags", "uploader", "creators")
+# 4.3.0: watch lists
+FIELDS = ("performer", "tag", "uploader", "creator")
+MAX_RULES = 100
+MAX_PARTS = 6              # conditions in one rule
+MAX_EXCLUDE = 200
+MAX_VALUE = 100
+_RULE_ID = re.compile(r"^[a-z0-9]{1,16}$")
+
+
+def _clean_part(part) -> Optional[dict]:
+    if not isinstance(part, dict):
+        return None
+    field, value = part.get("field"), part.get("value")
+    if field not in FIELDS or not isinstance(value, str):
+        return None
+    value = " ".join(value.split())[:MAX_VALUE]
+    return {"field": field, "value": value} if value else None
+
+
+def _part_key(part: dict) -> tuple[str, str]:
+    """What a condition compares: a performer by the library's name rules, the rest folded."""
+    if part["field"] == "performer":
+        return "performer", spellings.key("performers", part["value"])
+    return part["field"], fold(part["value"])
+
+
+def normalize_watch(raw) -> dict:
+    """4.3.0: a watch list as stored: {"favourites": bool, "rules": [{"id", "all": [parts]}],
+    "exclude": [parts]}, a part being {"field": performer|tag|uploader|creator, "value": text}.
+    Unknown fields and empty values are dropped, repeated conditions / rules / exclusions kept
+    once, and the counts capped."""
+    raw = raw if isinstance(raw, dict) else {}
+    out = {"favourites": raw.get("favourites") is not False, "rules": [], "exclude": []}
+    seen_rules, ids = set(), set()
+    for rule in raw.get("rules") or []:
+        if not isinstance(rule, dict) or len(out["rules"]) >= MAX_RULES:
+            continue
+        parts, keys = [], set()
+        for part in rule.get("all") or []:
+            part = _clean_part(part)
+            if part and _part_key(part) not in keys and len(parts) < MAX_PARTS:
+                keys.add(_part_key(part))
+                parts.append(part)
+        sig = frozenset(keys)
+        if not parts or sig in seen_rules:
+            continue
+        seen_rules.add(sig)
+        rid = rule.get("id") if isinstance(rule.get("id"), str) and _RULE_ID.match(rule.get("id")) else ""
+        while not rid or rid in ids:
+            rid = secrets.token_hex(4)
+        ids.add(rid)
+        out["rules"].append({"id": rid, "all": parts})
+    keys = set()
+    for part in raw.get("exclude") or []:
+        part = _clean_part(part)
+        if part and _part_key(part) not in keys and len(out["exclude"]) < MAX_EXCLUDE:
+            keys.add(_part_key(part))
+            out["exclude"].append(part)
+    return out
+
+
+def _view(data: dict, people) -> dict[str, set]:
+    """What a video offers watch lists: performer keys (the ones it was found for -- listed or named
+    in the title -- and every one in its performer list), folded tags, uploaders and creators."""
+    stars = data.get("stars") or []
+    return {
+        "performer": set(people or ()) | {spellings.key("performers", n) for n in stars if isinstance(n, str) and n.strip()},
+        "tag": {fold(x) for x in data.get("tags") or [] if isinstance(x, str)},
+        "uploader": {fold(x) for x in (data.get("uploader"), data.get("uploader_username")) if isinstance(x, str) and x},
+        "creator": {fold(x) for x in data.get("creators") or [] if isinstance(x, str)},
+    }
+
+
+def _radar_hits(watch: dict, fav_keys: set[str], view: dict[str, set]) -> list[tuple[str, str]]:
+    """Why one user sees a video: [("fav", performer key) ..., ("rule", rule id) ...]; [] when
+    nothing of theirs matches or one of their exclusions does."""
+    def has(part) -> bool:
+        field, key = _part_key(part)
+        return bool(key) and key in view.get(field, ())
+    if any(has(p) for p in watch["exclude"]):
+        return []
+    hits = [("fav", k) for k in sorted(fav_keys & view["performer"])] if watch["favourites"] else []
+    hits += [("rule", r["id"]) for r in watch["rules"] if all(has(p) for p in r["all"])]
+    return hits
 
 
 def _ts(value) -> Optional[float]:
@@ -108,16 +203,51 @@ class RadarMixin:
     _radar_looks: dict = {}   # 4.2.0: the looks running now ("all" / "performer:<key>")
 
     # ------------------------------------------------------------------ who to look for
+    # ------------------------------------------------------------------ watch lists (4.3.0)
+    def radar_watch(self, user_id: str) -> dict:
+        """The user's watch list (favourites only when they never saved one)."""
+        return normalize_watch(self.db.radar_watch(user_id) or {})
+
+    def set_radar_watch(self, user_id: str, raw) -> dict:
+        watch = normalize_watch(raw)
+        self.db.set_radar_watch(user_id, watch)
+        self.db._note_change(["radar"])
+        return watch
+
+    def _radar_watchers(self) -> dict[str, dict]:
+        """user id -> watch list, for everyone with favourites or a saved list."""
+        saved = self.db.all_radar_watches()
+        users = {uid for uid, _k, _n in self.db.all_favorite_performers()} | set(saved)
+        return {uid: normalize_watch(saved.get(uid) or {}) for uid in users}
+
+    def _radar_fav_names(self, user_id: Optional[str] = None) -> list[tuple[str, str]]:
+        """(user id, name) of the favourites that count: users who switched favourites off are left out."""
+        watchers = self._radar_watchers()
+        return [(uid, name) for uid, _k, name in self.db.all_favorite_performers()
+                if (user_id is None or uid == user_id) and watchers.get(uid, {}).get("favourites", True)]
+
+    def _radar_watch_mark(self, watchers: dict[str, dict]) -> str:
+        """Changes when what the lists look for changes (rules or exclusions): a full read then."""
+        parts = sorted({json.dumps([sorted(_part_key(p) for p in r["all"]) for r in w["rules"]] +
+                                   [["x"] + list(_part_key(p)) for p in w["exclude"]]) for w in watchers.values()
+                        if w["rules"] or w["exclude"]})
+        return hashlib.sha1("\n".join(parts).encode()).hexdigest()[:16] if parts else ""
+
     def _radar_people(self, user_id: Optional[str] = None) -> dict[str, dict]:
-        """{performer key: {"name": shown name, "names": [spellings favourited], "folds": {names it
-        matches}}} -- every user's favourites (or one user's). One entry per person, however many
-        spellings were favourited. With other_names: also the names of the performer profile the
-        name is linked to (its name, aliases and the library spellings linked to it)."""
-        rows = self.db.all_favorite_performers()
-        people: dict[str, dict] = {}
-        for uid, _key, name in rows:
+        """{performer key: {"name": shown name, "names": [spellings watched], "folds": {names it
+        matches}}} -- the performers every user watches (or one user's): their favourites (unless
+        switched off) and, 4.3.0, the performers in their watch lists. One entry per person, however
+        many spellings. With other_names: also the names of the performer profile the name is linked
+        to (its name, aliases and the library spellings linked to it)."""
+        names = list(self._radar_fav_names(user_id))
+        saved = self.db.all_radar_watches()
+        for uid, raw in saved.items():
             if user_id is not None and uid != user_id:
                 continue
+            for rule in normalize_watch(raw)["rules"]:
+                names += [(uid, p["value"]) for p in rule["all"] if p["field"] == "performer"]
+        people: dict[str, dict] = {}
+        for uid, name in names:
             key = spellings.key("performers", name)
             p = people.setdefault(key, {"name": spellings.canonical("performers", name), "names": [], "folds": set()})
             for n in (p["name"], name):
@@ -146,7 +276,17 @@ class RadarMixin:
         return {fold(n) for n in names if n and (" " in n.strip() or len(n.strip()) >= MIN_ALIAS)}
 
     def _radar_user_keys(self, user_id: str) -> set[str]:
+        """The user's favourite performers' keys (empty when they switched favourites off)."""
+        if not self.radar_watch(user_id)["favourites"]:
+            return set()
         return {spellings.key("performers", n) for n in self.db.favorite_performers(user_id).values()}
+
+    def _radar_user_performers(self, user_id: str) -> set[str]:
+        """4.3.0: every performer the user watches: favourites and the ones in their rules."""
+        keys = self._radar_user_keys(user_id)
+        for rule in self.radar_watch(user_id)["rules"]:
+            keys |= {_part_key(p)[1] for p in rule["all"] if p["field"] == "performer"}
+        return keys
 
     @staticmethod
     def _radar_matcher(people: dict[str, dict]):
@@ -192,8 +332,8 @@ class RadarMixin:
         the Radar's days. Their other names too (with Other names). Doesn't move the daily look's
         place in the uploads, and doesn't notify: the page says what it found."""
         key = spellings.key("performers", name)
-        if key not in self._radar_user_keys(user_id):
-            raise ValueError(L("Add them to your favourite performers first"))
+        if key not in self._radar_user_performers(user_id):
+            raise ValueError(L("Add them to your favourite performers or to what you watch first"))
         return await self._radar_run("performer", only=key)
 
     async def _radar_run(self, source: str, only: Optional[str] = None) -> dict:
@@ -219,19 +359,35 @@ class RadarMixin:
         except KeyError:
             return {"skipped": L("PMVHaven isn't set up as a site")}
         people = self._radar_people()
+        watchers = self._radar_watchers()
         if only is not None:
             people = {k: v for k, v in people.items() if k == only}
-        if not people:
-            return {"skipped": L("Nobody has favourite performers yet")}
+            if not people:
+                return {"skipped": L("Nobody has favourite performers yet")}
+        elif not people and not any(w["rules"] for w in watchers.values()):
+            return {"skipped": L("Nobody watches anything on the Radar yet")}
         match = self._radar_matcher(people)
+        favs: dict[str, set[str]] = {}
+        for uid, name in self._radar_fav_names():
+            favs.setdefault(uid, set()).add(spellings.key("performers", name))
+
+        def wanted(data: dict, found: set[str]) -> bool:
+            """Someone's list takes this video (their exclusions applied)."""
+            if only is not None:
+                return bool(found)
+            view = _view(data, found)
+            return any(_radar_hits(w, favs.get(uid, set()), view) for uid, w in watchers.items())
         client = get_client(SITE)
         now = time.time()
         window = now - cfg.days * 86400
         # a daily look reads only what's new since the last one, unless what to look for changed
         mark = {"days": cfg.days, "other_names": cfg.other_names, "people": sorted(people)}
+        watch_mark = self._radar_watch_mark(watchers)
+        if watch_mark:         # 4.3.0 (only when someone has rules: a 4.2 scan state still counts)
+            mark["watch"] = watch_mark
         scan = (self.db.get_app_state("radar_scan") or {}) if only is None else {}
         incremental = bool(scan.get("newest") and all(scan.get(k) == v for k, v in mark.items())
-                           and scan.get("at", 0) > window)
+                           and scan.get("watch", "") == mark.get("watch", "") and scan.get("at", 0) > window)
         stop_at = window - MARGIN
         if incremental:
             stop_at = max(stop_at, float(scan["newest"]) - OVERLAP)
@@ -244,7 +400,7 @@ class RadarMixin:
         def progress() -> dict:
             back = datetime.fromtimestamp(state["back_to"]).strftime("%Y-%m-%d %H:%M") if state["back_to"] else "…"
             return {"stage": state["stage"], "done": state.get("done"), "total": state.get("total"),
-                    "detail": L("page {page} · {read} uploads, back to {back} · {found} with favourites",
+                    "detail": L("page {page} · {read} uploads, back to {back} · {found} found",
                                 page=state["page"], read=state["read"], back=back, found=state["found"])}
 
         def stop_now() -> None:
@@ -275,11 +431,18 @@ class RadarMixin:
                         reached = True
                         continue
                 stars = it.get("starsTags", it.get("stars"))
-                if stars is None:
-                    keys = {"?"}      # no performers listed here: check its details
+                if stars is None or (only is None and it.get("tags") is None):
+                    keys = {"?"}      # no performers (or tags) listed here: check its details
                 else:
                     listed, written = match(stars, it.get("title"), it.get("description"))
                     keys = listed | written
+                    uploader = it.get("uploader") if isinstance(it.get("uploader"), str) else ""
+                    data = {"stars": stars, "tags": it.get("tags"), "uploader": uploader,
+                            "uploader_username": it.get("uploaderUsername"), "creators": it.get("creator")}
+                    if not wanted(data, keys):
+                        keys = set()
+                    elif not keys:
+                        keys = {"!"}  # wanted for a tag / uploader / creator rule
                 if keys:
                     candidates[vid] = keys
                     state["found"] = len(candidates)
@@ -349,12 +512,14 @@ class RadarMixin:
                         continue
                     listed, written = match(slim["stars"], slim["title"], slim["description"])
                     matched = sorted(listed | written)
-                    if not matched:      # its details don't list or name a favourite after all
+                    if not wanted(slim, set(matched)):   # nobody's list takes it after all
                         continue
                     if written:          # found by a name in the title / description only
                         slim["named"] = sorted(written)
                     for key in matched:
                         per_person[people[key]["name"]] = per_person.get(people[key]["name"], 0) + 1
+                    if not matched:
+                        per_person[""] = per_person.get("", 0) + 1   # found by a tag / uploader / creator rule
                     if self._radar_downloaded(slim["id"]):
                         slim = {k: slim.get(k) for k in KEPT} | {"kept": True}
                     if only is not None:   # the daily look may know this video for more people: keep them
@@ -375,17 +540,18 @@ class RadarMixin:
                     self.db.set_app_state("radar_scan", mark | {"newest": max(newest, float(scan.get("newest") or 0)), "at": now})
                 last = {"at": now, "read": state["read"], "pages": state["page"], "back_to": oldest, "found": len(rows),
                         "new": new, "limited": limited, "incremental": incremental, "errors": errors,
-                        "stopped": stop["now"], "favourites": len(people), "per_performer": per_person}
+                        "stopped": stop["now"], "favourites": len(people), "per_performer": per_person,
+                        "rules": sum(len(w["rules"]) for w in watchers.values())}
                 self.db.set_app_state("radar_last", last)
             self.db._note_change(["radar"])
         if cfg.notify and rows and only is None:
             self._radar_notify([r for r in rows if r[0] not in known])
         back = datetime.fromtimestamp(oldest).strftime("%Y-%m-%d %H:%M") if oldest else "-"
-        found = ", ".join(f"{n} {c}" for n, c in sorted(per_person.items(), key=lambda x: (-x[1], x[0].casefold())))
+        found = ", ".join(f"{n or 'other rules'} {c}" for n, c in sorted(per_person.items(), key=lambda x: (-x[1], x[0].casefold())))
         if only is None:
-            logger.info("Radar: read {} uploads on {} page(s) back to {} ({}) for {} favourite(s) -- {} found{}",
+            logger.info("Radar: read {} uploads on {} page(s) back to {} ({}) for {} performer(s) and {} rule(s) -- {} found{}",
                         state["read"], state["page"], back, "since the last look" if incremental else "the whole window",
-                        len(people), len(rows), f": {found}" if found else "")
+                        len(people), sum(len(w["rules"]) for w in watchers.values()), len(rows), f": {found}" if found else "")
         else:
             logger.info("Radar: looked for {} ({} uploads on {} page(s), back to {}) -- {} found, {} new",
                         who, state["read"], state["page"], back, len(rows), new)
@@ -416,26 +582,57 @@ class RadarMixin:
         slim = {k: v for k, v in slim.items() if k != "named"} | ({"named": sorted(named)} if named else {})
         return slim, people
 
+    def _radar_names(self, keys, user_id: str) -> dict[str, str]:
+        """Shown names of performer keys: the spelling the user watches, else the library's own name."""
+        watched = {k: p["name"] for k, p in self._radar_people(user_id).items()}
+        return {k: watched.get(k) or spellings.canonical("performers", k) or k for k in keys}
+
+    @staticmethod
+    def _rule_label(rule: dict, names: dict[str, str]) -> str:
+        """"Ellie Nova + Tag: BBC" -- a rule as the page and the notifications show it."""
+        kinds = {"tag": L("Tag"), "uploader": L("Uploader"), "creator": L("Creator")}
+        out = []
+        for p in rule["all"]:
+            if p["field"] == "performer":
+                out.append(names.get(_part_key(p)[1]) or p["value"])
+            else:
+                out.append(f"{kinds[p['field']]}: {p['value']}")
+        return " + ".join(out)
+
+    def _radar_user_hits(self, user_id: str, rows: list) -> list[tuple[dict, list[tuple[str, str]]]]:
+        """(row, hits) for the rows one user's list takes."""
+        watch = self.radar_watch(user_id)
+        favs = self._radar_user_keys(user_id)
+        out = []
+        for row in rows:
+            data, people = (row["data"], row["people"]) if isinstance(row, dict) else (row[1], row[2])
+            hits = _radar_hits(watch, favs, _view(data, people))
+            if hits:
+                out.append((row, hits))
+        return out
+
     def _radar_notify(self, new_rows: list[tuple]) -> None:
-        """After a look: one notification per user with new videos of their favourites -- how many,
-        and for whom (4.1.0). Server Settings -> Radar -> Notifications; each user's toasts in
-        My Settings -> Notifications -> Radar."""
+        """After a look: one notification per user with new videos on their Radar -- how many, and
+        what for (4.1.0; 4.3.0: their watch list too). Server Settings -> Radar -> Notifications;
+        each user's toasts in My Settings -> Notifications -> Radar."""
         if not new_rows:
             return
-        names = {k: p["name"] for k, p in self._radar_people().items()}
-        users = {uid for uid, _k, _n in self.db.all_favorite_performers()}
-        for uid in users:
-            keys = self._radar_user_keys(uid)
-            mine = [r for r in new_rows if keys & set(r[2]) and r[0] not in self._items]
+        for uid, watch in self._radar_watchers().items():
+            mine = [(r, hits) for r, hits in self._radar_user_hits(uid, new_rows) if r[0] not in self._items]
             if not mine:
                 continue
+            names = self._radar_names({k for _r, hits in mine for kind, k in hits if kind == "fav"}
+                                      | {_part_key(p)[1] for rule in watch["rules"] for p in rule["all"] if p["field"] == "performer"}, uid)
+            rules = {r["id"]: self._rule_label(r, names) for r in watch["rules"]}
             per: dict[str, int] = {}
-            for r in mine:
-                for k in sorted(keys & set(r[2])):
-                    per[names.get(k, k)] = per.get(names.get(k, k), 0) + 1
+            for _r, hits in mine:
+                for label in sorted({names.get(k, k) if kind == "fav" else rules.get(k, "") for kind, k in hits} - {""}):
+                    per[label] = per.get(label, 0) + 1
             who = " · ".join(f"{n} {c}" for n, c in sorted(per.items(), key=lambda x: (-x[1], x[0].casefold())))
-            title = (L("New on the Radar: {title}", title=mine[0][1]["title"]) if len(mine) == 1
-                     else L("{n} new videos with your favourite performers on the Radar", n=len(mine)))
+            only_favs = all(kind == "fav" for _r, hits in mine for kind, _k in hits)
+            title = (L("New on the Radar: {title}", title=mine[0][0][1]["title"]) if len(mine) == 1
+                     else L("{n} new videos with your favourite performers on the Radar", n=len(mine)) if only_favs
+                     else L("{n} new videos on your Radar", n=len(mine)))
             notify("radar", "info", title, body=who, link="/radar", user_id=uid)
 
     def request_radar_now(self) -> None:
@@ -524,17 +721,19 @@ class RadarMixin:
     # ------------------------------------------------------------------ the page
     def radar_list(self, user_id: str, show_hidden: bool = False) -> dict:
         cfg = self.settings.radar
+        watch = self.radar_watch(user_id)
         keys = self._radar_user_keys(user_id)
         since = time.time() - cfg.days * 86400
         hidden = self.db.radar_hidden(user_id)          # 4.2.0: video id -> why ("" when not said)
-        names = {k: p["name"] for k, p in self._radar_people(user_id).items()}
-        videos, counts = [], {}
         rows = self.derived.radar_rows(since)
         self._radar_settle(rows)
-        for row in rows:
-            mine = [k for k in row["people"] if k in keys]
-            if not mine:
-                continue
+        mine_rows = self._radar_user_hits(user_id, rows)
+        names = self._radar_names({k for _r, hits in mine_rows for kind, k in hits if kind == "fav"}
+                                  | {_part_key(p)[1] for r in watch["rules"] for p in r["all"] if p["field"] == "performer"}, user_id)
+        rule_by_id = {r["id"]: r for r in watch["rules"]}
+        labels = {rid: self._rule_label(r, names) for rid, r in rule_by_id.items()}
+        videos, counts = [], {}
+        for row, hits in mine_rows:
             item = self._items.get(row["id"])
             in_library = item is not None and item.status != "failed"
             if in_library and cfg.in_library == "hide":
@@ -542,13 +741,26 @@ class RadarMixin:
             is_hidden = row["id"] in hidden
             if is_hidden and not show_hidden:
                 continue
-            for k in mine:
-                counts[k] = counts.get(k, 0) + 1
+            # 4.3.0: "watch" = the chips it counts for: "p:<name>" a performer (favourite or in a rule),
+            # "r:<rule id>" any other rule
+            fav = [k for kind, k in hits if kind == "fav"]
+            rule_people = {_part_key(p)[1] for kind, rid in hits if kind == "rule"
+                           for p in rule_by_id[rid]["all"] if p["field"] == "performer"}
+            shown = sorted(set(fav) | rule_people, key=lambda k: names.get(k, k).casefold())
+            chips = [f"p:{names.get(k, k)}" for k in shown]
+            chips += [f"r:{rid}" for kind, rid in hits if kind == "rule"
+                      and any(p["field"] != "performer" for p in rule_by_id[rid]["all"])]
+            for c in chips:
+                counts[c] = counts.get(c, 0) + 1
+            named = set(row["data"].get("named") or ())
             v = {**row["data"], "found_at": row["found_at"], "uploaded_ts": row["uploaded"],
-                 "people": [names.get(k, k) for k in mine], "in_library": in_library, "hidden": is_hidden,
+                 "people": [names.get(k, k) for k in shown], "in_library": in_library, "hidden": is_hidden,
                  "hidden_reason": hidden.get(row["id"]) or "" if is_hidden else "",
                  # 4.1.0: whose name is only in the title / description (not in its performer list)
-                 "named": [names.get(k, k) for k in mine if k in set(row["data"].get("named") or ())]}
+                 "named": [names.get(k, k) for k in shown if k in named],
+                 "favs": [names.get(k, k) for k in fav],                       # 4.3.0: ♥ only for favourites
+                 "why": [labels[rid] for kind, rid in hits if kind == "rule"],   # 4.3.0: the rules it matched
+                 "watch": chips}
             if in_library:
                 v.update(self._radar_from_library(item))
             if v.get("library_state") != "done":
@@ -556,12 +768,23 @@ class RadarMixin:
                     if self.radar_media_file(row["id"], kind):
                         v[field] = f"/api/radar/{quote(row['id'])}/{kind}"
             videos.append(v)
+        watched = []
+        for c, n in counts.items():
+            if c.startswith("p:"):
+                watched.append({"key": c, "label": c[2:], "performer": c[2:], "count": n})
+            else:
+                watched.append({"key": c, "label": labels.get(c[2:], c[2:]), "count": n})
+        watched.sort(key=lambda w: (-w["count"], w["label"].casefold()))
         job = next((j for j in self.db.list_scheduled_jobs() if j.get("system_key") == "radar"), None)
         return {
             "videos": videos,
-            "people": sorted(({"name": names.get(k, k), "count": n} for k, n in counts.items()),
-                             key=lambda p: (-p["count"], p["name"].casefold())),
-            "favourites": len(keys), "hidden": len(hidden.keys() & {r for r in self.derived.radar_ids()}),
+            "watched": watched,
+            # kept for 4.2 pages still open: the performers it found
+            "people": [{"name": w["performer"], "count": w["count"]} for w in watched if w.get("performer")],
+            "favourites": len(keys),
+            "watching": bool(keys or watch["rules"]),                     # 4.3.0: anything to look for
+            "rules": len(watch["rules"]), "excluded": len(watch["exclude"]),
+            "hidden": len(hidden.keys() & {r for r in self.derived.radar_ids()}),
             # 4.2.0: the looks running now (the daily / Look now one, and one-performer looks)
             "scanning": list(self._radar_looks.values()),
             "settings": {"enabled": cfg.enabled, "days": cfg.days, "in_library": cfg.in_library,
@@ -571,6 +794,37 @@ class RadarMixin:
                     "last_run_status": job and job.get("last_run_status"), "next_run_at": job and job.get("next_run_at"),
                     "running": any(a.get("kind") == "radar" for a in activity.running())} if job else None,
         }
+
+    def radar_watch_page(self, user_id: str) -> dict:
+        """4.3.0: the watch list editor: the list, the user's favourites, and names to pick from (the
+        library's and the Radar's own)."""
+        values: dict[str, dict[str, str]] = {f: {} for f in FIELDS}
+
+        def add(field, value):
+            if isinstance(value, str) and value.strip():
+                values[field].setdefault(fold(value), value.strip())
+        for row in self.derived.radar_rows(0):
+            d = row["data"]
+            for n in d.get("stars") or []:
+                add("performer", n)
+            for n in d.get("tags") or []:
+                add("tag", n)
+            add("uploader", d.get("uploader"))
+            for n in d.get("creators") or []:
+                add("creator", n)
+        for item in list(self._items.values()):
+            for n in item.performers or []:
+                add("performer", n)
+            for n in item.tags or []:
+                add("tag", n)
+            if item.site != "local":
+                add("uploader", item.creator)
+            for n in item.creators or []:
+                add("creator", n)
+        suggest = {f: sorted(v.values(), key=str.casefold)[:3000] for f, v in values.items()}
+        return {"watch": self.radar_watch(user_id),
+                "favourites": sorted(self.db.favorite_performers(user_id).values(), key=str.casefold),
+                "suggest": suggest, "limits": {"rules": MAX_RULES, "parts": MAX_PARTS, "exclude": MAX_EXCLUDE}}
 
     @staticmethod
     def _radar_from_library(item) -> dict:

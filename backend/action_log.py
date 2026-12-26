@@ -33,7 +33,7 @@ _MAX_PEEK = 64 * 1024
 # Routes that log themselves in more detail (sign-in success/failure).
 _SELF_LOGGED = {"login"}
 # Frequent, routine changes: recorded at DEBUG, so hidden at the default level.
-_QUIET = {"update_my_settings", "report_watch", "report_playing", "save_position", "mark_read", "end_live", "receive_local_upload",
+_QUIET = {"update_my_settings", "set_setup_wizard_state", "report_watch", "report_playing", "save_position", "mark_read", "end_live", "receive_local_upload",
           "performers_photo_choices_done"}
 
 # What each change is called in Management -> Logs, by the route's function
@@ -151,6 +151,7 @@ _LABELS = {
     "match_scenes_now": "Match videos with PMVStash",
     "video_scene_draft_send": "Send a scene draft to PMVStash",        # 4.2.0
     "video_scene_fingerprints": "Send a video's fingerprints to PMVStash",
+    "video_scene_edit_send": "Suggest an edit to a PMVStash scene",   # 4.3.0
     "drop_name": "Remove a name from every video (now and later)",
     "restore_dropped_name": "Put back a name removed from every video",
     "merge_performer": "Merge a performer into another",
@@ -214,7 +215,11 @@ _LABELS = {
     "radar_add": "Radar: add a video to the library",
     "radar_run": "Radar: look for new videos now",
     "radar_performer": "Radar: look for one performer now",
+    "set_radar_watch": "Radar: save what I watch",
+    "set_setup_wizard_state": "Setup wizard: step / finished / skipped",
     "embed_start": "Write details into the video files",
+    "thumbnails_convert": "Convert thumbnails to WebP",          # 4.3.0
+    "naming_rename": "Rename video files to the naming pattern",   # 4.3.0
     "set_upload_settings": "Server Settings: Uploads",
     "test_upload_scanner": "Test the virus scanner",
     "set_duplicate_scan_settings": "Server Settings: Duplicate scan",

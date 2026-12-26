@@ -46,7 +46,7 @@ from ..resources import VIDEO, resources
 from .. import media_tools, stats_store, upload_safety
 from ..models import LibraryItem
 from ..notifications import notify, title_of, video_link
-from ._helpers import safe_name, video_base_name
+from ._helpers import safe_name
 from .upload_link import MODES, LinkError, clean_mine, merge_details, mine_used, stash_details, with_preferred
 from .. import atomic
 
@@ -290,7 +290,10 @@ class LocalUploadMixin:
             staged.unlink(missing_ok=True)
             up.update(receiving=False, state="waiting_file")
             raise
-        base_name = video_base_name(f"{up['creator']} - {up['upload_date'] or 'unknown-date'} - {up['title']}", item_id)
+        from .naming import base_name as named, name_fields   # 4.3.0: the naming pattern
+        base_name = named(self.naming_pattern(), name_fields(creator=up["creator"], date=up["upload_date"], title=up["title"],
+                                                             performers=up.get("performers"), creators=up.get("creators"),
+                                                             site=""), item_id)
         up.update(receiving=False, staged=str(staged), item_id=item_id, base_name=base_name, written=written,
                   state="queued")
         try:   # 3.17.3: who's told if the app closes before it's added
@@ -632,6 +635,14 @@ class LocalUploadMixin:
                 if thumb_ok:
                     item.thumbnail_path = str(thumb)
                     item.thumbnail_updated_at = time.time()
+            if thumb_ok:   # 4.3.0: as WebP (outside the lock: it's file work)
+                webp = await self._thumb_as_webp(thumb)
+                if str(webp) != str(thumb):
+                    async with self._lock:
+                        if item.thumbnail_path == str(thumb):
+                            item.thumbnail_path = str(webp)
+                            item.touch()
+                            self.db.save_item(item)
                 if preview_ok:
                     item.preview_path = str(preview)
                     item.preview_updated_at = time.time()
@@ -656,7 +667,10 @@ class LocalUploadMixin:
                                  self._repair_priority(item), {"item": item.id}):   # 3.12.0
             if thumb_broken:
                 thumb = Path(item.thumbnail_path) if item.thumbnail_path else cache_dir / f"{base}.jpg"
+                if thumb.suffix.lower() == ".webp":   # 4.3.0: FFmpeg writes a JPEG; it's converted below
+                    thumb = thumb.with_suffix(".jpg")
                 if await asyncio.to_thread(media_tools.generate_thumbnail, video, str(thumb)):
+                    thumb = await self._thumb_as_webp(thumb)
                     item.thumbnail_path, item.thumbnail_updated_at = str(thumb), time.time()
                     fixed.append("thumbnail (generated locally)")
             if preview_broken:

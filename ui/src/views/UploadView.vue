@@ -321,7 +321,7 @@ onBeforeUnmount(() => { window.removeEventListener("beforeunload", beforeUnload)
             <label v-for="[f, name] in PREFER" :key="f" class="check small">
               <input type="checkbox" :checked="(stashPrefer || []).includes(f)" :disabled="looking" @change="togglePrefer(f, $event.target.checked)">{{ name }}
             </label>
-            <span class="muted small">{{ $t("(the default: Server Settings → Performers → PMVStash’s details)") }}</span>
+            <span class="muted small">{{ $t("(the default: Server Settings → PMVStash → PMVStash’s details)") }}</span>
           </div>
           <p v-if="mode === 'link_details'" class="muted small">{{ $t("Your details below are added to these: performers, tags, music and flags together; a title, creator, date or description that differs is shown to you before the upload starts. Leave a field empty to use {site}’s.", { site: baseLabel }) }}</p>
         </div>

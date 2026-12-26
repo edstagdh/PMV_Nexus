@@ -121,7 +121,10 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Names:** rename and merge tags, performers and music across the whole library; it suggests likely typos,
   remembers fixes, and shows one spelling per name. Tags and performers are shown capitalised and sorted.
 - **PMVStash, both ways:** videos are matched with PMVStash scenes automatically; a video PMVStash doesn't have can be
-  sent as a scene draft — by hand, reviewed field by field, then finished on PMVStash (admins, off until switched on).
+  sent as a scene draft, and a matched scene can get an **edit** with your tags, performers, links and details —
+  always by hand, reviewed field by field, then finished on PMVStash (admins, off until switched on). Optionally the
+  matching also sends your files' fingerprints (pHash and OSHash) to the scenes they clearly match. Everything
+  PMVStash has its own tab: Server Settings → PMVStash (4.3).
 - **Playlists:** manual or **smart** (a saved filter that fills itself), private or shared, with shuffle, repeat
   and autoplay. Everyone gets a private **Favorites** playlist. **Filters → In playlist** shows a playlist's videos
   in the library, with any other filter on top.
@@ -144,6 +147,10 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Mini-player:** a playing video keeps going in a floating player while you browse.
 - **Phones and tablets:** the whole app works on a phone. In the player, tap to show the controls, double-tap to
   skip, swipe for brightness and volume in fullscreen, and the screen turns to suit each video.
+- **Android app** (4.3): PMV Nexus for Android phones, tablets and Android TV — your library from your server, played
+  by the device's own player (swipe for brightness and volume; the TV remote on a TV), **downloads to watch
+  offline**, and an app lock (PIN, fingerprint or face). Where you stopped carries over to the browser. The APK is on
+  each release; see [Android app](#android-app).
 
 ### Radar (4.0)
 - **New videos with your favourite performers:** once a day the Radar reads PMVHaven's newest uploads through its
@@ -161,6 +168,9 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
 - **Looks different on purpose:** the page has its own colour scheme (four to choose from), so a Radar video is never
   mistaken for one in your library. Videos you've downloaded stay greyed out with the library's title and pictures
   and open in the library (or are left out, if you prefer).
+- **What I watch** (4.3): besides favourites, follow other performers, tags, uploaders and creators — or a
+  combination (e.g. a performer *and* a tag) — and leave out what you never want (a tag, an uploader…). Each person
+  has their own list; every video says what it was found for.
 - **Yours to set:** how many days count as new (1–30), how long finds are kept, how many pages of uploads a look may
   read (it reads only what's new since the last look), other names, the shortest video, notifications, the starting
   quality, and when the daily look runs (Scheduler). Server Settings → Radar; your own view in My Settings → Radar.
@@ -203,6 +213,11 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   link are written into each file (MP4, MKV, MOV, WebM), so other players, file managers and media servers show
   them. Nothing is re-encoded. New downloads and uploads get them right away; the rest with one button (Maintenance)
   or a Scheduler job, and a file is written again when its details change. You choose which details.
+- **Thumbnails as WebP** (4.3): new thumbnails are stored as WebP (much smaller, same look); Maintenance converts
+  the ones you have, and a thumbnail you replace is kept so **Revert** still works.
+- **File names** (4.3): choose how video files are named — creator, date, title, performers, site — with a live
+  example (Server Settings → Download). The default is the name the app always used; Maintenance → **Rename files**
+  renames the library to a new pattern (thumbnails, previews and kept originals too).
 - **Re-encoding:** HEVC, AV1 or AVC (H.264), from any codec to any other. Downscale to 1080p, even keeping the same
   codec (e.g. 8K HEVC → 1080p HEVC). Choose quality and preset, limit CPU use, keep the original if you like.
   A reorderable queue shows live progress, ETA and speed. Each file is checked for damage before it's re-encoded.
@@ -213,6 +228,9 @@ More in the <a href="docs/GUIDE.md">Guide</a>.</sub></p>
   downloads the rest again.
 
 ### Running it
+- **Setup wizard** (4.3): a new library offers a guided setup — site keys and accounts, downloads and playback,
+  performers, the Radar and PMVStash, upkeep — with the same settings as Server Settings; open it again any time
+  (Server Settings → Setup wizard).
 - **Multi-user:** accounts with **roles, groups and per-person permissions** (e.g. a helper who may only fix names).
   Everyone has their own settings, favourites, playlists, saved searches and watch history.
 - **Tasks:** everything running, with live progress, Stop buttons and links to the videos involved. A failed task
@@ -277,6 +295,7 @@ the forms it describes. See [Extensions](#extensions-1) below and the comments a
 | Frontend | Vue 3 + Vite, hand-written CSS, Video.js 10 for video playback, hls.js for converted (720p) streams and the Radar's PMVHaven streams, three.js with 3d-force-graph / force-graph for the performers' wall |
 | Auth | Signed session cookies (itsdangerous) for the web UI; a static API key for external tools |
 | Encryption | cryptography (Fernet) for stored credentials, pyzipper (AES-256 zips) for password-protected backups |
+| Android app | Kotlin, Jetpack Compose (Material 3), Media3 ExoPlayer, OkHttp, Coil, AndroidX Biometric; built with Gradle by GitHub Actions |
 
 ---
 
@@ -307,7 +326,8 @@ project-root/
 ├── start.bat / install.bat   # Windows: start the app / console install (optionally from a backup)
 ├── install.sh                # Linux / macOS install (optionally from a backup, optional systemd user service)
 ├── installer/windows/        # Setup.exe (Inno Setup script, Windows service definition, icon)
-├── .github/workflows/        # release.yml: Setup.exe + GitHub Release per vX.Y.Z tag; translations.yml: checks texts
+├── android/                  # the Android app (Kotlin; phones, tablets, TV) -- built by release.yml
+├── .github/workflows/        # release.yml: Setup.exe + Android APK + GitHub Release per vX.Y.Z tag; translations.yml: checks texts
 ├── languages/                # en.json (all texts, generated), other languages, manifest.json -- see TRANSLATING.md
 ├── Tools/                    # helper scripts (first_install, install_extensions, i18n: texts and languages, ...)
 ├── config.example.yaml       # settings template (committed); copied to config.yaml on first start
@@ -460,6 +480,8 @@ Non-secret settings live in **`config.yaml`** (created from `config.example.yaml
 | | `chunk_size_kb` | `512` | Download chunk size. |
 | | `download_funscripts` | `true` | Also fetch the `.funscript` file when present. |
 | | `save_metadata_json` | `true` | Write a `<name>.json` metadata file next to every video. |
+| | `thumbnails_webp` | `true` | 4.3: store new thumbnails as WebP (Server Settings → Download; Maintenance → Thumbnails converts the rest). |
+| | `naming_pattern` | `{creator} - {date} - {title}` | 4.3: how video files are named; parts `{creator}`, `{creators}`, `{date}`, `{year}`, `{title}`, `{performers}`, `{site}`. Maintenance → Rename files renames the library. |
 | `auth` | `session_ttl_hours` | `720` (30 days) | How long the web UI's login cookie stays valid. |
 | `logging` | `log_dir`, `rotation`, `retention`, `level` | `./data/logs`, `1 month`, `12 months`, `INFO` | loguru configuration. `rotation`/`retention` must be strings loguru understands (e.g. `"1 month"`, `"500 MB"`) — a plain word like `"monthly"` won't parse. |
 | `embed` | `new_videos`, `fields` | `true`, all | Details written into the video files (Server Settings → Download). `fields`: any of `title`, `performers`, `creators`, `date`, `tags`, `music`, `description`, `link`. |
@@ -521,7 +543,8 @@ is needed to run it. To change the interface itself, see `ui/README.md` (require
 
 ### First run
 1. On a fresh install the console prints a **setup code**. Open `http://localhost:8676` (or the port you set), enter the code and create the admin account.
-2. Enter your **PMVHaven API key** (and any other keys) in **Server Settings → Credentials** (PMVHaven API, from pmvhaven.com/api-keys) so the site knows the requests are yours. The app uses the site's **API only** — video details and the site's own download endpoint; it never signs in to the site or reads its pages.
+2. The **setup wizard** opens for a new library and walks through the settings below (skip it if you like; it's
+   under Server Settings → Setup wizard). Enter your **PMVHaven API key** (and any other keys) in **Server Settings → Credentials** (PMVHaven API, from pmvhaven.com/api-keys) so the site knows the requests are yours. The app uses the site's **API only** — video details and the site's own download endpoint; it never signs in to the site or reads its pages.
 3. Click **+ Add videos**, paste a `pmvhaven.com/video/...` URL; it appears under **Tasks** while it downloads, then in the **Library**.
 
 ---
@@ -723,8 +746,9 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) — nothi
 1. Update `VERSION` and the `CHANGELOG.md` section for it; commit and push.
 2. Tag the commit and push the tag: `git tag v3.2.0 && git push origin v3.2.0`.
 3. The **Release** workflow checks that the tag matches `VERSION`, compiles the Python code, downloads WinSW and checks
-   the Python installer's signature, downloads the face models (checked by SHA-256), builds `Setup.exe` with Inno Setup, and publishes a GitHub Release with the
-   `.exe`, its `.sha256` and the release notes (the source zip is added by GitHub). The notes are every CHANGELOG
+   the Python installer's signature, downloads the face models (checked by SHA-256), builds `Setup.exe` with Inno Setup,
+   builds the Android APK (see [Android app](#android-app)), sends both to VirusTotal (below), and publishes a GitHub Release with the
+   `.exe`, the `.apk`, their `.sha256` and the release notes (the source zip is added by GitHub). The notes are every CHANGELOG
    section newer than the previous release tag, so versions that were never tagged on their own (e.g. 3.4.2 when
    tagging 3.5.0 right after 3.4.1) are included, newest first.
 4. If Discord is set up, it renames the server's version channel to "📦 Latest: v<version>". This needs the
@@ -743,6 +767,13 @@ Releases are built by GitHub Actions (`.github/workflows/release.yml`) — nothi
    bot that's an admin of the channel with *Post messages*; repository variable `TELEGRAM_CHANNEL_ID`, `@name` or the
    numeric id). Long notes are cut with a link to the full notes. Without them the step is skipped; a Telegram problem
    never fails the release.
+7. If VirusTotal is set up, `Setup.exe` and the APK are sent to VirusTotal before publishing (a file it already knows
+   isn't sent again) and the notes get each file's result with a link to its VirusTotal page
+   (`.github/scripts/virustotal.py`). This needs the repository secret `VIRUSTOTAL_API_KEY` (a free VirusTotal
+   account's API key; the script keeps to its 4 requests a minute and waits up to 10 minutes for the scans). Files sent
+   to VirusTotal are shared with its partners, so test builds are only sent when you tick it. Without the key the step
+   is skipped; a VirusTotal problem never fails the release.
+
 No workflow writes a Reddit post: the post for r/PMV_Nexus (with an infographic) is written by hand for each tag,
 covering everything since the previous tag.
 
@@ -754,9 +785,45 @@ the newest release tag and the previous commit — each with its own code and pa
 code (`Tools/upgrade_ci.py`): nothing may be lost. A change to how the library is stored is a new step in
 `backend/upgrades/steps.py`.
 
-To try the installer without releasing: **Actions → Release → Run workflow** — the `.exe` is attached to that run
-as an artifact. To build on a Windows PC instead: install Inno Setup 6, put WinSW-x64.exe at
+To try the installer without releasing: **Actions → Release → Run workflow** — the `.exe` and the `.apk` are attached
+to that run as artifacts. To build on a Windows PC instead: install Inno Setup 6, put WinSW-x64.exe at
 `installer/windows/build/PMVNexusService.exe`, and run `iscc installer\windows\PMVNexus.iss`.
+
+### Android app
+The app is in `android/` (Kotlin, Jetpack Compose). The **Release** workflow's `android` job builds it with Gradle
+8.11.1 and JDK 17 on GitHub's Ubuntu runner (no Gradle wrapper is kept in the repository); its version is `VERSION`
+(4.3.0 → version code 40300). A failed Android build never stops the Windows release — the release then comes
+without the APK.
+
+**Signing with your own key** (once): an Android update installs over the old app only when both are signed with the
+same key, so keep the key safe — a lost key means everyone removes the app before the next version.
+1. Get `keytool`: it comes with Java. On Windows, install a JDK in PowerShell with
+   `winget install EclipseAdoptium.Temurin.17.JDK` (or from [adoptium.net](https://adoptium.net)), then open a **new**
+   PowerShell window; `keytool -help` should answer. If it says it isn't recognized, put
+   `& (Resolve-Path "C:\Program Files\Eclipse Adoptium\jdk-17*\bin\keytool.exe")` in place of `keytool` below
+   (Android Studio has one too, in `C:\Program Files\Android\Android Studio\jbr\bin`). Linux:
+   `sudo apt install openjdk-17-jdk-headless`.
+2. Make the key in a folder of your own (not in the repository):
+   `keytool -genkeypair -v -keystore pmvnexus.jks -alias pmvnexus -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=PMV Nexus"`.
+   It asks for a password twice (at least 6 characters; nothing shows while you type); that one password protects
+   both the file and the key.
+3. Turn the file into text, copied to the clipboard — PowerShell, in the same folder:
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\pmvnexus.jks")) | Set-Clipboard`
+   (Linux: `base64 -w0 pmvnexus.jks`).
+4. Repository → Settings → Secrets and variables → Actions → **New repository secret**, four times:
+   `ANDROID_KEYSTORE_BASE64` (paste the text), `ANDROID_KEYSTORE_PASSWORD` (the password), `ANDROID_KEY_ALIAS`
+   (`pmvnexus`) and `ANDROID_KEY_PASSWORD` (the same password).
+5. Keep `pmvnexus.jks` and its password somewhere safe (a password manager, a backup drive) — never in the repository.
+
+Without these secrets the APK gets a test (debug) signature, which changes from build to build: it installs, but each
+new version then needs the old app removed first, and the release notes say so.
+
+To build it yourself: Android Studio (open `android/`), or Gradle 8.9+ with JDK 17 and the Android SDK:
+`cd android && gradle assembleRelease`.
+
+Using it: install the APK (allow installing from your browser or file manager when asked), enter your server's
+address as you open it in the browser (e.g. `192.168.1.20:8676`) and your account. On a TV, install it with a file
+manager or `adb install`. Your account needs the **Play videos** permission to play and download.
 
 ## Code signing policy
 
@@ -764,7 +831,8 @@ Windows releases are built from this repository's source by GitHub Actions (`.gi
 never on a personal computer — and published on the [Releases](https://github.com/edstagdh/PMV_Nexus/releases)
 page with their SHA-256 checksums.
 
-- **Signing:** releases are not code-signed yet (Windows shows "Windows protected your PC": **More info → Run
+- **Android:** the APK is signed with the project's own key, kept only in the repository's GitHub secrets.
+- **Signing:** Windows releases are not code-signed yet (Windows shows "Windows protected your PC": **More info → Run
   anyway**; check the download against its `.sha256` if you like). When they are, this section will say who
   provides the certificate.
 - **Who:** committer, reviewer and release approver: [edstagdh](https://github.com/edstagdh). Every signed release
@@ -773,13 +841,14 @@ page with their SHA-256 checksums.
   python.org (its signature and checksum are checked when the installer is built) and FFmpeg (gyan.dev, optional).
 - **Privacy:** PMV Nexus sends nothing to this project. It talks to the sites you add videos from (with your API
   key), and only when you use them: Shazam (sound samples), Google Gemini (sound clips, with your key), ThePornDB,
-  FansDB / StashDB (and each of these three sites once for its icon, shown on performer photos), VirusTotal, the proxy test (ipify, Cloudflare's speed test), and GitHub to check for a newer version (and, when you roll back, to download that version's installer). The Radar asks PMVHaven's public API once a day about the favourite performers and saves the thumbnails and previews of what it finds (switch it off under Server Settings → Radar); its videos play in your browser straight from PMVHaven.
+  FansDB / StashDB (and each of these three sites once for its icon, shown on performer photos), VirusTotal, the proxy test (ipify, Cloudflare's speed test), and GitHub to check for a newer version (and, when you roll back, to download that version's installer). The Radar asks PMVHaven's public API once a day about the favourite performers (and what each person watches) and saves the thumbnails and previews of what it finds (switch it off under Server Settings → Radar); its videos play in your browser straight from PMVHaven.
 
 ## Future plan
 
 Ideas that are planned, without a date.
 
-- **A native Android app** — PMV Nexus on Android as a real app, not only the web page.
+- Nothing announced right now (the Android app arrived in 4.3.0) — ideas are welcome on the
+  [Discord](https://discord.gg/zphkcKtfTW) or in the [issues](https://github.com/edstagdh/PMV_Nexus/issues).
 
 ## License
 

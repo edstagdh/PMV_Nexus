@@ -11,6 +11,7 @@ import { toast } from "../../stores/toast.js";
 import { hasPermission, isAdmin } from "../../stores/session.js";
 import { askConfirm } from "../../stores/confirm.js";
 import SceneDraftDialog from "./SceneDraftDialog.vue";
+import SceneEditDialog from "./SceneEditDialog.vue";
 import { onLibraryChange } from "../../stores/live.js";
 import { formatDuration, formatDateTime } from "../../lib/format.js";
 
@@ -23,10 +24,11 @@ const canEdit = hasPermission("videos.edit");
 // 4.2.0: sending to PMVStash, by hand (admins, when switched on in Server Settings)
 const canSend = computed(() => isAdmin() && data.value?.contribute);
 const drafting = ref(false);
+const editing = ref(false);   // 4.3.0: an edit suggestion for the matched scene
 async function sendFingerprints() {
   const fp = data.value.fp_defaults || {};
   const which = [fp.phash && t("perceptual hash"), fp.oshash && "OSHash", fp.md5 && "MD5"].filter(Boolean).join(", ");   // i18n-ignore: names
-  if (!which) { toast(t("No fingerprint is ticked in Server Settings → Performers → Sending to PMVStash"), { type: "error" }); return; }
+  if (!which) { toast(t("No fingerprint is ticked in Server Settings → PMVStash → Sending"), { type: "error" }); return; }
   if (!(await askConfirm(t("Send this video's fingerprints ({which}) and its length to its PMVStash scene, from your PMVStash account?", { which }), { ok: t("Send") }))) return;
   busy.value = "fp";
   try {
@@ -109,7 +111,12 @@ async function search() {
       <button class="btn btn-sm" :disabled="!!busy" :title="$t('Takes its tags and performers off; this scene is never matched with the video again')" @click="undo">{{ $t("Undo match") }}</button>
       <button v-if="canSend" class="btn btn-ghost btn-sm" :disabled="!!busy" :title="$t('Adds your file to the scene on PMVStash, so others with the same file can match it')" @click="sendFingerprints">
         {{ busy === "fp" ? $t("Sending…") : $t("Send my fingerprints…") }}</button>
+      <button v-if="canSend" class="btn btn-ghost btn-sm" :disabled="!!busy" :title="$t('Suggest what this video has that the scene is missing — other PMVStash users vote on it')" @click="editing = true">
+        <Icon name="edit" :size="14" />{{ $t("Suggest an edit…") }}</button>
     </div>
+    <p v-if="data.status === 'linked' && data.fingerprints" class="muted small">{{ $t("Fingerprints sent {time} ({which}).", { time: formatDateTime(data.fingerprints.at), which: data.fingerprints.algorithms.join(", ") }) }}</p>
+    <p v-if="data.status === 'linked' && data.edit" class="muted small">{{ $t("Edit suggested {time} by {name}.", { time: formatDateTime(data.edit.at), name: data.edit.by }) }}
+      <a :href="data.edit.url" target="_blank" rel="noopener noreferrer">{{ $t("Open it on {site}", { site: SITE }) }} <Icon name="external" :size="11" /></a></p>
 
     <p v-if="stateLine" class="muted small">{{ stateLine }}</p>
     <template v-if="canEdit && data.configured">
@@ -148,6 +155,7 @@ async function search() {
       </details>
     </template>
     <SceneDraftDialog v-if="drafting" :id="id" :title="title" @close="drafting = false" @done="load" />
+    <SceneEditDialog v-if="editing" :id="id" :title="title" @close="editing = false" @done="load" />
   </details>
 </template>
 

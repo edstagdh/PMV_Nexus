@@ -60,6 +60,8 @@ from .library_mixins.scene_contrib import SceneContribMixin
 from .library_mixins.idle import IdleMixin
 from .library_mixins.embed_meta import EmbedMetaMixin
 from .library_mixins.radar import RadarMixin
+from .library_mixins.thumbnails import ThumbnailsMixin
+from .library_mixins.naming import NamingMixin
 
 
 class LibraryManager(
@@ -109,6 +111,8 @@ class LibraryManager(
     IdleMixin,
     EmbedMetaMixin,
     RadarMixin,
+    ThumbnailsMixin,
+    NamingMixin,
 ):
     """Composes every mixin above into the one class the rest of the app
     uses. Method resolution order (MRO) only matters if two mixins define

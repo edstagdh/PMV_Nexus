@@ -4,6 +4,49 @@ All notable changes to PMV Nexus are listed here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). The current version is in the `VERSION` file.
 
+## [4.3.0] - 2026-12-26
+<!-- summary: An Android app for phones, tablets and TV, a Radar that watches tags, uploaders and creators, PMVStash edits, WebP thumbnails, file names to your pattern and a setup wizard. -->
+
+### Added
+- **PMV Nexus for Android** — phones, tablets and Android TV (Android 8+). Sign in to your server and browse your
+  library (search, thumbnails, how far you've watched); videos play in the device's own player, with **swipes for
+  brightness (left) and volume (right)** on touch screens and the remote on a TV. **Downloads** keep videos on the
+  device to watch offline (in the app's private folder, with Android's download notifications). An **app lock**: a
+  PIN (stored only as a salted hash), fingerprint or face, lock-again delay, and hiding the app from recent apps and
+  screenshots. Where you stop is saved on the server too, so the browser continues there. The APK is built by the
+  Release workflow and attached to each release (README → Android app: signing with your own key).
+- **Radar → What I watch** (per user): besides favourite performers, follow other performers, tags, uploaders and
+  creators, or combinations (a performer *and* a tag…); **Never show** leaves out performers, tags, uploaders or
+  creators. Favourites can be switched off. Each video says what it was found for (also a table column); performers
+  you watch can be looked for on their own.
+- **PMVStash → Suggest an edit…** for a matched video: what it has that its scene doesn't — performers and tags
+  PMVStash knows, the PMVHaven address, the studio, a different title, date, description or length — reviewed and
+  ticked by hand, with a note for the voters, then sent as an edit on PMVStash. Only the ticked parts change.
+- **PMVStash → Send fingerprints of sure matches by themselves** (off by default): after each matching run, sure
+  matches send their perceptual hash and OSHash (never MD5) to their scene, once. Drafts and edits are never sent by
+  themselves.
+- **Server Settings → PMVStash**, a tab of its own (its details and sending settings were under Performers).
+- **Thumbnails as WebP:** new thumbnails are saved as WebP (about a third of the size); **Maintenance → Thumbnails**
+  converts the ones you have (one job on Tasks, can be stopped).
+- **File names to a pattern** (Server Settings → Download → File names): creator, creators, date, year, title,
+  performers and site, with a live example; the default is the naming the app always used. **Maintenance → File
+  names → Rename to the pattern** renames the library (with thumbnails, previews, details files and kept originals),
+  as one job that can be stopped.
+- **Setup wizard:** a new library offers a guided setup — site keys and accounts, downloads and playback,
+  performers / Radar / PMVStash, upkeep — with the same settings as Server Settings (Server Settings → Setup wizard
+  opens it again).
+- **Release workflow:** builds the Android APK (signed with your key from the repository secrets) and sends
+  Setup.exe and the APK to **VirusTotal** (secret `VIRUSTOTAL_API_KEY`), with each file's result and link in the
+  release notes. Neither can stop the Windows release.
+
+### Changed
+- **Rename** names the video's files by the file name pattern.
+- The Radar's notification says "new videos on your Radar" when it found videos for rules, not only favourites.
+
+### Fixed
+- **Change thumbnail → Revert** had nothing to go back to when the new thumbnail had the same file name as the old
+  one (e.g. both JPEG): the old one is now always kept.
+
 ## [4.2.4] - 2026-12-24
 
 ### Fixed

@@ -482,9 +482,14 @@ class SceneMatchingMixin:
                     res = await self.match_scenes(again=again)
                 except stashbox.StashBoxError as exc:
                     raise SceneError(str(exc), 502) from None
+                fp = await self.send_auto_fingerprints()   # 4.3.0: only when switched on
                 if act.kind == MATCH_JOB:
                     act.summary = L("{linked} matched ({inexact} not exact), {review} to review, {none} not found, "
                                     "{performers} performers linked", **res)
+                    if fp.get("sent"):
+                        act.summary += " · " + L("fingerprints of {n} sent", n=fp["sent"])
+                if fp.get("sent"):
+                    res["fingerprints_sent"] = fp["sent"]
                 return res
         finally:
             self._scene_busy = False
@@ -518,6 +523,8 @@ class SceneMatchingMixin:
                # 4.2.0: sending to PMVStash (by hand, admins; library_mixins/scene_contrib.py)
                "contribute": bool(get_settings().pmvstash.contribute.enabled) and stashbox.configured(BOX),
                "draft": self.db.get_app_state("pmvstash_draft:" + video_id),
+               "edit": self.db.get_app_state("pmvstash_edit:" + video_id),                       # 4.3.0
+               "fingerprints": (self.db.get_app_state("pmvstash_fingerprints") or {}).get(video_id),   # 4.3.0
                "fp_defaults": {k: getattr(get_settings().pmvstash.contribute, k) for k in ("phash", "oshash", "md5")}}
         return out
 

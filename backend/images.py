@@ -42,6 +42,40 @@ def to_webp(data: bytes, max_side: int = MAX_SIDE, quality: int = QUALITY) -> by
 
 
 
+# 4.3.0: video thumbnails
+THUMB_SIDE = 1920      # long side at most (never made bigger)
+THUMB_QUALITY = 85
+
+
+def is_webp(data: bytes) -> bool:
+    return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+
+
+def thumbnail_to_webp(path) -> tuple[Path, int, int]:
+    """BLOCKING. A video thumbnail file -> (the WebP file, bytes before, bytes after). Made as
+    "<same name>.webp" next to it (written whole, then the old file removed); already WebP: only
+    renamed when its name says otherwise. Raises ValueError when it isn't a usable image (the file
+    is left as it is) and OSError when it can't be read or written."""
+    path = Path(path)
+    data = path.read_bytes()
+    target = path.with_suffix(".webp")
+    if is_webp(data):
+        if path.suffix.lower() == ".webp":
+            return path, len(data), len(data)
+        out = data
+    else:
+        out = to_webp(data, max_side=THUMB_SIDE, quality=THUMB_QUALITY)
+    tmp = target.with_name(target.name + ".part")
+    tmp.write_bytes(out)
+    os.replace(tmp, target)
+    if path != target:
+        try:
+            path.unlink()
+        except OSError:   # in use (being shown right now on Windows): Untracked files lists it
+            pass
+    return target, len(data), len(out)
+
+
 PORTRAIT_SIDE = 1200   # 3.15.0: a chosen photo's height at most (the frame is 2:3)
 
 
